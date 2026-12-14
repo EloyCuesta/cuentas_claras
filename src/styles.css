@@ -1,10 +1,7 @@
 /*
  * Cuentas claras — estilos
  *
- * Idea: una libreta de cuentas. Lo real va «a tinta» (trazo sólido, tinta
- * azul-negra) y lo previsto «a lápiz» (grafito, líneas discontinuas). El resumen
- * del mes se escribe como una cuenta en columna sobre papel cuadriculado.
- * El rojo se reserva para los números rojos (resultados negativos) y lo vencido.
+ * Etiqueta colgante. Guía visual y estados en docs/frontend.md.
  *
  * Organización: 1. Tokens · 2. Base · 3. Estructura · 4. Componentes · 5. Páginas ·
  * 6. Código de acceso y despensa · 7. Tickets de la compra y ritmo de compra · 8. Repaso de la semana ·
@@ -31,7 +28,7 @@
     sans-serif;
 
   /* Escala tipográfica: tercera mayor (×1,25) sobre 16 px */
-  --step--1: 0.8125rem;
+  --step--1: 0.875rem;
   --step-0: 1rem;
   --step-1: 1.25rem;
   --step-2: 1.5625rem;
@@ -39,39 +36,44 @@
   --step-4: 2.441rem;
 
   --radius-s: 6px;
-  --radius-m: 10px;
+  --radius-m: 8px;
   --radius-l: 16px;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --today: #e8b54a;
+  --on-today: #231c27;
+  --focus: #0b57d0;
+  --veil: rgb(25 13 24 / .55);
   --tabbar-height: 60px;
 
   /* Papel y tinta (modo claro) */
-  --paper: #f1f3f7;
-  --sheet: #ffffff;
-  --sheet-2: #f7f8fb;
-  --ink: #16213e;
-  --ink-2: #4a5570;
-  --pencil: #5e6880;
-  --rule: #dde2ea;
-  --rule-strong: #848ea3;
+  --paper: #f4f1ea;
+  --sheet: #fffdf8;
+  --sheet-2: #f7f3ee;
+  --ink: #231c27;
+  --ink-2: #4b4150;
+  --pencil: #625768;
+  --rule: #cbbfb0;
+  --rule-strong: #837684;
   --grid-line: rgb(39 71 200 / 0.055);
 
-  /* Bolígrafo azul: acciones, enlaces y barras de lo pagado */
-  --accent: #2747c8;
-  --accent-hover: #1e3aa8;
-  --on-accent: #ffffff;
-  --accent-soft: #e8edfc;
-  --bar-paid: #2747c8;
-  --bar-pending: #9fb1ee;
+  /* Ciruela: acciones, enlaces y barras de lo pagado */
+  --accent: #6e2b5f;
+  --accent-hover: #56204b;
+  --on-accent: #fffdf8;
+  --accent-soft: #f3e4ef;
+  --bar-paid: #6e2b5f;
+  --bar-pending: #bb91b0;
 
-  /* Gráfico del año: ingresos (verde) y gastos (azul), con su tono claro para lo pendiente */
-  --bar-income: #13734a;
-  --bar-income-pending: #96c1af;
-  --bar-expense: #2747c8;
-  --bar-expense-pending: #9fb1ee;
+  /* Gráfico del año: ingresos (grafito) y gastos (ciruela), con su tono claro para lo pendiente */
+  --bar-income: #4b4150;
+  --bar-income-pending: #b4abb5;
+  --bar-expense: #6e2b5f;
+  --bar-expense-pending: #bb91b0;
 
   /* Significado */
-  --positive: #13734a;
-  --negative: #b42318;
-  --on-negative: #ffffff;
+  --positive: #4b4150;
+  --negative: #a8251c;
+  --on-negative: #fffdf8;
   --negative-soft: #fdecea;
   --warning-ink: #8a4b00;
   --warning-soft: #fff4e5;
@@ -80,37 +82,38 @@
   --highlight-line: #aa5d00;
   --highlight-fill: rgb(255 201 77 / 0.33);
 
-  --shadow-raised: 0 1px 2px rgb(22 33 62 / 0.08), 0 8px 24px rgb(22 33 62 / 0.08);
-  --shadow-dialog: 0 24px 64px rgb(22 33 62 / 0.24);
+  --shadow-raised: 0 1px 2px rgb(35 28 39 / 0.08), 0 8px 24px rgb(35 28 39 / 0.08);
+  --shadow-dialog: 0 24px 64px rgb(35 28 39 / 0.24);
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0d1220;
-    --sheet: #151c2e;
-    --sheet-2: #1b2338;
-    --ink: #e8ecf5;
-    --ink-2: #aeb7ca;
-    --pencil: #929db3;
-    --rule: #273049;
-    --rule-strong: #66738f;
+    --focus: #8ab4ff;
+    --paper: #161218;
+    --sheet: #211b24;
+    --sheet-2: #302934;
+    --ink: #f3edf1;
+    --ink-2: #d3c8d0;
+    --pencil: #afa3b0;
+    --rule: #4a3f4d;
+    --rule-strong: #8d8092;
     --grid-line: rgb(143 166 255 / 0.05);
 
-    --accent: #8fa6ff;
-    --accent-hover: #a9bbff;
-    --on-accent: #0d1220;
-    --accent-soft: #1e2a52;
-    --bar-paid: #8fa6ff;
-    --bar-pending: #46559a;
-    --bar-income: #34a874;
-    --bar-income-pending: #256251;
-    --bar-expense: #6f88f2;
-    --bar-expense-pending: #425290;
+    --accent: #e7aad6;
+    --accent-hover: #f9c9ed;
+    --on-accent: #161218;
+    --accent-soft: #462a40;
+    --bar-paid: #e7aad6;
+    --bar-pending: #946b89;
+    --bar-income: #d3c8d0;
+    --bar-income-pending: #897f89;
+    --bar-expense: #e7aad6;
+    --bar-expense-pending: #946b89;
 
-    --positive: #4fcb8d;
-    --negative: #ff8b7e;
+    --positive: #f3edf1;
+    --negative: #ff9a8f;
     --on-negative: #1a0f0e;
     --negative-soft: #3a1714;
     --warning-ink: #ffc27a;
@@ -139,6 +142,7 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
+  font-variant-numeric: tabular-nums;
   font-family: var(--font);
   font-size: var(--step-0);
   line-height: 1.5;
@@ -188,7 +192,7 @@ svg {
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -238,12 +242,29 @@ body:has(dialog[open]) {
   gap: 6px;
 }
 
+button, a, summary, .segmented__option, .ticket-pick {
+  touch-action: manipulation;
+}
+
+:is(button:enabled, a, summary, .segmented__option, .ticket-pick):active {
+  filter: brightness(.86);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, .btn, .nav__link, .period-switch__link, summary, .segmented__option, .ticket-pick) {
+    transition: transform 100ms var(--ease-out);
+  }
+
+  :is(button:enabled, .btn[href], .nav__link, .period-switch__link, summary, .segmented__option, .ticket-pick):active:not(:focus-visible) {
+    transition-duration: 0s;
+    transform: translateY(1px) scale(.988);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -371,17 +392,13 @@ body:has(dialog[open]) {
   min-height: 56px;
   padding: 0 22px 0 18px;
   border: 0;
-  border-radius: 28px;
+  border-radius: var(--radius-m);
   background: var(--accent);
   color: var(--on-accent);
   font-size: var(--step-0);
   font-weight: 750;
-  box-shadow: var(--shadow-raised);
+  filter: drop-shadow(0 3px 5px var(--veil));
   cursor: pointer;
-}
-
-.fab:hover {
-  background: var(--accent-hover);
 }
 
 @media (min-width: 960px) {
@@ -487,6 +504,123 @@ body:has(dialog[open]) {
 
 /* 4. Componentes ------------------------------------------------------------ */
 
+/* La silueta se recorta por detrás del contenido para conservar el foco completo. */
+.label,
+.btn--primary,
+.fab {
+  --shape: polygon(0 var(--cut), var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+}
+
+.label,
+.btn--primary {
+  position: relative;
+  isolation: isolate;
+}
+
+.fab {
+  isolation: isolate;
+}
+
+.label {
+  --edge: var(--rule-strong);
+  --fill: var(--sheet);
+  --head: 2.25rem;
+  --cut: .875rem;
+  padding: .75rem .875rem .75rem calc(var(--head) + .75rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.label::before,
+.label::after,
+.btn--primary::before,
+.fab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  clip-path: var(--shape);
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  background: var(--edge);
+}
+
+.label::after {
+  z-index: -1;
+  inset: 1.5px;
+  background: var(--fill);
+}
+
+.label__head {
+  position: absolute;
+  inset: 1.5px auto 1.5px 1.5px;
+  width: var(--head);
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--rule);
+  pointer-events: none;
+  clip-path: var(--shape);
+}
+
+.label__head::before,
+.tag::before {
+  content: '';
+  width: .8rem;
+  height: .8rem;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--sheet), 0 0 0 3px var(--rule-strong);
+}
+
+.label--pending > .label__head,
+.label--mixed > .label__head {
+  border-right: 1px dashed var(--rule-strong);
+  background: repeating-linear-gradient(135deg, var(--rule) 0 1px, transparent 1px 6px);
+}
+
+.label--pending > .label__head::before,
+.tag--forecast::before {
+  border-color: var(--pencil);
+  background: var(--paper);
+  box-shadow: none;
+}
+
+.label--mixed > .label__head::before {
+  background: linear-gradient(90deg, var(--ink) 50%, var(--paper) 50%);
+}
+
+.label--late {
+  --edge: var(--negative);
+}
+
+.label--late > .label__head::before {
+  border-color: var(--negative);
+}
+
+.label--neutral {
+  --head: .75rem;
+}
+
+.tag::before {
+  width: .65rem;
+  height: .65rem;
+  box-shadow: none;
+  border-color: currentColor;
+}
+
+.tag--real::before {
+  background: currentColor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.label:hover,
+  .label:has(> button:hover) {
+    --fill: var(--sheet-2);
+    --edge: var(--accent);
+  }
+}
+
 /* Botones */
 .btn {
   display: inline-flex;
@@ -537,15 +671,26 @@ body:has(dialog[open]) {
   }
 }
 
-.btn--primary {
-  border-color: var(--accent);
-  background: var(--accent);
+.btn.btn--primary,
+.fab {
+  --cut: .7rem;
+  --action: var(--accent);
+  border: none;
+  padding-inline: 2rem 1rem;
+  background: transparent;
   color: var(--on-accent);
 }
 
-.btn--primary:hover {
-  border-color: var(--accent-hover);
-  background: var(--accent-hover);
+.btn--primary::before,
+.fab::before {
+  background: radial-gradient(circle at 1rem 50%, var(--on-accent) .22rem, transparent .26rem), var(--action);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn--primary:enabled:hover,
+  .fab:hover {
+    --action: var(--accent-hover);
+  }
 }
 
 .btn--ghost {
@@ -779,7 +924,7 @@ body:has(dialog[open]) {
   min-height: 44px;
   padding: 8px 14px;
   border: 1.5px solid var(--rule-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-s);
   background: var(--sheet);
   color: var(--ink);
   font: inherit;
@@ -896,7 +1041,7 @@ body:has(dialog[open]) {
 }
 
 .segmented__option input:focus-visible + span {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -905,7 +1050,7 @@ body:has(dialog[open]) {
   min-width: 0;
   padding: 20px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-m);
   background: var(--sheet);
 }
 
@@ -991,7 +1136,7 @@ body:has(dialog[open]) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-s);
   font-size: var(--step--1);
   font-weight: 700;
   line-height: 1.5;
@@ -1109,17 +1254,20 @@ body:has(dialog[open]) {
 .dialog[open] {
   display: flex;
   flex-direction: column;
-  animation: dialog-in 160ms ease-out;
 }
 
 .dialog::backdrop {
-  background: rgb(9 13 24 / 0.55);
+  background: var(--veil);
 }
 
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open]:not(:has(:focus-visible)) {
+    transition: transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
+
+    @starting-style {
+      transform: translateY(8px);
+      opacity: .85;
+    }
   }
 }
 
@@ -1186,11 +1334,6 @@ body:has(dialog[open]) {
     padding-top: env(safe-area-inset-top, 0px);
   }
 
-  .dialog--form[open],
-  .dialog--wide[open] {
-    animation-name: sheet-in;
-  }
-
   .dialog__header {
     padding-left: max(16px, env(safe-area-inset-left, 0px));
   }
@@ -1213,13 +1356,6 @@ body:has(dialog[open]) {
   .dialog__footer-start {
     flex-basis: 100%;
     order: 1;
-  }
-}
-
-@keyframes sheet-in {
-  from {
-    transform: translateY(32px);
-    opacity: 0;
   }
 }
 
@@ -1247,7 +1383,6 @@ body:has(dialog[open]) {
   font-weight: 650;
   box-shadow: var(--shadow-raised);
   pointer-events: auto;
-  animation: dialog-in 160ms ease-out;
 }
 
 .toast > span {
@@ -1359,17 +1494,10 @@ body:has(dialog[open]) {
   border: 1px solid var(--rule);
   border-radius: var(--radius-l);
   background: var(--sheet);
-  animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
 
 .skeleton__block:first-of-type {
   height: 72px;
-}
-
-@keyframes skeleton-pulse {
-  50% {
-    opacity: 0.55;
-  }
 }
 
 /* 5. Páginas ---------------------------------------------------------------- */
@@ -2206,7 +2334,7 @@ body:has(dialog[open]) {
   gap: 2px;
   height: 10px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-s);
   background: var(--accent-soft);
 }
 
@@ -3100,7 +3228,7 @@ body:has(dialog[open]) {
 }
 
 .ticket-pick:focus-within {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -3293,7 +3421,7 @@ body:has(dialog[open]) {
 .review-progress {
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-s);
   background: var(--rule);
 }
 
@@ -3302,7 +3430,6 @@ body:has(dialog[open]) {
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 160ms ease-out;
 }
 
 .review-step__name {
@@ -3410,7 +3537,7 @@ body:has(dialog[open]) {
 .ticket-line-check__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
 .ticket-line-check__actions .btn { width: 100%; }
 .ticket-line-check__why ul { margin: 6px 0; padding-left: 18px; }
-.ticket-state { padding: 2px 8px; border-radius: 999px; font-size: var(--step--1); font-weight: 700; background: var(--sheet); border: 1px solid var(--rule-strong); white-space: nowrap; }
+.ticket-state { padding: 2px 8px; border-radius: var(--radius-s); font-size: var(--step--1); font-weight: 700; background: var(--sheet); border: 1px solid var(--rule-strong); white-space: nowrap; }
 .ticket-state--confirmado, .ticket-state--comprobado { color: var(--positive); border-color: var(--positive); }
 .ticket-state--sugerido { color: var(--warning-ink); border-color: var(--warning-ink); }
 .ticket-state--pendiente { color: var(--negative); border-color: var(--negative); }
@@ -3428,7 +3555,7 @@ body:has(dialog[open]) {
 .ticket-summary__total { margin-left: auto; font-size: var(--step-1); font-variant-numeric: tabular-nums; }
 .ticket-summary__todo { margin: 0; color: var(--warning-ink); }
 .ticket-summary__missing { color: var(--warning-ink); }
-.ticket-summary:focus-visible, .ticket-line-check:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ticket-summary:focus-visible, .ticket-line-check:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .ticket-summary .notice { margin: 0; }
 .ticket-summary__edit > summary, .ticket-nonproducts > summary { cursor: pointer; font-weight: 700; }
 /* En la revisión, lo que se toca mide al menos 44 px: lo que se pliega («Por qué», «Editar datos del ticket»…) y los enlaces. */
@@ -3455,7 +3582,7 @@ button.ticket-row__main:hover, button.ticket-row__main[aria-expanded='true'] { b
 .ticket-thumbs__frame { display: grid; place-items: center; width: 104px; height: 150px; overflow: hidden; border: 1px solid var(--rule); border-radius: var(--radius-s); }
 .ticket-thumbs__frame img { width: 104px; height: 150px; max-width: none; object-fit: cover; object-position: top; }
 .ticket-thumbs__frame img.ticket-thumbs__img--sideways { width: 150px; height: 104px; }
-.ticket-thumbs__number { position: absolute; top: 4px; left: 4px; min-width: 24px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; z-index: 1; }
+.ticket-thumbs__number { position: absolute; top: 4px; left: 4px; min-width: 24px; padding: 0 6px; border-radius: var(--radius-s); background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; z-index: 1; }
 .ticket-thumbs__actions { display: flex; gap: 4px; }
 
 /* 10. Pantallas táctiles -------------------------------------------------------

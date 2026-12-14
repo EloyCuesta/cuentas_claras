@@ -138,8 +138,8 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
     <svg className="logo-mark" width={size} height={size} viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-      <rect width="28" height="28" rx="7" fill="var(--accent)" />
-      <path d="M8 11h12M8 17h12" stroke="var(--on-accent)" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M0 9 7 2H28V26H7L0 19Z" fill="var(--accent)" />
+      <path d="M6 14h.2M12 11h10M12 17h10" stroke="var(--on-accent)" strokeWidth="2.6" strokeLinecap="round" />
     </svg>
   )
 }

@@ -74,7 +74,9 @@ El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En l
 - Todo está en `src/styles.css`, en secciones numeradas: tokens, base, estructura, componentes, páginas, código de acceso y despensa, tickets y ritmo de compra, repaso de la semana, revisión de un ticket, pantallas táctiles y utilidades. El orden importa por la cascada: las dos últimas van al final para que prevalezcan.
 - Con el dedo (`@media (pointer: coarse)`, la sección «Pantallas táctiles»), lo que se toca a menudo mide al menos 44 px: botones pequeños, enlaces con aspecto de botón, «Mes | Año», el nombre de un producto y lo que se pliega. Quedan fuera las 12 columnas del gráfico del año.
 - Los avisos breves salen abajo en el móvil, encima del botón «Añadir» y de la barra; en el escritorio, abajo a la derecha.
-- La idea es una libreta de cuentas, «tinta y lápiz»: lo real va a tinta (trazo sólido, azul-negro) y lo previsto a lápiz (gris, líneas discontinuas), siempre con su etiqueta. El rojo se reserva para los números negativos y lo vencido.
+- **Etiqueta colgante**. La clase `.label` dibuja el chaflán detrás de la fila. La cabeza `.label__head` lleva un ojal lleno para lo confirmado, hueco con rayado y corte discontinuo para lo pendiente, rojo si venció y medio lleno si conviven hechos y previsiones. Se acompaña siempre de texto. Las reglas y los nombres llevan chaflán sin ojal. Se mantienen separados los botones de editar y confirmar.
+- Papel cálido, hojas planas, tinta oscura y ciruela para acciones y enlaces. Mostaza solo para Hoy, rojo para vencimientos atrasados, negativos y errores. La acción principal lleva el corte y un punto claro. Solo flotan acciones móviles, diálogos y avisos. El foco azul queda fuera del recorte.
+- La presión cambia el brillo al instante y recupera la posición en 100 ms. Los diálogos sin foco visible se asientan en 200 ms. Escape, cerrar y cancelar devuelven el control sin temporizadores. Con movimiento reducido solo cambia el estado.
 - Colores, tipografía (Atkinson Hyperlegible, escala ×1,25) y radios son variables de `:root`; los componentes nunca usan un color suelto. El modo oscuro redefine las variables en `@media (prefers-color-scheme: dark)`.
 - Clases `bloque__elemento--modificador` (`pantry-item__name`, `btn--primary`).
 
@@ -83,6 +85,6 @@ El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En l
 - Cada campo tiene su etiqueta, y su error asociado (`aria-describedby`). Al enviar con errores, el foco va al primer campo con error (`focusFirstError` en `src/ui/helpers.ts`).
 - Ventanas modales nativas (`<dialog>`, en `src/ui/Dialog.tsx`), con el foco dentro y Escape para cerrar. Si algo falla al pintar su contenido, la ventana se queda con el aviso «Algo ha fallado al mostrar esta ventana…» (`role="alert"`) y el botón «Cerrar esta ventana» (DialogBoundary), y el resto de la app sigue como estaba.
 - Navegable con teclado, con «Saltar al contenido», y avisos con `role="status"` o `role="alert"`.
-- Contraste AA en modo claro y oscuro, revisado con axe sin incidencias. En UX-07 se recalcularon los pares de colores de `:root`: el texto pasa 4,5:1 (el más justo, `--pencil` sobre `--paper` en claro, 5,0:1) y los bordes y las barras, 3:1.
+- Objetivo de contraste en claro y oscuro de 4,5:1 para texto y 3:1 para contornos de controles.
 - Con el teclado: «Saltar al contenido» es la primera parada, cada parada del tabulador tiene contorno (`:focus-visible`) y al cerrar una ventana el foco vuelve a lo que la abrió (lo prueba `e2e/app.spec.ts`).
 - Los e2e buscan por rol, nombre y etiqueta: un texto de la interfaz es parte del contrato con los tests (cada feature lista los suyos en su AGENTS.md).
