@@ -236,7 +236,7 @@ export function CategoryEditor() {
       )
     }
     return (
-      <div className={`cat-line${isChild ? ' cat-line--child' : ''}`}>
+      <div className={`cat-line${isChild ? ' cat-line--child' : ' label label--neutral'}`}>
         <span className="cat-line__name">{category.name}</span>
         <span className="cat-line__actions">
           {!isChild && (

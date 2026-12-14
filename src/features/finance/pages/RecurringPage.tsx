@@ -71,7 +71,7 @@ export function RecurringPage() {
             const done = `${verb}${feminine ? 'a' : 'o'}${status.paid === 1 ? '' : 's'}`
             const late = status.nextDate !== null && status.nextDate < today
             return (
-              <li key={rule.id} className={`sheet rule${status.finished ? ' rule--finished' : ''}`}>
+              <li key={rule.id} className={`label label--neutral rule${status.finished ? ' rule--finished' : ''}`}>
                 <button type="button" className="rule__main" onClick={() => setEditing({ rule })}>
                   <span className="rule__text">
                     <span className="rule__concept">{rule.concept}</span>

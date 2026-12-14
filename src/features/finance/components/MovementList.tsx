@@ -38,7 +38,8 @@ function MovementItem({
     movement.installmentNumber && rule?.installments ? `Cuota ${movement.installmentNumber} de ${rule.installments}` : 'Recurrente'
 
   return (
-    <li className={`move${pending ? ' move--pending' : ''}`}>
+    <li className={`move label${pending ? ' move--pending label--pending' : ''}${status.late ? ' label--late' : ''}`}>
+      <span className="label__head" aria-hidden="true" />
       <button type="button" className="move__main" onClick={() => onEdit(movement)}>
         <span className="move__text">
           <span className="move__concept">{movement.concept}</span>

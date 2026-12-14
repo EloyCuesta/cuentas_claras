@@ -37,7 +37,8 @@ export function ReviewBlock({
         {shown.map((item) => {
           const rhythm = rhythms.get(item.id)
           return (
-            <li key={item.id} className="review-item">
+            <li key={item.id} className="review-item label label--pending">
+              <span className="label__head" aria-hidden="true" />
               <div className="review-item__text">
                 <span className="review-item__name">{item.name}</span>
                 <span className="muted small">{purchaseText(rhythm)}</span>

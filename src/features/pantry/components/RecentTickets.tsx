@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { formatDate } from '#shared/common/dates.ts'
 import { formatEuros } from '#shared/common/money.ts'
 import type { PantryTicketSummary } from '#shared/tickets/types.ts'
-import { Icon } from '../../../ui/Icon.tsx'
 import { Section } from '../../../ui/Section.tsx'
 
 /** «Últimas compras»: los tickets guardados (3, y «Ver los n tickets»); cada uno abre su detalle. */
@@ -18,8 +17,8 @@ export function RecentTickets({ tickets, onOpen }: { tickets: readonly PantryTic
       <ul className="recent-tickets">
         {shown.map((ticket) => (
           <li key={ticket.id}>
-            <button type="button" className="recent-ticket" onClick={() => onOpen(ticket.id)}>
-              <Icon name="list" />
+            <button type="button" className="recent-ticket label" onClick={() => onOpen(ticket.id)}>
+              <span className="label__head" aria-hidden="true" />
               <span className="recent-ticket__text">
                 <span className="recent-ticket__title">
                   {ticket.storeName} · {formatDate(ticket.date)}

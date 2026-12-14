@@ -242,6 +242,7 @@ body:has(dialog[open]) {
 
 button, a, summary, .segmented__option, .ticket-pick {
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :is(button:enabled, a, summary, .segmented__option, .ticket-pick):active {
@@ -387,15 +388,11 @@ button, a, summary, .segmented__option, .ticket-pick {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 56px;
-  padding: 0 22px 0 18px;
-  border: 0;
-  border-radius: var(--radius-m);
-  background: var(--accent);
-  color: var(--on-accent);
+  min-height: 52px;
+  padding-block: 0;
   font-size: var(--step-0);
   font-weight: 750;
-  filter: drop-shadow(0 3px 5px var(--veil));
+  filter: drop-shadow(0 2px 3px var(--veil));
   cursor: pointer;
 }
 
@@ -415,6 +412,7 @@ button, a, summary, .segmented__option, .ticket-pick {
     flex-direction: column;
     gap: 20px;
     height: 100dvh;
+    overflow-y: auto;
     padding: 24px 16px;
     background: var(--sheet);
     border-right: 1px solid var(--rule);
@@ -461,22 +459,18 @@ button, a, summary, .segmented__option, .ticket-pick {
     color: var(--ink);
   }
 
-  .nav__link--within {
+  .nav__link--within:not([aria-current]) {
     color: var(--ink-2);
     font-weight: 600;
   }
 
-  .nav__link--within .icon {
+  .nav__link--within:not([aria-current]) .icon {
     stroke-width: 2;
   }
 
   .nav__link[aria-current] {
     background: var(--accent-soft);
     color: var(--ink);
-  }
-
-  .nav__link[aria-current] .icon {
-    color: var(--accent);
   }
 
   .shell__side .shell__note {
@@ -497,6 +491,34 @@ button, a, summary, .segmented__option, .ticket-pick {
 
   .fab {
     display: none;
+  }
+}
+
+/* El icono conserva su tamaño interior y el texto sigue fuera del recorte. */
+.nav__link .icon {
+  box-sizing: content-box;
+  padding: 3px 8px 3px 12px;
+}
+
+.nav__link[aria-current] .icon {
+  background: var(--accent);
+  color: var(--on-accent);
+  clip-path: polygon(0 7px, 7px 0, 100% 0, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+}
+
+@media (max-width: 959px) {
+  html {
+    scroll-padding-bottom: calc(var(--tabbar-height) + 90px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .nav__link--within .icon {
+    background: var(--accent);
+    color: var(--on-accent);
+    clip-path: polygon(0 7px, 7px 0, 100% 0, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+  }
+
+  .nav__link:focus-visible {
+    outline-offset: -3px;
   }
 }
 
@@ -612,7 +634,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  button.label:hover,
+  button.label:not([aria-pressed="true"]):hover,
   .label:has(> button:hover) {
     --fill: var(--sheet-2);
     --edge: var(--accent);
@@ -919,20 +941,18 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .quick-chip {
+  --cut: .6rem;
   min-height: 44px;
-  padding: 8px 14px;
-  border: 1.5px solid var(--rule-strong);
-  border-radius: var(--radius-s);
-  background: var(--sheet);
-  color: var(--ink);
-  font: inherit;
+  padding: 8px 14px 8px 20px;
+  border: 0;
+  background: transparent;
   font-weight: 650;
   cursor: pointer;
 }
 
 .quick-chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
+  --fill: var(--accent);
+  --edge: var(--accent);
   color: var(--on-accent);
 }
 
@@ -1024,7 +1044,7 @@ button, a, summary, .segmented__option, .ticket-pick {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 10px;
   border-radius: 8px;
   color: var(--ink-2);
@@ -1052,7 +1072,9 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .sheet--flush {
-  padding: 4px 8px 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 
 .section-head {
@@ -2029,12 +2051,13 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .ledger__value {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   margin-left: auto;
   font-size: var(--step-1);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  white-space: nowrap;
 }
 
 .ledger__row--total {
@@ -2623,8 +2646,20 @@ button, a, summary, .segmented__option, .ticket-pick {
   font-weight: 750;
 }
 
+.move-list {
+  display: grid;
+  gap: 8px;
+}
+
 .move {
-  border-top: 1px solid var(--rule);
+  padding-block: 4px;
+}
+
+.move__main .amount,
+.rule__main .amount {
+  white-space: normal;
+  text-align: right;
+  max-width: 9rem;
 }
 
 .move__main {
@@ -2633,7 +2668,7 @@ button, a, summary, .segmented__option, .ticket-pick {
   align-items: center;
   gap: 4px 16px;
   width: 100%;
-  padding: 12px 8px;
+  padding: 8px 0;
   border: 0;
   border-radius: var(--radius-m);
   background: none;
@@ -2641,8 +2676,14 @@ button, a, summary, .segmented__option, .ticket-pick {
   cursor: pointer;
 }
 
-.move__main:hover {
-  background: var(--sheet-2);
+@media (max-width: 599px) {
+  .move__main .move__text {
+    display: contents;
+  }
+
+  .move__meta {
+    grid-area: 2 / 1 / 3 / -1;
+  }
 }
 
 .move__text {
@@ -2674,7 +2715,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 .move__actions {
   display: flex;
   justify-content: flex-end;
-  padding: 0 8px 12px;
+  padding: 0 0 8px;
 }
 
 .list-more {
@@ -2700,11 +2741,11 @@ button, a, summary, .segmented__option, .ticket-pick {
   display: grid;
   gap: 10px;
   align-content: start;
-  padding: 8px 8px 16px;
+  padding: 6px 8px 16px 16px;
 }
 
 .rule--finished {
-  border-style: dashed;
+  --fill: var(--sheet-2);
 }
 
 .rule__main {
@@ -2719,10 +2760,6 @@ button, a, summary, .segmented__option, .ticket-pick {
   background: none;
   text-align: left;
   cursor: pointer;
-}
-
-.rule__main:hover {
-  background: var(--sheet-2);
 }
 
 .rule__text {
@@ -2797,6 +2834,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 .settings-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -2804,6 +2842,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 @media (min-width: 1100px) {
   .settings-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 }
 
@@ -2811,12 +2850,25 @@ button, a, summary, .segmented__option, .ticket-pick {
   display: grid;
 }
 
-.cat-item {
-  border-top: 1px solid var(--rule);
+.cat-list:not(.cat-list--children) {
+  gap: 10px;
 }
 
-.cat-item:last-child {
-  border-bottom: 1px solid var(--rule);
+.cat-line.label {
+  --fill: var(--sheet-2);
+  padding: 4px 6px 4px 20px;
+}
+
+.settings-grid .section-title {
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--ink);
+}
+
+@media (min-width: 1100px) {
+  .settings-grid > [aria-labelledby='categories-title'] {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 
 .cat-line {
@@ -3023,23 +3075,26 @@ button, a, summary, .segmented__option, .ticket-pick {
   margin: 0;
 }
 
-.pantry-list {
+.pantry-list,
+.review-list,
+.recent-tickets {
   display: grid;
+  gap: 10px;
 }
 
-.pantry-item {
+.pantry-item,
+.review-item {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 12px 0;
-  border-top: 1px solid var(--rule);
 }
 
-.pantry-item:first-child {
-  border-top: 0;
-  padding-top: 0;
+.pantry-item .chip,
+.review-item .chip {
+  max-width: 100%;
+  white-space: normal;
 }
 
 .pantry-item__main {
@@ -3085,6 +3140,8 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .stepper {
+  max-width: 100%;
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -3095,6 +3152,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .stepper__btn {
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: 48px;
@@ -3118,12 +3176,13 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .stepper__value {
-  min-width: 5.5em;
+  min-width: 0;
+  width: 5.5em;
   padding: 0 4px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .person-list {
@@ -3210,11 +3269,13 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 @media (max-width: 599px) {
   .pantry-actions .btn {
-    flex: 1 1 auto;
+    flex: 1 1 140px;
+    padding-inline: 8px;
   }
 
-  .pantry-actions__scan {
+  .pantry-actions .pantry-actions__scan {
     flex-basis: 100%;
+    padding-inline: 2rem;
   }
 }
 
@@ -3239,25 +3300,6 @@ button, a, summary, .segmented__option, .ticket-pick {
   min-height: 44px;
 }
 
-.review-list {
-  display: grid;
-}
-
-.review-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  padding: 12px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.review-item:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-
 .review-item__text {
   display: grid;
   gap: 4px;
@@ -3273,17 +3315,15 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 .review-item__actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
   gap: 8px;
   margin-left: auto;
 }
 
 .review-item__actions .btn {
   min-width: 96px;
-}
-
-.recent-tickets {
-  display: grid;
-  gap: 4px;
+  flex: 1 1 96px;
 }
 
 .recent-ticket {
@@ -3292,21 +3332,12 @@ button, a, summary, .segmented__option, .ticket-pick {
   gap: 12px;
   width: 100%;
   min-height: 56px;
-  padding: 8px 10px;
   border: 0;
   border-radius: var(--radius-m);
   background: transparent;
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-}
-
-.recent-ticket:hover {
-  background: var(--sheet-2);
-}
-
-.recent-ticket > .icon {
-  color: var(--ink-2);
 }
 
 .recent-ticket__text {
@@ -3615,12 +3646,6 @@ button, a, summary, .segmented__option, .ticket-pick {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .review-progress > span {
-    transition: none;
-  }
-}
-
 /* 9. Revisión de un ticket ----------------------------------------------------
  * La revisión junto a la foto, las líneas dudosas, el resumen y las tarjetas.
  */
@@ -3733,6 +3758,7 @@ button.ticket-row__main[aria-expanded='true'] { --edge: var(--accent); --fill: v
  */
 
 @media (pointer: coarse) {
+  .segmented__option span,
   .btn--small,
   .toast__action,
   .period-switch__link {

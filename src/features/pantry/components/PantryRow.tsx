@@ -1,6 +1,6 @@
 import { formatEuros } from '#shared/common/money.ts'
 import { describeQuantity, excessQuantity, missingQuantity, priceUnitLabel, quantityStep } from '#shared/pantry/pantry.ts'
-import type { ItemRhythm } from '#shared/pantry/pantryRhythm.ts'
+import { needsReview, type ItemRhythm } from '#shared/pantry/pantryRhythm.ts'
 import type { PantryEventKind, PantryItem } from '#shared/pantry/types.ts'
 import { Icon } from '../../../ui/Icon.tsx'
 import { purchaseText, showsRhythmStatus } from './rhythmText.ts'
@@ -53,12 +53,15 @@ export function PantryRow({
 }) {
   const price = priceText(item)
   const counted = item.tracking === 'cantidad'
+  const estimated = !counted && needsReview(rhythm)
+  const unknown = !counted && (!rhythm || rhythm.status === 'sin_compras')
   const step = quantityStep(item.unit)
   const stepText = describeQuantity(step, item.unit)
   // En la lista de la compra: el botón pasa a ser «Lo he comprado».
   const out = rhythm?.status === 'se_acabo' || rhythm?.status === 'queda_poco' || rhythm?.status === 'probablemente_acabado'
   return (
-    <li className="pantry-item">
+    <li className={`pantry-item label${estimated ? ' label--pending' : unknown ? ' label--neutral' : ''}`}>
+      {!unknown && <span className="label__head" aria-hidden="true" />}
       <div className="pantry-item__main">
         <button type="button" className="pantry-item__name" onClick={onEdit}>
           <span className="sr-only">Editar </span>

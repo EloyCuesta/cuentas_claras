@@ -270,7 +270,7 @@ export function MovementDialog({
                 <button
                   key={option.id}
                   type="button"
-                  className="quick-chip"
+                  className="quick-chip label label--neutral"
                   aria-pressed={draft.categoryId === option.id}
                   title={option.label}
                   onClick={() => {

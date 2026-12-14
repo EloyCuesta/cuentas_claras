@@ -54,6 +54,7 @@ El foco va al título al cambiar de sección, y las ventanas son `<dialog>` nati
 `components/itemEdit.test.ts`: la versión que se envía al editar, qué error es un conflicto y lo que queda tras «Volver a cargar el producto». Las reglas están en `shared/pantry/` (con sus tests) y la API en `server/modules/pantry/`. En el navegador: `npx playwright test e2e/despensa.spec.ts e2e/tickets.spec.ts --project=escritorio`; contra .NET, las mismas con `npm run test:e2e:dotnet` (`e2e/AGENTS.md`).
 
 ## Trampas
+- El [ojal](../../../docs/frontend.md#estilos) sigue el estado del producto. Solo se raya si lo dice `needsReview`. Sin compras ni recuento se omite.
 - La página es la misma para invitado y administrador: no puede usar nada de la feature finance.
 - Ya no hay `busyIds`: se puede pulsar + tres veces seguidas (suma tres). Lo que va en orden es la cola de cada producto, en PantryProvider.
 - Recargar la página con pasos en la cola pierde los que no habían salido aún: van de uno en uno.
