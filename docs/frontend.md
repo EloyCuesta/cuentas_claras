@@ -67,6 +67,8 @@ Hoy las features dependen así: finance → auth (SessionPanel en Ajustes) y pan
 
 Con el `#` de la URL (`src/ui/useHashRoute.ts`): `#resumen`, `#anual`, `#movimientos`, `#recurrentes`, `#presupuestos`, `#despensa` y `#ajustes`; cualquier otra lleva al resumen. El invitado siempre acaba en `#despensa`. Al cambiar de sección se actualiza el título de la pestaña, se sube arriba y el foco va al título de la página.
 
+Al entrar sin ruta o tras el código se recupera Mes o Año. La clave local `cuentas-claras:vista-resumen` solo contiene `resumen` o `anual`. Por defecto se abre Mes. Una ruta explícita tiene prioridad. Al abrir un mes desde el año y volver, el foco regresa a su botón cuando llega la serie, salvo que ya se haya movido. El mes de origen solo vive en memoria.
+
 El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En la barra inferior del móvil hay cinco (Resumen, Movimientos, Recurrentes, Despensa y Ajustes), con letra de 12 px y sin partir palabras. Presupuestos se abre desde su bloque del Resumen, y mientras está abierta se resalta «Resumen» (`nav__link--within`), como en `#anual` (UX-04).
 
 ## Estilos

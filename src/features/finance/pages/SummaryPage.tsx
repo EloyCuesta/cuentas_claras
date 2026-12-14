@@ -111,18 +111,6 @@ export function SummaryPage({
         </EmptyState>
       )}
 
-      {remindBackup && (
-        <p className="notice notice--warning">
-          <Icon name="info" />
-          <span>
-            {backupAge === null
-              ? 'Aún no has descargado ninguna copia de seguridad.'
-              : `Tu última copia de seguridad es de hace ${backupAge} días.`}{' '}
-            Los datos solo están en este equipo. <a href="#ajustes">Descargar una copia</a>
-          </span>
-        </p>
-      )}
-
       {view && pending.overdue.length > 0 && (
         <p className="notice notice--error summary-overdue">
           <Icon name="alert" />
@@ -137,7 +125,7 @@ export function SummaryPage({
         <>
           <div className="summary-grid">
             <div className="summary-col">
-              <Ledger summary={view.summary} period={period} />
+              <Ledger today={today} summary={view.summary} period={period} />
               <Section
                 id="where"
                 className="summary-grid__chart"
@@ -196,6 +184,18 @@ export function SummaryPage({
         </>
       ) : (
         <SummaryPending state={state} />
+      )}
+
+      {remindBackup && (
+        <p className="notice notice--warning">
+          <Icon name="info" />
+          <span>
+            {backupAge === null
+              ? 'Aún no has descargado ninguna copia de seguridad.'
+              : `Tu última copia de seguridad es de hace ${backupAge} días.`}{' '}
+            Los datos solo están en este equipo. <a href="#ajustes">Descargar una copia</a>
+          </span>
+        </p>
       )}
     </div>
   )

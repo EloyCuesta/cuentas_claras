@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon, LogoMark, type IconName } from './ui/Icon.tsx'
 import {
   MovementDialog,
@@ -18,7 +18,7 @@ import { effectiveDate } from '#shared/finance/summary.ts'
 import type { Movement, MovementType } from '#shared/finance/types.ts'
 import { DespensaPage, PantryProvider } from './features/pantry/index.ts'
 import { yearRange } from './ui/helpers.ts'
-import { navigate, useHashRoute, type Route } from './ui/useHashRoute.ts'
+import { navigate, preferredSummary, useHashRoute, type Route } from './ui/useHashRoute.ts'
 
 /**
  * Las secciones. En el móvil, la barra inferior tiene cinco: Presupuestos (`desktopOnly`) se abre desde su
@@ -47,6 +47,8 @@ type Editor =
 export default function App() {
   const { data, today, lastBackupAt } = useFinance()
   const route = useHashRoute()
+  const summaryRoute = route === 'anual' || route === 'resumen' ? route : preferredSummary()
+  const origin = useRef<YearMonth | null>(null)
   const [month, setMonth] = useState<YearMonth>(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }))
   const [filters, setFilters] = useState<MovementFilters>(EMPTY_FILTERS)
   const [editor, setEditor] = useState<Editor>(null)
@@ -58,7 +60,8 @@ export default function App() {
   )
 
   // Al cambiar de sección: título de la pestaña, scroll arriba y foco en el título (lectores de pantalla).
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (route !== 'resumen' && route !== 'anual') origin.current = null
     const label = route === 'anual' ? 'Año' : (NAV.find((item) => item.route === route)?.label ?? 'Resumen')
     document.title = `${label} — Cuentas claras`
     if (firstRender.current) {
@@ -89,7 +92,18 @@ export default function App() {
     setFilters({ ...EMPTY_FILTERS, status: 'pendiente' })
     navigate('movimientos')
   }
+  // El índice puede llegar después de la cabecera. No robar el foco si la persona ya siguió navegando.
+  const restoreMonth = useCallback((list: HTMLOListElement) => {
+    const from = origin.current
+    origin.current = null
+    if (!from || from.year !== month.year || document.activeElement !== document.querySelector('main h1')) return
+    const button = list.children[from.month - 1]?.querySelector('button')
+    button?.focus({ preventScroll: true })
+    button?.scrollIntoView({ block: 'center' })
+  }, [month.year])
+
   const openMonth = (value: number) => {
+    origin.current = { year: month.year, month: value }
     setMonth({ year: month.year, month: value })
     navigate('resumen')
   }
@@ -112,7 +126,7 @@ export default function App() {
       page = <SettingsPage />
       break
     case 'anual':
-      page = <YearPage month={month} years={years} onMonthChange={setMonth} onOpenMonth={openMonth} />
+      page = <YearPage month={month} years={years} onMonthChange={setMonth} onOpenMonth={openMonth} onIndexReady={restoreMonth} />
       break
     default:
       page = (
@@ -143,7 +157,7 @@ export default function App() {
           Saltar al contenido
         </a>
         <header className="shell__side">
-          <a className="brand" href="#resumen">
+          <a className="brand" href={`#${summaryRoute}`}>
             <LogoMark />
             <span>Cuentas claras</span>
           </a>
@@ -161,7 +175,7 @@ export default function App() {
                 <li key={item.route} className={item.desktopOnly ? 'nav__item--desktop' : undefined}>
                   <a
                     className={`nav__link${route !== item.route && mobileNavRouteOf(route) === item.route ? ' nav__link--within' : ''}`}
-                    href={`#${item.route}`}
+                    href={`#${item.route === 'resumen' ? summaryRoute : item.route}`}
                     aria-current={route === item.route ? 'page' : navRouteOf(route) === item.route ? 'true' : undefined}
                   >
                     <Icon name={item.icon} />

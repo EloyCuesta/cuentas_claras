@@ -5,6 +5,7 @@ import { BudgetSummary } from '../components/BudgetSummary.tsx'
 import { CategoryMonthGrid } from '../components/CategoryMonthGrid.tsx'
 import { Icon } from '../../../ui/Icon.tsx'
 import { Ledger } from '../components/Ledger.tsx'
+import { MonthIndex } from '../components/MonthIndex.tsx'
 import { MonthlyTrendChart } from '../components/MonthlyTrendChart.tsx'
 import { PeriodPicker } from '../components/PeriodPicker.tsx'
 import { PeriodSwitch } from '../components/PeriodSwitch.tsx'
@@ -20,12 +21,14 @@ export function YearPage({
   years,
   onMonthChange,
   onOpenMonth,
+  onIndexReady,
 }: {
   month: YearMonth
   years: number[]
   onMonthChange: (value: YearMonth) => void
   /** Abre la plantilla mensual de un mes de este año. */
   onOpenMonth: (month: number) => void
+  onIndexReady: (list: HTMLOListElement) => void
 }) {
   const { today } = useFinance()
   const year = month.year
@@ -57,7 +60,7 @@ export function YearPage({
         <>
           <div className="summary-grid">
             <div className="summary-col">
-              <Ledger summary={view.summary} period={period} />
+              <Ledger today={today} summary={view.summary} period={period} />
             </div>
             <div className="summary-col">
               <Section id="trend" title="¿Cómo va el año?">
@@ -68,6 +71,12 @@ export function YearPage({
                   initialMonth={month.month}
                   currentMonth={currentMonth}
                   onOpenMonth={onOpenMonth}
+                />
+                <MonthIndex
+                  series={view.series}
+                  currentMonth={currentMonth}
+                  onOpenMonth={onOpenMonth}
+                  onReady={onIndexReady}
                 />
               </Section>
               <BudgetSummary id="budget" title="Presupuesto anual" lines={view.budgetLines} period={period} />

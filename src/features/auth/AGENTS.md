@@ -29,7 +29,7 @@ Sin tests unitarios propios: se prueba en el navegador (`e2e/despensa.spec.ts`: 
 
 ## Trampas
 - AuthProvider lleva una «generación»: una respuesta que llega tarde de /auth/me no puede devolver el modo administrador después de cerrar sesión o de un 401.
-- Al entrar, `history.replaceState` pone `#resumen` sin lanzar `hashchange`, para que la vista de invitado (que se está desmontando) no lo devuelva a `#despensa`.
+- Al entrar, `history.replaceState` pone la [vista de resumen preferida](../../../docs/frontend.md#navegación) sin lanzar `hashchange`, para que la vista de invitado (que se está desmontando) no lo devuelva a `#despensa`.
 - Si cerrar la sesión falla, se avisa y no se cambia nada: la sesión del servidor podría seguir abierta.
 
 ## Si cambias esta pantalla

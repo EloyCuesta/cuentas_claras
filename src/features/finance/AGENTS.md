@@ -3,7 +3,7 @@
 > Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/`, `shared/finance/` y la feature auth (SessionPanel, en Ajustes). Lo usan: `src/Root.tsx` (FinanceProvider y la migración del navegador) y `src/App.tsx` (páginas y diálogos). En el servidor es el módulo finance (`server/modules/finance/`).
 
 ## Qué ve la persona
-Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos y Ajustes, más «Añadir movimiento» en el lateral y en el botón flotante. En el móvil, Presupuestos no tiene pestaña: se abre desde su bloque del Resumen. En una columna, el Resumen enseña la cuenta, lo pendiente, el gráfico y los presupuestos, en ese orden, y si hay vencidos, un aviso arriba lleva a ellos (UX-04). Lo real se ve en trazo sólido; lo previsto, «a lápiz» (gris y discontinuo).
+Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos y Ajustes, más «Añadir movimiento» en el lateral y en el botón flotante. En el móvil, Presupuestos no tiene pestaña: se abre desde su bloque del Resumen. En una columna, el Resumen enseña la cuenta, lo pendiente, el gráfico y los presupuestos, en ese orden, y si hay vencidos, un aviso arriba lleva a ellos (UX-04). La [guía visual](../../../docs/frontend.md#estilos) distingue lo real de lo previsto.
 
 ## Componentes
 | Componente | Archivo | Qué hace | Test e2e (`e2e/app.spec.ts`) |
@@ -15,7 +15,7 @@ Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos y A
 | BudgetsPage | `pages/BudgetsPage.tsx` | Presupuestos por categoría | — |
 | SettingsPage | `pages/SettingsPage.tsx` | Copias (BackupPanel), categorías (CategoryEditor) y sesión | «exportar y restaurar una copia…», «rechaza una copia no válida…», «crea, renombra y elimina categorías…», «eliminar una categoría con movimientos…» |
 | MovementDialog, PaymentDialog, RecurringDialog | `components/` | Crear y editar un movimiento, confirmar un pago y editar un recurrente | «valida los campos obligatorios», «una fecha prevista a medio escribir…», «marcar un pago pendiente como pagado…» |
-| Resto de `components/` | | Piezas de las páginas: Ledger, CategoryChart, CategoryTable, CategoryMonthGrid, MonthlyTrendChart, BudgetSummary, DueList, MovementList, PeriodPicker y PeriodSwitch | las de su página |
+| Resto de `components/` | | Piezas de las páginas: Ledger, CategoryChart, CategoryTable, CategoryMonthGrid, MonthlyTrendChart, MonthIndex, BudgetSummary, DueList, MovementList, PeriodPicker y PeriodSwitch | las de su página |
 
 ## Estado y datos
 - `financeContext.ts` (useFinance) + `FinanceProvider.tsx`. Al abrir, genera los vencimientos hasta el final del mes siguiente (con la fecha de hoy del navegador) y lee todo. Tras cada escritura confirmada (`confirmedWrite.ts`, UX-01), el cambio entra en pantalla y la acción termina: el diálogo se cierra tras una sola petición. Después avisa a las otras pestañas (`tabSync.ts`) y vuelve a leer en segundo plano. Si falla la escritura, el diálogo muestra el error y sigue abierto; si lo que falla es la relectura, se avisa de que la pantalla no está al día, para que nadie repita un alta que sí se guardó. Una relectura que empezó antes de una escritura no la pisa (un contador en FinanceProvider). Restaurar una copia sí espera a releer.
@@ -28,6 +28,7 @@ Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos y A
 
 ## Textos y accesibilidad
 - Los e2e usan, entre otros, estos nombres; no los cambies sin cambiar el test:
+  - En el índice anual, «Abrir enero» y el resto de los meses, incluso los que indican «Sin movimientos». «Hoy» solo aparece en la cuenta del periodo actual.
   - botones: «Añadir movimiento» (también con la tecla «n», `aria-keyshortcuts`), «Añadir ingreso» (en el lateral y en Movimientos, solo en el escritorio), «Añadir un gasto», «Guardar gasto», «Guardar y añadir otro», «Guardar cambios», «Hoy», «Ayer», «Marcar como pendiente» (con una fecha futura), los de «Más usadas» (el nombre corto de cada categoría), «Marcar como pagado», «Eliminar movimiento», «Nuevo recurrente», «Guardar recurrente», «Descargar copia (JSON)», «Sustituir mis datos», «Exportar movimientos (CSV)» y «Descargar hoja de cálculo»;
   - diálogos: «Nuevo movimiento», «Editar movimiento», «Confirmar pago», «Eliminar movimiento», «Nuevo recurrente» y «Restaurar copia»;
   - títulos: «Empieza apuntando tu primer gasto» y «Todavía no has apuntado ningún movimiento».

@@ -49,7 +49,8 @@ export function DueList({
         const due = movement.dueDate as ISODate
         const late = due < today
         return (
-          <li key={movement.id} className={`due${late ? ' due--late' : ''}`}>
+          <li key={movement.id} className={`label label--pending due${late ? ' due--late label--late' : ''}`}>
+            <span className="label__head" aria-hidden="true" />
             <DateLeaf date={due} />
             <button type="button" className="due__main" onClick={() => onEdit(movement)}>
               <span className="due__concept">{movement.concept}</span>

@@ -8,7 +8,7 @@ Por qué Cuentas claras es como es. Cada entrada dice qué se decidió, por qué
 
 **Fechas sin hora.** Se guardan como `"2026-10-28"`, para que el cambio de zona horaria no mueva un gasto de día. La fecha de «hoy» la pone el navegador, no el servidor; el servidor solo usa la suya de respaldo.
 
-**Real y previsto.** Un movimiento pagado cuenta en el mes de su fecha de pago, y uno pendiente, en el mes de su fecha prevista. El resultado previsto es lo cobrado más lo pendiente de cobrar, menos lo pagado y lo pendiente de pagar en ese mes. Lo real se muestra en trazo sólido y lo previsto «a lápiz» (gris y discontinuo), siempre con su etiqueta.
+**Real y previsto.** Un movimiento pagado cuenta en el mes de su fecha de pago, y uno pendiente, en el mes de su fecha prevista. El resultado previsto es lo cobrado más lo pendiente de cobrar, menos lo pagado y lo pendiente de pagar en ese mes. El [sistema visual](frontend.md#estilos) distingue ambos incluso sin color.
 
 **Recurrentes.** Al abrir la app se crean los vencimientos que falten hasta el final del mes siguiente, como pendientes. Cada vencimiento se identifica por recurrente + fecha programada con un índice único, así que no puede existir dos veces aunque se abran varias pestañas a la vez. Si se borra un vencimiento, se anota para no volver a crearlo. Si cae en un día 31 y el mes no lo tiene, se usa el último día del mes.
 

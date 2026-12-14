@@ -563,6 +563,27 @@ test('exporta los movimientos a CSV con formato español', async ({ page }) => {
   expect(lines[1]).toMatch(/^\d{2}\/\d{2}\/\d{4};Gasto;Ordenador;Otros;;-1234,56;Pagado;\d{2}\/\d{2}\/\d{4};;No;$/)
 })
 
+test('Resumen recuerda la vista y devuelve el foco al mes de origen incluso sin movimientos', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-28T12:00:00+01:00'))
+  await page.goto('/')
+  const year = page.getByRole('link', { name: 'Año', exact: true })
+  await year.click()
+  const june = page.getByRole('button', { name: 'Abrir junio' })
+  await june.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Junio de 2026' })).toBeFocused()
+  await year.click()
+  await expect(june).toBeFocused()
+  await page.goto('/')
+  await expect(year).toHaveAttribute('aria-current', 'page')
+  await june.click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Junio de 2026' })).toBeVisible()
+  await page.goBack()
+  await expect(june).toBeFocused()
+  await page.goto('/#resumen')
+  await expect(page.getByRole('link', { name: 'Mes', exact: true })).toHaveAttribute('aria-current', 'page')
+})
+
 test('la plantilla anual cuadra con la mensual y se descarga como hoja de cálculo', async ({ page }) => {
   // Los datos de ejemplo son de octubre de 2026: se fija el reloj para que la previsión no dependa del día.
   await page.clock.setFixedTime(new Date('2026-10-28T12:00:00+01:00'))

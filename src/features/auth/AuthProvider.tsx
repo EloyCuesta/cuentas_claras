@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { onUnauthorized } from '../../api/client.ts'
 import { describeStorageError } from '../../api/storageErrors.ts'
+import { preferredSummary } from '../../ui/useHashRoute.ts'
 import { useToast } from '../../ui/toastContext.ts'
 import { authApi } from './api.ts'
 import { AuthContext, type AuthContextValue, type Role } from './authContext.ts'
@@ -59,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await authApi.login(code)
       if (current !== generation.current) return
       // Sin evento hashchange: la vista de invitado (que se desmonta ahora) no lo devuelve a #despensa.
-      history.replaceState(null, '', '#resumen')
+      history.replaceState(null, '', `#${preferredSummary()}`)
       apply('admin')
     },
     [apply],

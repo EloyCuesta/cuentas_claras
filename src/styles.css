@@ -54,7 +54,6 @@
   --pencil: #625768;
   --rule: #cbbfb0;
   --rule-strong: #837684;
-  --grid-line: rgb(39 71 200 / 0.055);
 
   /* Ciruela: acciones, enlaces y barras de lo pagado */
   --accent: #6e2b5f;
@@ -62,13 +61,13 @@
   --on-accent: #fffdf8;
   --accent-soft: #f3e4ef;
   --bar-paid: #6e2b5f;
-  --bar-pending: #bb91b0;
+  --bar-pending: #a47b98;
 
   /* Gráfico del año: ingresos (grafito) y gastos (ciruela), con su tono claro para lo pendiente */
-  --bar-income: #4b4150;
-  --bar-income-pending: #b4abb5;
+  --bar-income: #776d7b;
+  --bar-income-pending: #8b818c;
   --bar-expense: #6e2b5f;
-  --bar-expense-pending: #bb91b0;
+  --bar-expense-pending: #a47b98;
 
   /* Significado */
   --positive: #4b4150;
@@ -99,18 +98,17 @@
     --pencil: #afa3b0;
     --rule: #4a3f4d;
     --rule-strong: #8d8092;
-    --grid-line: rgb(143 166 255 / 0.05);
 
     --accent: #e7aad6;
     --accent-hover: #f9c9ed;
     --on-accent: #161218;
     --accent-soft: #462a40;
     --bar-paid: #e7aad6;
-    --bar-pending: #946b89;
-    --bar-income: #d3c8d0;
+    --bar-pending: #ae82a4;
+    --bar-income: #9e929f;
     --bar-income-pending: #897f89;
     --bar-expense: #e7aad6;
-    --bar-expense-pending: #946b89;
+    --bar-expense-pending: #ae82a4;
 
     --positive: #f3edf1;
     --negative: #ff9a8f;
@@ -1035,9 +1033,8 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .segmented__option input:checked + span {
-  background: var(--sheet);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background: var(--ink);
+  color: var(--sheet);
 }
 
 .segmented__option input:focus-visible + span {
@@ -1584,9 +1581,8 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .period-switch__link[aria-current='page'] {
-  background: var(--sheet);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background: var(--ink);
+  color: var(--sheet);
 }
 
 /* Resumen ---------------------------------------------------------------- */
@@ -1711,13 +1707,16 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .trend__plot {
+  overflow-x: auto;
+  padding-block: 12px;
   position: relative;
   padding-left: var(--trend-axis);
 }
 
 .trend__grid {
+  min-width: 18rem;
   position: absolute;
-  top: 0;
+  top: 12px;
   left: var(--trend-axis);
   right: 0;
   height: var(--trend-height);
@@ -1741,12 +1740,13 @@ button, a, summary, .segmented__option, .ticket-pick {
   right: calc(100% + 6px);
   transform: translateY(-50%);
   color: var(--ink-2);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .trend__months {
+  min-width: 18rem;
   position: relative;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1783,7 +1783,7 @@ button, a, summary, .segmented__option, .ticket-pick {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: clamp(4px, 34%, 14px);
+  width: clamp(6px, 34%, 14px);
 }
 
 .trend__seg {
@@ -1795,8 +1795,10 @@ button, a, summary, .segmented__option, .ticket-pick {
   border-radius: 4px 4px 0 0;
 }
 
-.trend__col--income .trend__seg--paid {
-  background: var(--bar-income);
+.trend__col--income .trend__seg--paid,
+.legend__swatch--income {
+  border-inline: 2px solid var(--bar-income);
+  background: var(--sheet);
 }
 
 .trend__col--income .trend__seg--pending {
@@ -1814,11 +1816,12 @@ button, a, summary, .segmented__option, .ticket-pick {
 .trend__label {
   padding: 6px 0 4px;
   color: var(--ink-2);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 
 .trend__month--current .trend__label {
+  border-bottom: 3px solid var(--today);
   color: var(--ink);
   font-weight: 750;
 }
@@ -1876,22 +1879,104 @@ button, a, summary, .segmented__option, .ticket-pick {
   font-weight: 700;
 }
 
-/* La cuenta del mes: papel cuadriculado, operadores en el margen y una raya
- * sobre cada resultado (sólida para lo real, discontinua para lo previsto). */
+/* Cuenta con dos tiempos. La raya de Hoy solo pertenece al periodo en curso. */
 .ledger {
-  padding: 24px;
-  background-color: var(--sheet);
-  background-image:
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 24px 24px;
-  background-position: -1px -1px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
 }
 
-.ledger__group + .ledger__group {
-  margin-top: 28px;
-  padding-top: 24px;
-  border-top: 1.5px dashed var(--rule-strong);
+.ledger__group {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 24px);
+  border: 1.5px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: var(--sheet);
+}
+
+.ledger__group--forecast {
+  background: var(--sheet-2);
+  border-style: dashed;
+}
+
+.ledger__today {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ledger__today::before,
+.ledger__today::after {
+  content: '';
+  width: 1rem;
+  height: 2px;
+  background: var(--today);
+}
+
+.ledger__today::after {
+  flex: 1;
+}
+
+.ledger__today span {
+  padding: 3px 14px 3px 24px;
+  background: radial-gradient(circle at 12px 50%, var(--on-today) 3px, transparent 3.5px), var(--today);
+  color: var(--on-today);
+  font-weight: 750;
+  font-size: var(--step--1);
+  clip-path: polygon(0 50%, 10px 0, 100% 0, 100% 100%, 10px 100%);
+}
+
+.month-index {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.month-index__link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 48px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.month-index__link strong {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.month-index__link[aria-current] {
+  --edge: var(--ink);
+}
+
+.month-index__link[aria-current] strong {
+  text-decoration: none;
+  border-bottom: 4px solid var(--today);
+}
+
+.month-index__totals {
+  display: grid;
+  margin-left: auto;
+  text-align: right;
+  font-size: var(--step--1);
+}
+
+.month-index__totals .month-index__pending {
+  color: var(--pencil);
+}
+
+.month-index__totals span > span {
+  display: inline-block;
+  min-width: 6.5em;
+  font-size: var(--step-0);
+  font-weight: 750;
 }
 
 .ledger__heading {
@@ -1909,14 +1994,15 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .ledger__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   column-gap: 12px;
   padding: 5px 0;
 }
 
 .ledger__row dt {
+  flex: 1 1 8em;
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -1943,6 +2029,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .ledger__value {
+  margin-left: auto;
   font-size: var(--step-1);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -1996,10 +2083,6 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 @media (min-width: 600px) {
-  .ledger {
-    padding: 28px 32px;
-  }
-
   .ledger__op {
     font-size: var(--step-2);
   }
@@ -2016,6 +2099,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 /* Vencimientos */
 .due-list {
   display: grid;
+  gap: 10px;
 }
 
 .due {
@@ -2026,8 +2110,6 @@ button, a, summary, .segmented__option, .ticket-pick {
     'leaf action action';
   align-items: start;
   gap: 8px 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--rule);
 }
 
 .due > .leaf {
@@ -2056,8 +2138,37 @@ button, a, summary, .segmented__option, .ticket-pick {
   }
 }
 
-.due:first-child {
-  border-top: 0;
+@media (max-width: 599px), (min-width: 1100px) and (max-width: 1320px) {
+  .due {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'main amount' 'action leaf';
+  }
+
+  .due > .leaf {
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
+    align-self: center;
+    justify-self: end;
+    width: auto;
+    border: 0;
+    background: transparent;
+  }
+
+  .due__action {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-right: 3.5rem;
+  }
+
+  .due__amount {
+    overflow-wrap: anywhere;
+    max-width: 8rem;
+  }
+
+  .due__amount .amount {
+    white-space: normal;
+  }
 }
 
 .leaf {
@@ -2089,6 +2200,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .due__main {
+  min-height: 44px;
   grid-area: main;
   display: grid;
   gap: 2px;
@@ -2135,6 +2247,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 /* Gráfico de gastos por categoría */
 .chart {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -2179,10 +2292,6 @@ button, a, summary, .segmented__option, .ticket-pick {
   width: 10px;
   height: 14px;
   border-radius: 3px 3px 0 0;
-}
-
-.legend__swatch--income {
-  background: var(--bar-income);
 }
 
 .legend__swatch--expense {
@@ -2245,6 +2354,12 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 .bars__seg--pending {
   background: var(--bar-pending);
+}
+
+.bars__seg--pending,
+.legend__swatch--pending,
+.trend__col .trend__seg--pending {
+  background-image: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 5px);
 }
 
 /* Posicionado para que los textos .sr-only de las celdas (absolutos) queden dentro
@@ -3313,6 +3428,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .ticket-section {
+  margin-top: 16px;
   display: grid;
   gap: 8px;
 }
