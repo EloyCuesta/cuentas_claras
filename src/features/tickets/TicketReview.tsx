@@ -234,7 +234,8 @@ export function TicketReview({ draft, review, onChange, items, people, previews,
           {draft.duplicate && <p role="alert" className="notice notice--error">Este ticket ya está guardado ({draft.duplicate.storeName}, {formatDate(draft.duplicate.date)}). No se puede guardar dos veces.</p>}
           {draft.possibleDuplicate && !draft.duplicate && <label className="checkbox notice notice--warning"><input type="checkbox" checked={review.distinctPurchase}
             onChange={e => onChange({ ...review, distinctPurchase: e.target.checked })} />Hay otra compra con la misma fecha, hora y total. Confirmo que esta es otra compra.</label>}
-          <p className={`ticket-check notice ${check.status === 'cuadra' ? 'ticket-check--ok' : 'notice--warning'}`} data-testid="ticket-check" data-status={check.status}>
+          <p className={`ticket-check label ${check.status === 'cuadra' ? 'ticket-check--ok' : 'label--pending'}`} data-testid="ticket-check" data-status={check.status}>
+            <span className="label__head" aria-hidden="true" />
             <span><strong>{CHECK_LABELS[check.status]}:</strong>{' '}
               {check.status === 'cuadra' && <>{review.lines.length} líneas suman {formatEuros(check.linesTotalCents)}{review.adjustments.length > 0 ? ' incluyendo ajustes' : ''}.</>}
               {check.status === 'pendiente' && <>{review.lines.length} líneas suman {formatEuros(check.linesTotalCents)}, igual que el total, pero {check.pending === 1 ? 'una línea tiene' : `${check.pending} líneas tienen`} datos sin confirmar.</>}
@@ -290,6 +291,7 @@ export function TicketReview({ draft, review, onChange, items, people, previews,
             const amounts = lines.map(l => lineAmount(l))
             const sum = amounts.some(a => a === null) ? null : lines.reduce((s, l) => s + (lineAmount(l) ?? 0) - lineToInput(l).line.discountCents, 0)
             const states = lines.map(lineState)
+            const pending = states.includes('pendiente') || states.includes('sugerido')
             const meta = [
               lines.length > 1 ? `${lines.length} líneas` : lineDetail(lines[0]),
               KIND_LABELS[choice.kind],
@@ -298,7 +300,8 @@ export function TicketReview({ draft, review, onChange, items, people, previews,
             ].filter(Boolean).join(' · ')
             const open = expanded?.place === 'list' && expanded.key === key
             return <li key={key} className={`ticket-row${choice.kind === 'ignore' ? ' ticket-row--ignored' : ''}`}>
-              <button type="button" className="ticket-row__main" aria-expanded={open} onClick={() => { setShowProducts(true); setExpanded(open ? null : { key, place: 'list' }) }}>
+              <button type="button" className={`ticket-row__main label${pending ? ' label--pending' : ''}`} aria-expanded={open} onClick={() => { setShowProducts(true); setExpanded(open ? null : { key, place: 'list' }) }}>
+                <span className="label__head" aria-hidden="true" />
                 <span className="ticket-row__text"><strong>{title}</strong><span className="ticket-row__meta">{meta}</span></span>
                 <span className="ticket-row__amount">{sum === null ? 'sin importe' : formatEuros(sum)}</span>
               </button>

@@ -364,8 +364,17 @@ test('un importe mal leído: se ve la discrepancia y se usa el calculado', async
   await check.getByRole('button', { name: 'Usar 9,90 €', exact: true }).click()
   await expect(check).toContainText('Confirmado')
   await expect(status).toHaveAttribute('data-status', 'cuadra')
-  await review.getByRole('button', { name: 'Guardar ticket' }).click()
+  let saves = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/despensa/tickets') saves++
+  })
+  // Dos activaciones en el mismo turno, antes de que React desactive el botón.
+  await review.getByRole('button', { name: 'Guardar ticket' }).evaluate((button: HTMLButtonElement) => {
+    button.click()
+    button.click()
+  })
   await expect(review).toBeHidden()
+  expect(saves).toBe(1)
   await expect(page.getByText('Ticket guardado: 2 productos apuntados')).toBeVisible()
   // El precio que aprende la despensa sale de 9,90 € (4,95 € cada una), nunca de 92,90 €.
   await expect(item(page, 'Patata nueva 5 kg')).toContainText('4,95 €/ud')

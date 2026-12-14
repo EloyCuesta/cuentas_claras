@@ -68,6 +68,8 @@ export function TicketScanDialog({
   const [error, setError] = useState<string | null>(null)
   /** El dato de la cabecera que ha impedido guardar: la revisión abre «Editar datos del ticket» y lleva el foco a él. */
   const [headerError, setHeaderError] = useState<{ field: HeaderField; message: string } | null>(null)
+  // El botón aún puede recibir una segunda activación antes de que React pinte disabled.
+  const savingNow = useRef(false)
   const [saving, setSaving] = useState(false)
   const [selected, setSelected] = useState<Selected[]>([])
   /** Si lo que se revisa salió de las imágenes elegidas (no del texto pegado): solo entonces se comparan. */
@@ -156,7 +158,7 @@ export function TicketScanDialog({
   }
 
   const save = async (acknowledged = false) => {
-    if (step.kind !== 'revisar' || !review || saving) return
+    if (step.kind !== 'revisar' || !review || savingNow.current || step.draft.duplicate) return
     const result = reviewToInput(step.draft, review, acknowledged)
     if (!result.ok) {
       setError(result.field ? null : result.error)
@@ -171,6 +173,7 @@ export function TicketScanDialog({
     const warnings = [...new Set([...reviewWarnings(review), ...(result.input.issues ?? [])])]
     if (!acknowledged && warnings.length) { setConfirmation(warnings); return }
     setConfirmation(null)
+    savingNow.current = true
     setSaving(true)
     setError(null)
     try {
@@ -178,6 +181,7 @@ export function TicketScanDialog({
       onClose()
     } catch (failure) {
       setError(describeStorageError(failure))
+      savingNow.current = false
       setSaving(false)
     }
   }
@@ -310,7 +314,7 @@ export function TicketScanDialog({
           </button>
         )}
         {step.kind === 'revisar' && (
-          <button type="button" className="btn btn--primary" onClick={() => void save()} disabled={saving || step.draft.duplicate !== null}>
+          <button type="button" className="btn btn--primary" onClick={() => void save()} aria-busy={saving} disabled={saving || step.draft.duplicate !== null}>
             {saving ? 'Guardando…' : 'Guardar ticket'}
           </button>
         )}

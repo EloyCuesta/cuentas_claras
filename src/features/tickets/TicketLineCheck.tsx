@@ -116,7 +116,8 @@ export function TicketLineCheck({ line, segments, product, onChange, onConfirmPr
     ...problems.filter(p => !mismatch || !/no coincide/.test(p)),
   ])]
   return <div className={`ticket-line-check ticket-line-check--${state}`} role="group" aria-label={`Comprobar ${line.rawName}`} tabIndex={-1}>
-    <div className="ticket-line-check__head">
+    <div className={`ticket-line-check__head label${state === 'confirmado' || state === 'comprobado' ? '' : ' label--pending'}`}>
+      <span className="label__head" aria-hidden="true" />
       <strong>{line.rawName}</strong>
       <span className={`ticket-state ticket-state--${state}`}>{LINE_STATE_LABELS[state]}</span>
     </div>
