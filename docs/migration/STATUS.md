@@ -1,6 +1,6 @@
 # Estado y tareas de la migración
 
-Última actualización: 25 de noviembre de 2026 (DATA-02 cerrada sin importación, porque la copia SQLite solo tenía pruebas; CUT-01 en curso, al final del registro). Este archivo es el registro de continuidad de los agentes; actualízalo al terminar cada tarea.
+Última actualización: 14 de diciembre de 2026. El arranque predeterminado del repositorio usa .NET; la comprobación de uso diario en el móvil físico sigue pendiente. Los registros anteriores se conservan como evidencia histórica.
 
 ## Estado comprobado
 
@@ -8,7 +8,7 @@
 | --- | --- |
 | Referencia actual | main, desde el 4 de noviembre de 2026: la fusión `f538929` une la historia anterior de main (`9d1df17`, un solo commit con la estructura de antes) con feat/mysql (`f593067`: refactor/arquitectura-hexagonal, `700d750`, más la fase MYSQL). Esas ramas y las de funcionalidad que ya contenían se han borrado; sus commits siguen en main. refactor/arquitectura-modular se conserva aparte, sin fusionar |
 | Referencia documental histórica | `91832a52b987b8e89f270ee86b4a95b8a4ddad15`, main del 30 de octubre de 2026 |
-| Backend ejecutable | Node.js + Express, en `server/`, sobre MySQL desde MYSQL-02 (mysql2, migraciones de `database/mysql/`); el servidor ya no abre SQLite |
+| Backend ejecutable | .NET sobre MySQL por defecto con npm run dev; Express sigue disponible con npm run dev:express sobre el mismo esquema, nunca en paralelo sobre la instalación diaria |
 | Frontend | React + TypeScript + Vite, en `src/`; reglas compartidas en `shared/` |
 | Backend .NET | Host en `backend/`: acceso (BASE-02, verificado) y conexión con el mismo MySQL (DATA-01, verificado): MySqlConnector 2.6.2, las migraciones de `database/mysql/` incrustadas, unidad de trabajo con bloqueos y `/api/health` real. Probado en Windows con MySQL 8.0.36 y aceptado en MySQL 8.4.13 (instancia de ensayo aislada). Reglas puras de tickets portadas (TIC-01, verificado): `backend/src/CuentasClaras.Domain/Tickets/`, `backend/src/CuentasClaras.Domain/Common/` y la validación en `backend/src/CuentasClaras.Application/Tickets/`, con el corpus `fixtures/migration/rules-tickets.json` reproducido entero en es-ES y en la invariante. Finanzas completas (FIN-01 a FIN-05, verificadas) la despensa (PAN-01 a PAN-03, verificados) y la lectura y el guardado de tickets con el OCR local (TIC-02 y TIC-03, verificados), con la app React real contra .NET en los E2E (registros por ID) |
 | Persistencia MySQL e importación | Fase MYSQL terminada. MYSQL-01: conexión, transacciones, bloqueos y esquema en `database/mysql/`. MYSQL-02: finanzas, despensa y tickets sobre MySQL con bloqueos. MYSQL-03: importador SQLite→MySQL con informe (`tools/importer/`). MYSQL-04: better-sqlite3 solo de desarrollo, E2E sobre MySQL y pasos del corte. Probados contra MySQL 8.4.11 |
@@ -77,7 +77,7 @@ La fase MYSQL cambia el motor antes que el backend: Express pasa de SQLite a MyS
 | Copia SQLite real | No hay: el 25 de noviembre la persona confirmó que la copia de antes solo tenía pruebas | — |
 | Equivalencia de la importación real | No aplica: no hay datos reales que importar (DATA-02, cerrada sin importación) | — |
 | Recuperación completa de MySQL | Con mysqldump, comprobada en Linux con datos sintéticos (registro MYSQL-03) y en Windows con MySQL 8.4.13 (registro «Ensayo técnico del corte»: las 14 tablas iguales y los dos backends sobre la copia); Data Export de Workbench sin probar | Una copia de la instalación recuperada en otra base y comparada (`CHECKSUM TABLE` de las 14 tablas) |
-| Cambio del backend usado a diario | No realizado | Requisitos CUT-01 cumplidos y fecha del corte registrada |
+| Cambio del backend usado a diario | El código ya arranca .NET por defecto y conserva Express como vuelta atrás. No consta un recorrido desde el móvil físico sobre la instalación diaria | Confirmar ese recorrido antes de marcar CUT-01 verificado |
 
 ## Verificaciones según el tipo de cambio
 
@@ -718,6 +718,14 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
 - Comandos: `npm run check` (Vitest 1640/1640 en 59 archivos, con `tests/docs.test.ts`), en Windows con el MySQL 8.4.13 de ensayo.
 - Sigue pendiente (PERSONA): una copia de `cuentas_claras` comprobada con `CHECKSUM TABLE`, probar .NET con `dev:dotnet` sobre ella, repetir las suites en su MySQL 8.0.36 y las capturas reales. CUT-01 sigue `en_curso`.
 - Siguiente: el resto de PERSONA; después, CUT-FINAL con su confirmación.
+
+### Corte técnico de arranque a .NET - 14 de diciembre de 2026
+
+- Con autorización de la persona, el arranque y las pruebas de navegador por defecto pasan a .NET. Express se conserva como alternativa explícita.
+- MySQL local 8.0.36: copia consistente de la instalación restaurada en otra base local; las 14 tablas coincidieron por CHECKSUM TABLE. No se modificó la base original ni se incluyeron sus datos en Git.
+- Sobre la copia restaurada: paridad de seis lecturas entre ambos backends, denegación sin sesión, acceso y resúmenes de mes y año en .NET. Se verificaron también los dos arranques desde Vite y su salud.
+- En la base de ensayo: compilación .NET sin avisos ni errores, 2294 pruebas .NET correctas y 96 pruebas de navegador correctas, con 6 omitidas (capturas y medidas opcionales). El navegador cubrió escritorio y móvil simulado, con OCR de tickets de ensayo.
+- Pendiente: recorrido en el móvil físico en la red de casa y capturas privadas si la persona las aporta. No se declara verificado CUT-01 ni se registra el inicio del uso habitual por la persona.
 
 ### Plantilla para la siguiente tarea
 

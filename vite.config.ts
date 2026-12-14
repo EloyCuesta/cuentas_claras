@@ -4,10 +4,10 @@ import { defineConfig, loadEnv } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  // El backend al que va la web. Con --mode dotnet (los scripts *:dotnet de package.json) o CUENTAS_BACKEND=dotnet (las
-  // e2e de .NET), el backend .NET: los resúmenes mensual y anual los calcula el servidor (GET /api/summary/*, FIN-04).
-  // Si no, Express, y la web los calcula como siempre.
-  const backend = mode === 'dotnet' || process.env.CUENTAS_BACKEND === 'dotnet' ? 'dotnet' : 'express'
+  // .NET es el destino habitual. Un modo explícito mantiene ambos arranques reproducibles.
+  // CUENTAS_BACKEND solo elige el backend si el modo no lo fija.
+  const backend = mode === 'express' || mode === 'dotnet' ? mode
+    : process.env.CUENTAS_BACKEND === 'express' ? 'express' : 'dotnet'
 
   // Las peticiones a /api van al servidor: Express (server/index.ts) en 3001 o .NET en 3201. Las pruebas en navegador
   // lo cambian con CUENTAS_API_URL para usar un servidor de pruebas.

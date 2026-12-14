@@ -4,7 +4,7 @@
 
 ## Qué hace
 
-El host .NET que sustituirá a Express. BASE-02 aporta el acceso; DATA-01, la conexión con el MySQL que ya usa Express: las mismas migraciones de `../database/mysql/`, el mismo historial, transacciones y bloqueos. TIC-01 añade las reglas puras de los tickets: en `src/CuentasClaras.Domain/Tickets/` (lectura del OCR, evidencia, emparejamiento, compra, huellas e historial), con lo común en `src/CuentasClaras.Domain/Common/`, y la validación del cuerpo en `src/CuentasClaras.Application/Tickets/TicketRequests.cs`. Las funcionalidades llegan por ID (FIN-01…05, las finanzas; PAN-01 a PAN-03, la despensa entera; TIC-02 a TIC-04, los tickets enteros con el OCR local; desde TIC-04, las 39 rutas de Express; el estado de cada uno, en [STATUS](../docs/migration/STATUS.md)). La aplicación de uso diario sigue siendo Express sobre MySQL; la web React se dirige a este host solo en el ensayo. El arranque y las pruebas están en [pruebas](../docs/pruebas.md).
+El host .NET, backend por defecto del proyecto. BASE-02 aporta el acceso; DATA-01, la conexión con el MySQL que ya usa Express: las mismas migraciones de `../database/mysql/`, el mismo historial, transacciones y bloqueos. TIC-01 añade las reglas puras de los tickets: en `src/CuentasClaras.Domain/Tickets/` (lectura del OCR, evidencia, emparejamiento, compra, huellas e historial), con lo común en `src/CuentasClaras.Domain/Common/`, y la validación del cuerpo en `src/CuentasClaras.Application/Tickets/TicketRequests.cs`. Las funcionalidades llegan por ID (FIN-01…05, las finanzas; PAN-01 a PAN-03, la despensa entera; TIC-02 a TIC-04, los tickets enteros con el OCR local; desde TIC-04, las 39 rutas de Express; el estado de cada uno, en [STATUS](../docs/migration/STATUS.md)). La web React usa este host por defecto. Express sigue disponible como vuelta atrás. El arranque y las pruebas están en [pruebas](../docs/pruebas.md).
 
 ## Acceso
 
@@ -103,7 +103,7 @@ Los comandos y el alcance exacto están en [pruebas](../docs/pruebas.md). Los re
 
 ## Trampas y decisiones
 
-- CUENTAS_PORT usa 3201 por defecto para convivir con Express; puerto 0 se reserva a ensayos con puerto libre. `npm run dev:dotnet` arranca este host y Vite con `--mode dotnet`, que apunta el proxy a 3201; `npm run dev` sigue siendo Express hasta CUT-FINAL.
+- CUENTAS_PORT usa 3201 por defecto para convivir con Express; puerto 0 se reserva a ensayos con puerto libre. `npm run dev:dotnet` arranca este host y Vite con `--mode dotnet`, que apunta el proxy a 3201; `npm run dev` también arranca .NET; `npm run dev:express` conserva Express.
 - Sin CUENTAS_DB_USER el host arranca solo con el acceso y lo dice en la consola. `playwright.dotnet.config.ts` lo pasa vacío a propósito: Playwright añade su `env` al del proceso, y con CUENTAS_DB_* heredadas el host abriría y migraría la base, por defecto cuentas_claras.
 - Las pruebas MySQL necesitan CUENTAS_DB_* en el entorno (las pruebas .NET no leen .env) y fallan con un mensaje claro si faltan: no se saltan. Usa un usuario limitado a `cuentas\_test\_%`.
 - `dotnet run` arrancaría el host en la carpeta del proyecto. RunWorkingDirectory (`src/CuentasClaras.Api/CuentasClaras.Api.csproj`) lo arranca en la raíz del repositorio, como npm a Express: ahí se buscan el `.env` de `--env-file-if-exists=.env` y el worker del OCR. Si lanzas la dll a mano, hazlo desde la raíz.

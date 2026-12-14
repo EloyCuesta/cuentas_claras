@@ -18,7 +18,7 @@ Todo está `verificado` salvo dos tareas ([STATUS.md](migration/STATUS.md)):
 - **DATA-02**: la persona importa su copia real con el importador y revisa el informe. Un agente no la cierra con datos sintéticos. Se cerró el 25 de noviembre de 2026 sin importación: la copia SQLite solo tenía pruebas (registro, al final).
 - **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02.
 
-.NET ya atiende las 39 rutas, y los mismos e2e pasan contra Express y contra .NET. El uso diario sigue en Express.
+.NET atiende las 39 rutas. El repositorio ya arranca .NET por defecto; Express queda como vuelta atrás. La comprobación de uso diario en el móvil físico se sigue registrando en STATUS.
 
 ### El último push (`c622210`)
 Fusiona la rama de tickets (de `5695bfb` a `cbedcd6`) con `48093ae`:
@@ -259,7 +259,7 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 | UX-07 | Cierre de la interfaz | UX-01 … UX-06 | verificado |
 | CUT-PREP | Preparar el corte sin cambiar el uso diario | — | verificado |
 | PERSONA | Pasos que solo hace la persona | CUT-PREP | en_curso |
-| CUT-FINAL | Cambiar el uso diario a .NET | PERSONA | pendiente |
+| CUT-FINAL | Cambiar el arranque predeterminado a .NET y completar la validación del uso diario | PERSONA | en_curso |
 
 ### FIX-01 · Los cuatro fallos graves
 - **La fecha**:

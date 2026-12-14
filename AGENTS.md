@@ -11,7 +11,7 @@ Una app web para una sola persona: ingresos, gastos y próximos pagos, y la desp
 5. `npm run check`, para saber de qué estado partes.
 
 ## Migración a ASP.NET Core y MySQL
-El backend actual es Express sobre MySQL (la fase MYSQL cambió el motor; SQLite solo queda para importar una copia antigua). Para migrarlo a .NET conservando React, lee [la entrada de migración](docs/migration/README.md) y [STATUS.md](docs/migration/STATUS.md), y después arquitectura, datos y módulos según la tarea. Elige la primera tarea pendiente con dependencias verificadas y contrasta siempre el diseño con el código de esta rama. Registra resultados reales y validaciones pendientes; no confundas el destino propuesto con una implementación disponible. Las reglas actuales de este archivo siguen vigentes.
+El arranque por defecto usa .NET sobre MySQL. Express se conserva como vuelta atrás y SQLite solo para importar una copia antigua. Para el contexto y la verificación del corte, lee [la entrada de migración](docs/migration/README.md) y [STATUS.md](docs/migration/STATUS.md), y después arquitectura, datos y módulos según la tarea. Elige la primera tarea pendiente con dependencias verificadas y contrasta siempre el diseño con el código de esta rama. Registra resultados reales y validaciones pendientes; no confundas el destino propuesto con una implementación disponible. Las reglas actuales de este archivo siguen vigentes.
 
 ## Terminar el proyecto
 Lo que queda (arreglar el último push de tickets, una interfaz más fácil y rápida y preparar el corte a .NET), con la revisión, lo que autoriza la persona, las tareas y el prompt, está en [docs/terminar-el-proyecto.md](docs/terminar-el-proyecto.md). Sus excepciones a las reglas de «Interfaz» valen solo para esas tareas.
@@ -85,8 +85,8 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 ## Comandos
 ```bash
 npm install                      # y copiar .env.example como .env con el código y MySQL (README)
-npm run dev                      # web en :5173 y API en :3001 (con TUS datos: la base cuentas_claras)
-npm run dev:dotnet               # lo mismo con la API .NET en :3201 (el ensayo del corte: el uso diario sigue en Express)
+npm run dev                      # web en :5173 y API .NET en :3201 (con TUS datos: la base cuentas_claras)
+npm run dev:express              # vuelta atrás: Express en :3001, misma base MySQL
 npm run check                    # tipos + oxlint + Vitest contra MySQL: siempre en verde
 npm test                         # solo Vitest
 npx vitest run shared/pantry     # una carpeta, un archivo o, con -t "nombre", un test

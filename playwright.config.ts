@@ -43,14 +43,14 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node --env-file-if-exists=.env --import tsx e2e/prepareDatabase.ts && npm run server',
+      command: 'node --env-file-if-exists=.env --import tsx e2e/prepareDatabase.ts && npm run server:express',
       url: `http://127.0.0.1:${API_PORT}/api/health`,
       env: { CUENTAS_PORT: String(API_PORT), CUENTAS_DB_NAME: E2E_DATABASE, CUENTAS_TEST: '1', CUENTAS_CODIGO: E2E_CODE },
       reuseExistingServer: false,
       timeout: 60_000,
     },
     {
-      command: `npm run build && npm run preview -- --port ${WEB_PORT} --strictPort`,
+      command: `npm run build:web:express && npm run preview:express -- --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}/`,
       env: { CUENTAS_API_URL: `http://127.0.0.1:${API_PORT}` },
       reuseExistingServer: false,

@@ -159,7 +159,7 @@ Las funcionalidades (desde FIN-01) se prueban igual que en Express, con `backend
 - Acceso (proyectos acceso-escritorio y acceso-movil): API en 3202 con CUENTAS_DB_USER vacío, para que el host no abra ninguna base, y Vite en 4175 con la página de `e2e/dotnet/`, que monta AuthProvider, LoginDialog y SessionPanel y llama a .NET mediante el proxy del mismo origen. Cuatro recorridos combinan escritorio/móvil y claro/oscuro.
 - La app completa (proyectos app-escritorio y app-movil): API en 3203 sobre la base `cuentas_test_e2e_dotnet`, con las CUENTAS_DB_* del entorno o de .env y el nombre de la base forzado, y la web real construida con CUENTAS_BACKEND=dotnet en la carpeta dist-dotnet y servida por `vite preview` en 4176. Ejecuta todos los `e2e/*.spec.ts` de Express (desde TIC-04) y las pruebas solo de .NET de la carpeta e2e/dotnet/app; los tickets, con el OCR real (el worker Node de TIC-02). Antes de cada prueba, `resetDatabase` vacía la base con SQL directo (`e2e/dotnet/database.ts`), nunca por la API; al terminar, la base se borra. Ya no se simula ninguna ruta en el navegador: el host .NET las tiene todas.
 
-`npm run test:e2e:dotnet` necesita, por tanto, la solución compilada, MySQL y el usuario de pruebas; los E2E habituales siguen ejecutándose contra Express y `cuentas_claras_e2e`.
+`npm run test:e2e:dotnet` necesita, por tanto, la solución compilada, MySQL y el usuario de pruebas. Es el destino de `npm run test:e2e`. Para la vuelta atrás existe `npm run test:e2e:express`, que usa `cuentas_claras_e2e`.
 
 Para arrancar la API de ensayo después de compilar, en una terminal propia y contra una base de pruebas que exista (el host no la crea):
 
@@ -173,7 +173,7 @@ $env:CUENTAS_DB_NAME = 'cuentas_test_data01'
 dotnet run --no-build --project backend/src/CuentasClaras.Api/CuentasClaras.Api.csproj
 ```
 
-Así no lee .env: solo lo lee con `--env-file-if-exists=.env`, que añaden los scripts `*:dotnet` (README, «Probar el backend .NET»), y siempre por detrás del entorno. Al arrancar aplica las migraciones de `database/mysql/` (y siembra una base nueva) y escribe en la consola la base, sin la contraseña. `/api/health` devuelve 200 con la versión aplicada; sin CUENTAS_DB_USER arranca solo con el acceso y salud devuelve 500. Las rutas pendientes no devuelven datos simulados. Express sigue siendo el servidor de uso diario. Antes de sustituirlo, sigue las dependencias y validaciones de [STATUS](migration/STATUS.md).
+Así no lee .env: solo lo lee con `--env-file-if-exists=.env`, que añaden los scripts `*:dotnet` (README, «Probar el backend .NET»), y siempre por detrás del entorno. Al arrancar aplica las migraciones de `database/mysql/` (y siembra una base nueva) y escribe en la consola la base, sin la contraseña. `/api/health` devuelve 200 con la versión aplicada; sin CUENTAS_DB_USER arranca solo con el acceso y salud devuelve 500. Las rutas pendientes no devuelven datos simulados. .NET es el backend por defecto; el estado de la comprobación de la instalación diaria se registra en [STATUS](migration/STATUS.md).
 
 ### Cobertura de la aplicación actual
 

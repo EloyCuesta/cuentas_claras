@@ -82,8 +82,8 @@ Lo que enseñan las plantillas mensual y anual, calculado en el servidor con las
 - `hoy` es la fecha de hoy del navegador: decide el horizonte (el final del mes siguiente) y lo que se proyecta después.
 - Lo realizado cuenta en el mes de su fecha de pago, lo pendiente en el de su vencimiento y lo proyectado como pendiente; los importes, en céntimos enteros.
 - Los parámetros se comprueban en este orden, cada uno una sola vez (repetido no vale), con un 400 VALIDATION: «El parámetro «year» debe ser un año entre 1900 y 2999.», «El parámetro «month» debe ser un mes entre 1 y 12.» y «El parámetro «hoy» debe ser una fecha AAAA-MM-DD.»
-- La web solo las pide si se compila con `CUENTAS_BACKEND=dotnet` (el ensayo del backend .NET); contra Express calcula lo mismo en el navegador.
+- La web las pide con el backend .NET, que es el predeterminado; en el arranque explícito de Express las calcula en el navegador.
 
 ## Variables de entorno
 
-Están en el README, en «Cómo ejecutarla». La web usa `CUENTAS_API_URL` (por defecto `http://127.0.0.1:3001`) para saber adónde envía Vite las peticiones a `/api`, y `CUENTAS_BACKEND=dotnet` al compilar o arrancar Vite para el backend .NET (las consultas de resumen de arriba).
+Están en el README, en «Cómo ejecutarla». La web usa `CUENTAS_API_URL` para sobrescribir el destino de Vite: por defecto `http://127.0.0.1:3201` con .NET y `http://127.0.0.1:3001` con Express.

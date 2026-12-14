@@ -16,7 +16,7 @@ Antes los datos estaban en un archivo SQLite (`server/data/cuentas.db`); si vien
 
 ## Cómo ejecutarla
 
-Necesitas Node.js 22.12 o superior y MySQL Server 8.4 con su base y su usuario (ver «Preparar MySQL»).
+Necesitas el SDK de .NET 10, Node.js 22.12 o superior y MySQL Server 8.4 con su base y su usuario (ver «Preparar MySQL»).
 
 ```bash
 npm install
@@ -26,7 +26,7 @@ npm run dev          # abre http://localhost:5173
 
 `npm run dev` arranca a la vez dos procesos, cada uno con su prefijo en la consola:
 
-- `[api]` el servidor (Express + MySQL) en `http://127.0.0.1:3001/api`. Se reinicia solo al cambiar su código.
+- `[api]` la API (.NET 10 + MySQL) en `http://127.0.0.1:3201/api`. Si cambias C#, detén y arranca de nuevo.
 - `[web]` la interfaz (Vite) en `http://localhost:5173`. Envía a la API todo lo que empieza por `/api`, así que no hay problemas de CORS.
 
 La primera vez se crean las tablas en la base `cuentas_claras`, con las categorías iniciales. Las siguientes veces se abre tal cual y solo se aplican las migraciones nuevas, si las hay. Si MySQL no está en marcha, la base no existe o el usuario o la contraseña no valen, el servidor no arranca y dice qué revisar. Con Ctrl+C se cierran los dos procesos.
@@ -37,7 +37,7 @@ Versión de producción:
 
 ```bash
 npm run build        # comprueba los tipos (también del servidor) y genera dist/
-npm run server       # en una terminal: la API en el puerto 3001
+npm run server       # en una terminal: la API en el puerto 3201
 npm run preview      # en otra: la web en http://localhost:4173 (también envía /api al servidor)
 ```
 
@@ -55,7 +55,7 @@ npm run preview      # en otra: la web en http://localhost:4173 (también envía
 
 ### Variables de entorno
 
-Variables de entorno del servidor. Los scripts `server` y `dev:server` también las leen de `.env`, si existe, y los del backend .NET (`dev:dotnet` y `server:dotnet`), igual; una variable ya definida en el entorno tiene prioridad sobre `.env`.
+Los scripts de servidor leen `.env` si existe. Las variables ya definidas en el entorno tienen prioridad.
 
 | Variable | Valor por defecto | Para qué |
 | --- | --- | --- |
@@ -65,47 +65,25 @@ Variables de entorno del servidor. Los scripts `server` y `dev:server` también 
 | `CUENTAS_DB_USER` | **obligatoria** | Usuario de MySQL de la aplicación (no uses root) |
 | `CUENTAS_DB_PASSWORD` | vacía | Su contraseña. Nunca aparece en la consola ni en los mensajes |
 | `CUENTAS_DB_NAME` | `cuentas_claras` | La base de datos, que tiene que existir: la aplicación crea sus tablas, pero no la base |
-| `CUENTAS_PORT` | `3001` | Puerto de la API |
+| `CUENTAS_PORT` | `3201` en .NET; `3001` en Express | Puerto de la API |
 | `CUENTAS_HOST` | `127.0.0.1` | Dirección: por defecto, solo accesible desde este equipo |
 | `CUENTAS_TEST=1` | desactivada | Modo pruebas: solo arranca con `cuentas_claras_e2e` o una base `cuentas_test_*` |
 
 `CUENTAS_DB_PATH`, de la versión con SQLite, ya no se usa: el servidor avisa si la encuentra.
 
-La web usa `CUENTAS_API_URL` (por defecto `http://127.0.0.1:3001`) para saber adónde enviar `/api`.
+La web envía `/api` a `http://127.0.0.1:3201` por defecto. Si cambias el puerto de la API, define también `CUENTAS_API_URL` para Vite.
 
-El backend .NET de ensayo lee las mismas `CUENTAS_*` y, para leer tickets con imágenes, lanza el OCR de Express en un proceso Node aparte (necesita Node y `npm install`). Lo busca en `server/modules/tickets/adapters/tesseract/ocrWorker.ts`, desde la carpeta donde se arranca; `CUENTAS_OCR_WORKER` cambia esa ruta.
+El backend .NET lee las mismas `CUENTAS_*` y, para leer tickets con imágenes, lanza el OCR de Express en un proceso Node aparte (necesita Node y `npm install`). Lo busca en `server/modules/tickets/adapters/tesseract/ocrWorker.ts`, desde la carpeta donde se arranca; `CUENTAS_OCR_WORKER` cambia esa ruta.
 
-### Probar el backend .NET
+### Cambiar de backend y volver atrás
 
-El backend .NET (`backend/`) atiende las mismas rutas sobre la misma base. Hasta el corte, `npm run dev` sigue arrancando Express; para probar .NET, arráncalo **en lugar de** Express (nunca los dos a la vez sobre la misma base). Necesita el SDK de .NET 10, Node y `npm install` (para el OCR de los tickets). Lee el mismo `.env` que Express, y una variable ya definida en el entorno manda sobre él.
+El arranque normal usa .NET sobre la misma base MySQL que Express. No hay que importar otra vez. Usa un solo servidor de aplicación sobre la base de uso diario.
 
-```bash
-npm run dev:dotnet   # abre http://localhost:5173, igual que npm run dev
-```
+- **.NET**: `npm run dev`. Para la red de casa, `npm run dev:server` y `npm run dev:web -- --host` en terminales separadas. Comprueba `/api/health` y los flujos habituales.
+- **Vuelta a Express**: cierra .NET y Vite con Ctrl+C y ejecuta `npm run dev:express`. Para servir una compilación, usa `npm run build:web:express`, `npm run server:express` y `npm run preview:express`. No reutilices una compilación del otro backend.
+- Si cambias de backend, vuelve a iniciar sesión: las sesiones de los dos servidores son independientes y viven en memoria. Si el problema es de datos, no restaures sobre la base diaria sin verificar primero la copia y el destino.
 
-Arranca, cada uno con su prefijo en la consola:
-
-- `[api]` el servidor .NET en `http://127.0.0.1:3201/api`. La primera vez lo compila y tarda un poco más. No se reinicia solo al cambiar su código: Ctrl+C y otra vez.
-- `[web]` la misma interfaz, enviando `/api` a .NET. Los resúmenes del mes y del año los calcula el servidor.
-
-Comprueba `http://localhost:5173/api/health` (responde `{ ok: true, data: { status: 'ok', schemaVersion: 5 } }`) y abre `http://localhost:5173`.
-
-- **En el móvil**: `npm run dev:dotnet:api` en una terminal y `npm run dev:dotnet:web -- --host` en otra.
-- **Versión de producción**: `npm run build:web:dotnet` (la web para .NET, en `dist/`), y después `npm run server:dotnet` en una terminal (la API, compilada en modo Release) y `npm run preview:dotnet` en otra (la web en `http://localhost:4173`).
-- **Volver a Express**: Ctrl+C y `npm run dev` como siempre. Es la misma base y el mismo esquema, así que no hay que convertir nada, y lo que hayas escrito con .NET se queda. Si compilaste la web para .NET, vuelve a hacer `npm run build` antes de `npm run preview`.
-- Si en tu `.env` pusiste `CUENTAS_PORT`, .NET también lo usa y la web no lo encuentra en 3201: quítalo mientras pruebas .NET.
-
-Los pasos del cambio de la instalación de cada día (parar las escrituras, una copia comprobada de MySQL, arrancar .NET y volver atrás) están en `docs/migration/DATA.md` («Ensayo, corte y recuperación»).
-
-#### Pasar el uso de cada día a .NET (CUT-01)
-
-Lo haces tú, con tus datos. Son comandos de npm y MySQL Workbench (o mysqldump); no hace falta PowerShell.
-
-1. **Para las escrituras**: cierra la web en los móviles y para `npm run dev` (Ctrl+C).
-2. **Haz una copia y compruébala**: Workbench *Data Export* o mysqldump («Copias de MySQL»). Recupérala en una base de prueba y compara `CHECKSUM TABLE` con la tuya. Si no coinciden, no sigas.
-3. **Arranca .NET**: `npm run dev:dotnet` (la primera vez compila). En http://localhost:5173/api/health tiene que salir `"status":"ok"` y `"schemaVersion":5`.
-4. **Recorre lo de siempre**, en el ordenador y en el móvil: el resumen, apuntar un gasto, la despensa, + y −, y leer y guardar un ticket.
-5. **Si todo va bien**, a partir de ahora arranca `npm run dev:dotnet` en lugar de `npm run dev`, y díselo al agente con la fecha y lo que has probado. Él hará que `npm run dev` arranque .NET (CUT-FINAL). Si algo falla, vuelve a Express como arriba; si lo que falla son los datos, recupera la copia del paso 2.
+El procedimiento de copia, restauración y ensayo está en [datos de la migración](docs/migration/DATA.md#ensayo-corte-y-recuperación). La comprobación de uso diario desde el móvil físico es distinta de las pruebas con móvil simulado.
 
 ## Preparar MySQL
 

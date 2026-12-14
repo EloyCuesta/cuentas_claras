@@ -107,7 +107,7 @@ Corte de backend (CUT-01): los recorridos React contra .NET y esa misma base, re
 4. **Recorrer lo habitual** con la web, que ya va a .NET (las consultas de resumen las calcula .NET): resumen, un gasto, la despensa, + y −, leer y guardar un ticket, también desde el móvil (`npm run dev:dotnet:api` y `npm run dev:dotnet:web -- --host`).
 5. **Volver a Express si algo falla**: Ctrl+C y `npm run dev` como siempre. Es la misma base y el mismo esquema, así que no hay que convertir nada; lo escrito con .NET se queda. Si lo que falla son los datos, recupera la copia del paso 2 en una base vacía y apunta `CUENTAS_DB_NAME` a ella.
 
-Hasta el corte, `npm run dev` sigue arrancando Express: cambiarlo a .NET **es** el corte, en cuanto se arranca con los datos de cada día. Lo hace un agente solo cuando la persona confirma DATA-02 y su copia de MySQL (CUT-FINAL en `docs/terminar-el-proyecto.md`).
+En el repositorio, `npm run dev` arranca .NET. La fecha de adopción en la instalación diaria solo se registra después del respaldo restaurado y del recorrido real; usa `npm run dev:express` para volver atrás sin cambiar el esquema.
 
 El ensayo (`node --import tsx` sobre una copia SQLite sintética, fuera del repositorio) importó la copia, sirvió la base con Express y con .NET con respuestas idénticas en 11 rutas (finanzas, despensa, actividad y cada ticket), la copió con mysqldump y la recuperó en otra base con el mismo `CHECKSUM TABLE` en las 14 tablas, y volvió a servirla con .NET y con Express.
 
