@@ -2,6 +2,8 @@
 
 Estos prompts se dirigen a Codex o a un agente de programación en VS Code con acceso al repositorio. La documentación ya está en el proyecto; no hace falta volver a pegar el informe completo en cada sesión.
 
+La migración está terminada: todas las tareas de [STATUS.md](STATUS.md), incluida CUT-01, están `verificado` (15 de diciembre de 2026), y Express ya no está en main. Estos prompts sirven para repetir o revisar una tarea concreta; el texto que sigue describe el punto de partida de entonces.
+
 ## Prompt principal reutilizable
 
 Copia este bloque y cambia `TAREA` por un ID de [STATUS.md](STATUS.md), o deja la selección automática para continuar en orden.
@@ -47,7 +49,7 @@ Usa la misma instrucción principal y sustituye su línea `TAREA` por una de est
 | Tickets: guardar compra | `TAREA: TIC-03.` | Transacción integral y deduplicación con dos conexiones |
 | Tickets: historial | `TAREA: TIC-04.` | Detalle, asociación, borrado y actividad equivalente |
 | Validar los datos reales | `TAREA: DATA-02.` | Registro del corte que hace la persona con el importador de MYSQL-03 |
-| Integrar y preparar el corte | `TAREA: CUT-01.` | Recorridos completos, recuperación y condiciones de corte verificadas. La preparación sin cambiar el uso diario y el cambio final siguen [terminar-el-proyecto.md](../terminar-el-proyecto.md) (CUT-PREP y CUT-FINAL) |
+| Integrar y preparar el corte | `TAREA: CUT-01.` | Hecho y verificado. Recorridos completos, recuperación y condiciones de corte. La preparación sin cambiar el uso diario y el cambio final siguen [terminar-el-proyecto.md](../terminar-el-proyecto.md) (CUT-PREP y CUT-FINAL) |
 
 Si pides un ID con dependencias pendientes, el agente debe identificarlo y empezar por la primera dependencia necesaria que sí pueda completar; no debe afirmar que migró el módulo copiando su versión TypeScript a otra carpeta. Para seguir el orden sin elegir manualmente, usa la selección automática del prompt principal.
 

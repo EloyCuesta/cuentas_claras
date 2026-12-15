@@ -1,8 +1,8 @@
 # Arquitectura objetivo y decisiones de migración
 
-Estado: diseño por implementar. Consulta [STATUS.md](STATUS.md) para saber qué existe.
+Estado: diseño ya implementado. La app usa .NET sobre MySQL desde el corte (CUT-01, verificado el 15 de diciembre de 2026). Consulta [STATUS.md](STATUS.md) para saber qué existe; lo que este documento dice de Express es historia (se quitó en RET-04).
 
-Cómo funciona hoy el host .NET (la petición de principio a fin, los módulos, las transacciones y la composición) está en [la arquitectura](../arquitectura.md), y lo de cada módulo, en su AGENTS.md; este documento guarda las decisiones y los límites que se fijaron al diseñarlo. El acceso a MySQL desde .NET es MySqlConnector 2.6.2 con SQL explícito (autorizado en DATA-01), como hace Express desde la fase MYSQL, porque AGENTS.md prohíbe los ORM y Pomelo.EntityFrameworkCore.MySql no tiene versión para EF Core 10.
+Cómo funciona hoy el host .NET (la petición de principio a fin, los módulos, las transacciones y la composición) está en [la arquitectura](../arquitectura.md), y lo de cada módulo, en su AGENTS.md; este documento guarda las decisiones y los límites que se fijaron al diseñarlo. El acceso a MySQL desde .NET es MySqlConnector 2.6.2 con SQL explícito (autorizado en DATA-01), como hacía Express desde la fase MYSQL, porque AGENTS.md prohíbe los ORM y Pomelo.EntityFrameworkCore.MySql no tiene versión para EF Core 10.
 
 ## Producto y límites
 
@@ -54,7 +54,7 @@ Pantry no importa el dominio de Tickets. Su historial se obtiene mediante un pue
 
 ## Transacciones y concurrencia
 
-Habrá una unidad de trabajo común con una conexión MySQL por operación, como la de Express (server/common/mysql/MysqlUnitOfWork.ts): las llamadas anidadas se unen a la transacción exterior y los bloqueos (`app_locks` y `SELECT … FOR UPDATE` de productos en orden de id) se toman antes de leer. Los repositorios no confirman independientemente una operación coordinada. El caso exterior decide cuándo guardar y confirmar.
+Habrá una unidad de trabajo común con una conexión MySQL por operación, como la que tenía Express (server/common/mysql/MysqlUnitOfWork.ts, quitada en RET-04): las llamadas anidadas se unen a la transacción exterior y los bloqueos (`app_locks` y `SELECT … FOR UPDATE` de productos en orden de id) se toman antes de leer. Los repositorios no confirman independientemente una operación coordinada. El caso exterior decide cuándo guardar y confirmar.
 
 `GuardarTicketRevisado` debe comprobar duplicados, consultar el catálogo vigente, calcular el plan, crear productos, guardar equivalencias, aplicar precios/cantidades e insertar cabecera/líneas dentro de una sola transacción. Todos los participantes comparten contexto y transacción. El OCR se ejecuta antes para no mantener bloqueos durante el reconocimiento. Un fallo debe revertir todos los efectos.
 
@@ -87,9 +87,9 @@ La política actual a conservar es:
 - Sesiones de 12 horas, cookie `cc_sesion`, HttpOnly, SameSite=Strict y Path=/api. El servidor actual las invalida al reiniciar; no cambies esa semántica por adoptar cookies persistentes de framework sin documentar el cambio.
 - Cinco códigos incorrectos bloquean los siguientes intentos durante 15 minutos por IP. Conserva 401/429 y `Retry-After`; confía solo en el proxy local observado, no en cabeceras de cualquier cliente.
 - La configuración del código de acceso se valida antes de abrir/crear la base de datos. No puede quedar una API de finanzas abierta por faltar configuración.
-- Las respuestas que atraviesan el router de `/api` llevan `Cache-Control: no-store`. Los errores del lector JSON de Express (400/413) se producen antes y carecen de esa cabecera. BASE-01 registra esa diferencia; el host .NET aplica la garantía también a esos errores (comprobado en BASE-02), así que desaparece con el corte (CUT-01).
+- Las respuestas que atraviesan el router de `/api` llevan `Cache-Control: no-store`. Los errores del lector JSON de Express (400/413) se producían antes y carecían de esa cabecera. BASE-01 registró esa diferencia; el host .NET aplica la garantía también a esos errores (comprobado en BASE-02) y la diferencia desapareció al quitar Express (RET-04).
 
-Vite ya permite seleccionar el servidor con `CUENTAS_API_URL`, y con `--mode dotnet` (scripts `*:dotnet`) va a .NET en 3201 y compila la web para él. Mantén el proxy del mismo origen para las cookies; al arrancar dos APIs de ensayo usa puertos distintos. Conserva `CUENTAS_CODIGO` o documenta su mapeo de forma explícita. ASP.NET Core no lee el `.env` de Node por su cuenta. Desde CUT-PREP el host lo lee solo si el arranque lo pide con `--env-file-if-exists=.env`, como Node en los scripts de Express: lo hacen los scripts `*:dotnet` de `package.json`, con el formato de Node y el entorno por delante (`backend/src/CuentasClaras.Api/Composition/EnvFile.cs`). Las pruebas y las e2e lo arrancan sin la opción. Sin secretos en git.
+Vite ya permite seleccionar el servidor con `CUENTAS_API_URL`, y con `--mode dotnet` (scripts `*:dotnet`) va a .NET en 3201 y compila la web para él. Mantén el proxy del mismo origen para las cookies; al arrancar dos APIs de ensayo usa puertos distintos. Conserva `CUENTAS_CODIGO` o documenta su mapeo de forma explícita. ASP.NET Core no lee el `.env` de Node por su cuenta. Desde CUT-PREP el host lo lee solo si el arranque lo pide con `--env-file-if-exists=.env`, como hacía Node en los scripts de Express (ya quitados): lo hacen los scripts `*:dotnet` de `package.json`, con el formato de Node y el entorno por delante (`backend/src/CuentasClaras.Api/Composition/EnvFile.cs`). Las pruebas y las e2e lo arrancan sin la opción. Sin secretos en git.
 
 ## React y retirada del backend anterior
 

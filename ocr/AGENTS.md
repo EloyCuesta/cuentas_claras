@@ -1,6 +1,6 @@
 # ocr — El OCR de los tickets
 
-> Lee antes: /AGENTS.md, `backend/AGENTS.md` (cómo lanza .NET el worker), `shared/AGENTS.md` (la lectura de las líneas) y `tools/banco-tickets/AGENTS.md` (cómo se mide). Lo usan: .NET (el worker, como proceso), el banco de tickets y, mientras exista, Express (server/modules/tickets/index.ts y la validación de la petición).
+> Lee antes: /AGENTS.md, `backend/AGENTS.md` (cómo lanza .NET el worker), `shared/AGENTS.md` (la lectura de las líneas) y `tools/banco-tickets/AGENTS.md` (cómo se mide). Lo usan: .NET (el worker, como proceso) y el banco de tickets. Express, que también lo usaba, se quitó en RET-04.
 
 ## Qué hace
 Reconoce el texto de las imágenes de un ticket con Tesseract (tesseract.js), en este mismo equipo, y devuelve sus líneas con palabras, cajas y relecturas de los importes. No interpreta el ticket: eso lo hace `shared/tickets/ticketParse.ts` (y su versión en C#). No abre la base de datos ni la red, y no guarda las imágenes.

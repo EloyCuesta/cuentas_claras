@@ -1,6 +1,6 @@
 # Módulos, funcionalidades y contratos actuales
 
-Referencia actual: main, que desde el 4 de noviembre de 2026 contiene refactor/arquitectura-hexagonal (BASE-01 partió de `7eebed2`) y la fase MYSQL. El documento inicial de `9d1df17` describía `91832a5`; las fuentes siguientes corresponden a main. Las rutas de esta página ya existen en Express; en .NET llegan por ID, y el estado de cada uno está en [STATUS.md](STATUS.md). Toda ruta lleva el prefijo `/api`. Los cuerpos y respuestas exactos se caracterizan desde tipos, validadores, rutas y consumidores en `BASE-01`; estas tablas no sustituyen esa comprobación.
+Referencia actual: main, que desde el 4 de noviembre de 2026 contiene refactor/arquitectura-hexagonal (BASE-01 partió de `7eebed2`) y la fase MYSQL. El documento inicial de `9d1df17` describía `91832a5`; las fuentes siguientes corresponden a main. Las rutas de esta página existían en Express y hoy las atiende .NET (todas las tareas están `verificado` en [STATUS.md](STATUS.md); Express se quitó en RET-04). Las menciones a Express y a «hoy» de las tablas son del punto de partida. Toda ruta lleva el prefijo `/api`. Los cuerpos y respuestas exactos se caracterizan desde tipos, validadores, rutas y consumidores en `BASE-01`; estas tablas no sustituyen esa comprobación.
 
 El [índice de la API actual](../api.md) contiene 39 pares método/ruta de aplicación (health 1, auth 3, finance 12, pantry 16 y tickets 7), más `POST /api/test/reset`, exclusivo de pruebas. Las descripciones detalladas siguen en los AGENTS de cada módulo; aquí se asignan a las entregas de migración.
 
@@ -97,4 +97,4 @@ La fase MYSQL (MYSQL-01 a MYSQL-04, en [STATUS.md](STATUS.md)) cambia primero el
 
 `DATA-02` es la validación del corte de datos real: la persona importa su copia con la herramienta de MYSQL-03, revisa el informe y se registra el resultado.
 
-`CUT-01` integra los módulos, ejecuta recorridos de escritorio/móvil contra .NET sobre la misma base MySQL, ensaya backup/recuperación y cambia el backend, no el motor, solo cuando se cumplen sus condiciones. La conservación temporal del worker OCR o de cálculos React debe quedar visible; no se declara retirada completa del backend anterior mientras aún tenga dependencias de ejecución necesarias.
+`CUT-01` (verificado el 15 de diciembre de 2026) integra los módulos, ejecuta recorridos de escritorio/móvil contra .NET sobre la misma base MySQL, ensaya backup/recuperación y cambia el backend, no el motor, solo cuando se cumplen sus condiciones. El recorrido en el móvil físico lo quitó del plan la persona. La conservación temporal del worker OCR o de cálculos React debe quedar visible; no se declara retirada completa del backend anterior mientras aún tenga dependencias de ejecución necesarias.

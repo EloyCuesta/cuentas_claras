@@ -4,9 +4,9 @@ Estado: el esquema MySQL existe y está probado (MYSQL-01, `database/mysql/`) y 
 
 ## Fuente y alcance
 
-El origen es el esquema resultante de las cinco migraciones de SQLite, que se conservan en tools/sqlite. No basta leer la migración 001: 003 añade tickets, tracking y actividad; 004 añade `poco` y último repaso; 005 añade revisión segura, ajustes, incidencias, evidencia y nuevas claves de deduplicación.
+El origen era el esquema resultante de las cinco migraciones de SQLite, que estaban en tools/sqlite (quitado en RET-04; sigue en la etiqueta git express-final). No basta leer la migración 001: 003 añade tickets, tracking y actividad; 004 añade `poco` y último repaso; 005 añade revisión segura, ajustes, incidencias, evidencia y nuevas claves de deduplicación.
 
-La copia JSON v1 de la aplicación contiene categorías, movimientos y recurrentes. No es la fuente para trasladar toda la instalación: el importador parte de una copia consistente de `cuentas.db`, con sus doce tablas de aplicación y su historial de migraciones.
+La copia JSON v1 de la aplicación contiene categorías, movimientos y recurrentes. No es la fuente para trasladar toda la instalación: el importador (retirado) partía de una copia consistente de `cuentas.db`, con sus doce tablas de aplicación y su historial de migraciones.
 
 ## Inventario que debe conservarse
 
@@ -28,7 +28,7 @@ La copia JSON v1 de la aplicación contiene categorías, movimientos y recurrent
 
 Son 12 tablas de aplicación más el control de migraciones SQLite. MySQL tiene su propio `schema_migrations` (desde la versión 5) y la tabla técnica `app_locks`, que no son datos de la persona. Las sesiones actuales están en memoria y no se importan; el usuario vuelve a iniciar sesión al cambiar de servidor.
 
-El inventario se contrasta con las migraciones de SQLite y con la comprobación de las tablas de una base nueva. La importación `POST /api/import` pasa únicamente finanzas desde IndexedDB a la base del servidor; no es el importador completo SQLite→MySQL de MYSQL-03.
+El inventario se contrasta con las migraciones de SQLite y con la comprobación de las tablas de una base nueva. La importación `POST /api/import` pasa únicamente finanzas desde IndexedDB a la base del servidor; no era el importador completo SQLite→MySQL de MYSQL-03.
 
 ## Mapeo de tipos
 
@@ -65,7 +65,7 @@ Todas las tablas y columnas usan utf8mb4 con `utf8mb4_0900_bin`, que compara com
 
 ## Importador local (MYSQL-03, retirado en RET-04)
 
-Implementado en tools/importer, separado del arranque de la API: `npm run importar:sqlite -- <copia de cuentas.db> [--informe <archivo.json>]`, con la base de destino de `CUENTAS_DB_*` (por defecto `cuentas_claras`). Los pasos del corte para la persona están en el README («Pasar los datos de SQLite a MySQL»).
+Estaba en tools/importer, separado del arranque de la API: `npm run importar:sqlite -- <copia de cuentas.db> [--informe <archivo.json>]`, con la base de destino de `CUENTAS_DB_*` (por defecto `cuentas_claras`). Ya no está en main: se quitó en RET-04 y se recupera con la etiqueta git express-final. El apartado «Pasar los datos de SQLite a MySQL» del README ya no existe (el README tiene «Los datos de la versión con SQLite»). Lo que sigue es historia.
 
 Entradas: la ruta de una copia SQLite consistente, la conexión a una base MySQL vacía y, opcionalmente, dónde dejar el informe (por defecto, junto a la copia). La copia se lee como archivo para su huella SHA-256 y SQLite la abre en solo lectura desde un duplicado temporal, para no dejar `-wal` ni `-shm` a su lado. Las escrituras van con parámetros. Ni la consola ni el informe llevan credenciales ni textos de la persona: tablas, claves, columnas, recuentos, huellas y sumas.
 
@@ -90,27 +90,27 @@ Probado con copias sintéticas creadas con las cinco migraciones (tools/importer
 
 ## Ensayo, corte y recuperación
 
-El motor se cambia antes que el backend: primero Express pasa de SQLite a MySQL (corte de datos, DATA-02); después, .NET sustituye a Express sobre la misma base (CUT-01), sin otra importación.
+El motor se cambió antes que el backend: primero Express pasó de SQLite a MySQL (corte de datos, DATA-02, cerrado sin importación); después, .NET sustituyó a Express sobre la misma base (CUT-01, verificado el 15 de diciembre de 2026), sin otra importación. Los dos cortes están hechos. Esta sección conserva sus pasos como historia y como guía de recuperación: lo vigente es la copia y la recuperación completa de MySQL (paso 2 de abajo y README, «Copias de MySQL»).
 
-Corte de datos (DATA-02), que hace la persona con los pasos del README («Pasar los datos de SQLite a MySQL»):
+Corte de datos (DATA-02), como estaba previsto para la persona (no se hizo: la copia solo tenía pruebas):
 
 1. Para la app para que no haya escrituras y SQLite pase su `-wal` a `cuentas.db` (cierre limpio). No copies solo `cuentas.db` mientras la app escribe: el importador rechaza una copia con un `-wal` con cambios al lado, pero no puede saber si faltó copiarlo.
 2. Copia `cuentas.db` fuera del repositorio y consérvala.
 3. Importa en una base `cuentas_claras` vacía (sin arrancar antes la app con MySQL, que sembraría las categorías iniciales) y revisa el informe: `válido`, todas las tablas iguales y las sumas iguales. Con diferencias o un rechazo no queda nada a medias: se corrige y se repite.
 4. Arranca la app con MySQL, comprueba los recorridos habituales y haz una copia completa de MySQL (Workbench *Data Export* o mysqldump, README «Copias de MySQL»). Registra en [STATUS.md](STATUS.md) la fecha y el resultado.
 
-Corte de backend (CUT-01): los recorridos React contra .NET y esa misma base, restauración financiera separada, una copia y recuperación completa de MySQL, y el cambio de configuración con un solo backend escritor. Se registra cuándo empezó a usarse. Los pasos, ensayados con datos sintéticos el 16 de noviembre de 2026 (registro «Ensayo técnico del corte» de [STATUS.md](STATUS.md)):
+Corte de backend (CUT-01), hecho: los recorridos React contra .NET y esa misma base, restauración financiera separada, una copia y recuperación completa de MySQL, y el cambio de configuración con un solo backend escritor. Los pasos se ensayaron con datos sintéticos el 16 de noviembre de 2026 (registro «Ensayo técnico del corte» de [STATUS.md](STATUS.md)) y se cerró el 15 de diciembre de 2026 (registro «CUT-01 — verificado»). Eran estos, con Express todavía en el repositorio:
 
 1. **Parar las escrituras.** Cierra la web en todos los móviles y para Express (Ctrl+C en su terminal). Desde aquí no debe escribir nadie hasta el paso 5: nunca hay dos backends escribiendo en la misma base.
 2. **Copiar y comprobar la copia.** `mysqldump -u cuentas -p --single-transaction --no-tablespaces --result-file=antes-del-corte.sql cuentas_claras`. Recupérala en una base vacía de prueba (`mysql -u cuentas -p cuentas_test_copia --execute="source antes-del-corte.sql"`) y compara `CHECKSUM TABLE` de las 14 tablas en las dos bases: tienen que coincidir. Si no, no sigas.
-3. **Arrancar .NET** sobre `cuentas_claras`: `npm run dev:dotnet` (README, «Probar el backend .NET»), con el mismo `.env` que Express. Comprueba `http://localhost:5173/api/health`.
+3. **Arrancar .NET** sobre `cuentas_claras`: `npm run dev:dotnet` (hoy basta `npm run dev`), con el mismo `.env` que Express. Comprueba `http://localhost:5173/api/health`.
 4. **Recorrer lo habitual** con la web, que ya va a .NET (las consultas de resumen las calcula .NET): resumen, un gasto, la despensa, + y −, leer y guardar un ticket, también desde el móvil (`npm run dev:dotnet:api` y `npm run dev:dotnet:web -- --host`).
-5. **Volver a Express si algo falla**: Ctrl+C y `npm run dev` como siempre. Es la misma base y el mismo esquema, así que no hay que convertir nada; lo escrito con .NET se queda. Si lo que falla son los datos, recupera la copia del paso 2 en una base vacía y apunta `CUENTAS_DB_NAME` a ella.
+5. **Volver a Express si algo falla** (entonces): Ctrl+C y `npm run dev:express`. Era la misma base y el mismo esquema, así que no había que convertir nada. Si lo que falla son los datos, recupera la copia del paso 2 en una base vacía y apunta `CUENTAS_DB_NAME` a ella (esto sigue valiendo).
 
-En el repositorio, `npm run dev` arranca .NET. La fecha de adopción en la instalación diaria solo se registra después del respaldo restaurado y del recorrido real; usa `npm run dev:express` para volver atrás sin cambiar el esquema.
+Hoy `npm run dev` arranca .NET y Express ya no está en main (RET-04). Para volver atrás hay que usar la etiqueta git express-final (README, «Volver a la versión con Express»), sobre la misma base y con un solo servidor escribiendo.
 
 El ensayo (`node --import tsx` sobre una copia SQLite sintética, fuera del repositorio) importó la copia, sirvió la base con Express y con .NET con respuestas idénticas en 11 rutas (finanzas, despensa, actividad y cada ticket), la copió con mysqldump y la recuperó en otra base con el mismo `CHECKSUM TABLE` en las 14 tablas, y volvió a servirla con .NET y con Express.
 
-Antes de nuevas escrituras en MySQL se puede volver a la copia SQLite original con la versión anterior de la app. Después, volver atrás requiere reconciliar lo nuevo: una copia antigua no lo contiene. No presentes ese retorno como automático.
+Volver a la copia SQLite original con la versión anterior de la app solo servía antes de nuevas escrituras en MySQL. Después, volver atrás requiere reconciliar lo nuevo: una copia antigua no lo contiene. No presentes ese retorno como automático.
 
 La copia MySQL completa incluye las 12 tablas y sus relaciones (y el historial y los bloqueos). La copia JSON financiera conserva su alcance reducido, su nombre y su restauración independiente: cambiar de motor no convierte el botón de restaurar finanzas en una restauración de toda la casa.

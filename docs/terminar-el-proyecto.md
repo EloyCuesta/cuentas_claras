@@ -16,9 +16,9 @@ La migración sigue registrándose en [STATUS.md](migration/STATUS.md); este arc
 ### La migración
 En la revisión, todo estaba `verificado` salvo dos tareas ([STATUS.md](migration/STATUS.md)):
 - **DATA-02**: la persona importa su copia real con el importador y revisa el informe. Un agente no la cierra con datos sintéticos. Se cerró el 25 de noviembre de 2026 sin importación: la copia SQLite solo tenía pruebas (registro, al final).
-- **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02. Sigue `en_curso`.
+- **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02. Verificada el 15 de diciembre de 2026.
 
-.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico (PERSONA y CUT-FINAL) y retirar Express, que la persona decidió el 15 de diciembre (RET-01 a RET-04, hechas), más abajo.
+.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`). El 15 de diciembre se quitó Express (RET-01 a RET-04) y la persona dio por bueno el uso diario en .NET sin el recorrido en el móvil físico, que había quitado del plan (PERSONA). La vuelta atrás es la etiqueta git `express-final`. No queda nada del corte por hacer; la tarea pendiente es UX-08.
 
 ### El último push (`c622210`)
 Fusiona la rama de tickets (de `5695bfb` a `cbedcd6`) con `48093ae`:
@@ -195,7 +195,7 @@ Lo que está bien y hay que conservar:
 - los movimientos se muestran de 100 en 100.
 
 ### El corte a .NET (CUT-01)
-Así estaba el 23 de noviembre. CUT-PREP lo preparó: los scripts de .NET, el `.env` en .NET y los restos. El 14 de diciembre de 2026, con autorización de la persona, el arranque predeterminado pasó a .NET (`01b6564`; registro «Corte técnico de arranque a .NET» en [STATUS.md](migration/STATUS.md)). Lo que queda está en PERSONA y CUT-FINAL.
+Así estaba el 23 de noviembre. CUT-PREP lo preparó: los scripts de .NET, el `.env` en .NET y los restos. El 14 de diciembre de 2026, con autorización de la persona, el arranque predeterminado pasó a .NET (`01b6564`; registro «Corte técnico de arranque a .NET» en [STATUS.md](migration/STATUS.md)). El 15 de diciembre se retiró Express (RET-01 a RET-04) y la persona confirmó el uso diario: CUT-FINAL y CUT-01 están verificadas. Las viñetas que siguen cuentan lo que había antes y cómo se resolvió.
 
 - **El uso diario seguía en Express**:
   - `npm run dev` y `npm run server` arrancaban Express;
@@ -209,22 +209,22 @@ Así estaba el 23 de noviembre. CUT-PREP lo preparó: los scripts de .NET, el `.
   - `tsx` era una dependencia de desarrollo, y el OCR de .NET lo necesita en ejecución;
   - `backend/tests/CuentasClaras.Tests/HttpContractTests.cs` conservaba `MissingRoutes` vacío;
   - `docs/api.md` seguía con el pendiente de Cache-Control.
-- **`server/` no se puede borrar**. Dependen de él:
+- **`server/` no se podía borrar** (se borró en RET-04). Dependían de él:
   - el OCR de .NET;
   - el importador;
   - los e2e;
   - los generadores del corpus;
   - los tests de arquitectura y de documentación.
 
-  Por eso RET-01 y RET-02 sacan antes de `server/` lo que .NET y las pruebas necesitan, y RET-04 lo borra. Hasta entonces, Express es la vuelta atrás (`npm run dev:express`); después, la etiqueta git `express-final`.
-- **La trampa**: cambiar `npm run dev` a .NET **era** hacer el corte, en cuanto la persona lo arrancara con sus datos. Por eso el agente lo preparó todo sin cambiar el uso diario, y el cambio esperó a la autorización de la persona. Ahora la trampa es la contraria: volver a poner Express por defecto también cambia el uso diario y necesita su confirmación. Su retirada la decidió la persona el 15 de diciembre de 2026 (RET-01 a RET-04).
+  Por eso RET-01 y RET-02 sacan antes de `server/` lo que .NET y las pruebas necesitan, y RET-04 lo borró. La vuelta atrás es la etiqueta git `express-final`.
+- **La trampa**: cambiar `npm run dev` a .NET **era** hacer el corte, en cuanto la persona lo arrancara con sus datos. Por eso el agente lo preparó todo sin cambiar el uso diario, y el cambio esperó a la autorización de la persona. Ya está hecho: la persona decidió el 15 de diciembre de 2026 retirar Express (RET-01 a RET-04) y dio por bueno el uso diario en .NET.
 
 ## Qué autoriza la persona
 
 Para las tareas de este archivo, la persona autoriza estas excepciones a las reglas «Interfaz» y «Terminado significa» de `AGENTS.md`:
 
 - **Se permite** cambiar textos, etiquetas, orden, roles, clases CSS y `data-testid` de la interfaz cuando la haga más fácil o más rápida. En el mismo cambio hay que actualizar:
-  - los e2e, que tienen que pasar contra .NET, y contra Express mientras exista (hasta RET-02);
+  - los e2e, que tienen que pasar contra .NET (Express ya no existe);
   - el AGENTS.md de la feature (sus textos y su regla `busyIds`, si cambia);
   - el README, si cambia lo que ve la persona.
 - **Sigue prohibido**:
@@ -233,7 +233,7 @@ Para las tareas de este archivo, la persona autoriza estas excepciones a las reg
   - tocar la base `cuentas_claras`, `server/data/` o datos reales;
   - cambiar las reglas de datos: céntimos, fechas `AAAA-MM-DD`, atomicidad, el 409 por versión, + y − sobre el valor del servidor, y el invitado sin finanzas;
   - terminar con menos tests que antes, salvo en las tareas RET: allí se van las pruebas de lo que se quita («Retirar Express», abajo);
-  - volver a cambiar el backend del uso diario. El paso a .NET lo autorizó el 14 de diciembre de 2026, y la retirada de Express, el 15.
+  - cambiar el backend del uso diario o recuperar Express. El paso a .NET lo autorizó la persona el 14 de diciembre de 2026, y la retirada de Express, el 15.
 - **Se mantiene**:
   - el aspecto que describe `docs/frontend.md` («Estilos»);
   - claro y oscuro con las variables de `:root`;
@@ -264,7 +264,7 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 | RET-02 | Las pruebas, sin Express | RET-01 | verificado |
 | RET-03 | Lo que saben los módulos de Express, en la documentación de .NET | RET-02 | verificado |
 | RET-04 | Quitar Express, el importador y el esquema SQLite | RET-03 | verificado |
-| CUT-FINAL | Cambiar el arranque predeterminado a .NET y completar la validación del uso diario | RET-04 | en_curso |
+| CUT-FINAL | Cambiar el arranque predeterminado a .NET y completar la validación del uso diario | RET-04 | verificado |
 | UX-08 | La identidad Etiqueta colgante en todas las pantallas | RET-04 | pendiente |
 
 ### FIX-01 · Los cuatro fallos graves
@@ -449,13 +449,13 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 El 15 de diciembre de 2026 la persona decidió quitar del plan los pasos que solo hacía ella. Se hicieron DATA-02 (cerrada sin importación el 25 de noviembre, porque la copia SQLite solo tenía pruebas) y la copia comprobada (la restauración del 14 de diciembre, con las 14 tablas iguales). No se harán: el recorrido en el móvil físico por la red de casa, repetir las suites en su MySQL 8.0.36 ni dar capturas reales al banco. Por eso ninguna tarea depende de PERSONA, y el uso en el móvil físico queda sin comprobar por un agente.
 
 ### CUT-FINAL · Cambiar el uso diario a .NET
-Solo con la confirmación de la persona. Los cuatro primeros puntos se hicieron el 14 de diciembre de 2026, con su autorización (`01b6564`):
-- **Por defecto a .NET**: `npm run dev`, el proxy de Vite y `__CUENTAS_BACKEND__`. Hecho.
-- **La vuelta atrás**: Express queda como `dev:express` mientras la persona lo quiera. Hecho, hasta RET-04; después, la etiqueta git `express-final`.
+Verificada el 15 de diciembre de 2026, con la confirmación de la persona. Los cuatro primeros puntos se hicieron el 14 de diciembre, con su autorización (`01b6564`):
+- **Por defecto a .NET**: `npm run dev`, el proxy de Vite y `__CUENTAS_BACKEND__`. Hecho (la bandera se quitó en RET-04).
+- **La vuelta atrás**: Express quedó como `dev:express` hasta RET-04; ahora, la etiqueta git `express-final`.
 - **Los e2e** van solo contra .NET. Hecho (contra Express, hasta RET-02).
 - **Documentación**: la del uso diario (README, `docs/arquitectura.md`, `docs/pruebas.md` y `backend/AGENTS.md`). Hecho.
 - **Retirar** solo lo que ya no tenga ninguna dependencia. La persona decidió quitar Express entero: RET-01 a RET-04, abajo.
-- **STATUS**: CUT-01 pasa a `verificado` con RET-04 hecha y la confirmación de la persona. Sin el recorrido en el móvil físico, que la persona quitó del plan el 15 de diciembre (PERSONA, arriba). Pendiente.
+- **STATUS**: CUT-01 pasa a `verificado` con RET-04 hecha y la confirmación de la persona. Sin el recorrido en el móvil físico, que la persona quitó del plan el 15 de diciembre (PERSONA, arriba). Hecho el 15 de diciembre de 2026, con su confirmación (registro «CUT-FINAL, el cierre»).
 
 ### Retirar Express (RET-01 a RET-04)
 Decisiones de la persona, el 15 de diciembre de 2026:
@@ -486,7 +486,7 @@ Las tareas:
   - las dependencias que queden sin uso: express y better-sqlite3, y lo que solo usaban ellos. mysql2 pasa a desarrollo si solo lo usan los e2e;
   - `tests/architecture.test.ts`, sin las reglas de `server/`;
   - la documentación: AGENTS.md (el mapa, «Si vas a tocar…», las reglas y los comandos), README, `docs/`, `docs/migration/` y `.claude/`. Las rutas que dejen de existir se escriben sin comillas invertidas, también en los registros (`tests/docs.test.ts`);
-  - en STATUS, el registro de la retirada. CUT-01 sigue `en_curso` hasta la confirmación de la persona (CUT-FINAL); el recorrido en el móvil salió del plan con PERSONA.
+  - en STATUS, el registro de la retirada. CUT-01 quedó `en_curso` hasta la confirmación de la persona (CUT-FINAL, ya hecha); el recorrido en el móvil salió del plan con PERSONA.
 
 ### UX-08 · La identidad en todas las pantallas
 La persona quiere la Etiqueta colgante (`docs/frontend.md`, «Estilos») en todas las pantallas, no solo en las listas donde ya está:
@@ -504,13 +504,13 @@ Actúa como ingeniero de software sénior y trabaja directamente en Cuentas Clar
 
 TAREA: la primera tarea pendiente de docs/terminar-el-proyecto.md cuyas dependencias estén verificadas.
 
-Objetivo: terminar el proyecto. Primero, arreglar lo que dejó el último push de tickets. Después, que la interfaz sea más fácil y más rápida de usar (menos toques, nada de esperas innecesarias, bien en el móvil). Por último, el corte a .NET: el arranque ya usa .NET desde el 14 de diciembre; queda retirar Express (RET-01 a RET-04, decidido por la persona) y que la persona valide el uso diario en el móvil. Después, la identidad en todas las pantallas (UX-08).
+Objetivo: terminar el proyecto. Primero, arreglar lo que dejó el último push de tickets. Después, que la interfaz sea más fácil y más rápida de usar (menos toques, nada de esperas innecesarias, bien en el móvil). Por último, el corte a .NET, que ya está hecho: el arranque usa .NET desde el 14 de diciembre, Express se retiró (RET-01 a RET-04) y la persona dio por bueno el uso diario el 15 de diciembre. Queda la identidad en todas las pantallas (UX-08).
 
 Lee primero AGENTS.md y docs/terminar-el-proyecto.md (la revisión, lo que autoriza la persona y la tarea). Después lee docs/frontend.md, los AGENTS.md de las zonas que vas a tocar y sus tests. Si tocas tickets, lee también tools/banco-tickets/AGENTS.md; si tocas el corte, docs/migration/STATUS.md y DATA.md. Contrasta cada hallazgo con el código actual antes de cambiarlo: la revisión se hizo leyendo el código, sin ejecutarlo.
 
 Antes de editar, di qué tarea eliges, qué hallazgos confirmas o descartas, qué textos, roles o data-testid vas a cambiar y un plan breve.
 
-Lo que la persona autoriza: cambiar textos, etiquetas, orden, roles, clases y data-testid de la interfaz si así es más fácil o más rápida. En el mismo cambio actualizas los e2e (que pasan contra .NET, y contra Express mientras exista), el AGENTS.md de la feature y el README si cambia lo que ve la persona.
+Lo que la persona autoriza: cambiar textos, etiquetas, orden, roles, clases y data-testid de la interfaz si así es más fácil o más rápida. En el mismo cambio actualizas los e2e (que pasan contra .NET), el AGENTS.md de la feature y el README si cambia lo que ve la persona.
 
 Lo que sigue prohibido:
 - Dependencias nuevas.
@@ -518,7 +518,7 @@ Lo que sigue prohibido:
 - Tocar la base cuentas_claras, server/data o datos reales.
 - Cambiar las reglas de datos: céntimos, fechas, atomicidad, 409 por versión, + y − sobre el valor del servidor, el invitado sin finanzas.
 - Bajar el número de tests, salvo las pruebas de lo que retiran las tareas RET.
-- Volver a cambiar el backend por defecto. Express se retira solo con las tareas RET, en su orden.
+- Cambiar el backend por defecto o recuperar Express: se retiró en RET-04 y la vuelta atrás es la etiqueta git express-final.
 
 Mantén el aspecto de docs/frontend.md («Estilos»), claro y oscuro con las variables de :root, contraste AA, la navegación con # y los <dialog> nativos.
 
@@ -1155,3 +1155,17 @@ Plantilla:
   - **Sin cambiar**: el código de .NET, la API, los textos, las migraciones de MySQL y los datos. 38 archivos C# siguen citando en comentarios el archivo de Express del que salieron; es historia y no se ha tocado.
   - **Sin comprobar**: `npm run medir:tickets` (no lo toca este cambio; tsc y oxlint pasan sobre el banco).
   - **Siguiente**: CUT-FINAL, solo con la confirmación de la persona; después, UX-08.
+- **CUT-FINAL, el cierre · 15 de diciembre de 2026 · base `f353cee`** (RET-04):
+  - **Alcance**: solo documentación y estado. No cambian código, scripts, contratos, migraciones ni el backend por defecto.
+  - **Confirmación de la persona**, el 15 de diciembre de 2026: da por bueno el uso diario en .NET sin el recorrido en el móvil físico, que quitó del plan ese mismo día (PERSONA).
+  - **Lo que se comprobó en main**:
+    - arranque por defecto en .NET: `npm run dev` es `dev:dotnet` y `npm run server` es `server:dotnet`; el proxy de `vite.config.ts` va a 3201, sin modo ni bandera de Express (lo vigila `tests/architecture.test.ts`);
+    - e2e solo contra .NET: `npm run test:e2e` ejecuta `playwright.dotnet.config.ts`, la única configuración de Playwright;
+    - Express retirado: de server/ solo queda `server/data/` (sin tocar), sin tools/importer ni tools/sqlite, sin sus scripts y sin express ni better-sqlite3;
+    - la documentación del uso diario (README, `docs/arquitectura.md`, `docs/pruebas.md` y `backend/AGENTS.md`) ya describía .NET.
+  - **Estados**: CUT-FINAL pasa a `verificado` aquí y CUT-01 a `verificado` en [STATUS.md](migration/STATUS.md) (registro «CUT-01 — verificado»); sus dependencias (FIN-04, FIN-05, PAN-03, TIC-04 y DATA-02) ya lo estaban.
+  - **Restos corregidos** (con el agente responsable-directrices, que solo escribió documentación): lo que en presente decía que el corte estaba pendiente o que Express seguía disponible, en STATUS (las tablas de estado y de decisiones), este plan («La migración», «El corte a .NET», «Qué autoriza la persona», CUT-FINAL, RET-04 y el objetivo y las prohibiciones del prompt principal), README (los tipos «también del servidor»), `docs/migration/README.md`, `docs/migration/DATA.md` (los pasos del corte, en pasado, y la vuelta atrás con `express-final`), `docs/migration/ARCHITECTURE.md`, `docs/migration/MODULES.md`, `docs/migration/PROMPTS.md`, `docs/decisiones.md` y `ocr/AGENTS.md`. Los registros fechados no se han reescrito: son evidencia.
+  - **Visto y sin cambiar**: `dev:dotnet:web`, `build:web:dotnet` y `preview:dotnet` siguen pasando `--mode dotnet`, que `vite.config.ts` ya no mira desde RET-04. No molesta; quitarlo es cambiar scripts y queda fuera de esta tarea.
+  - **Sin comprobar**: el uso en el móvil físico por la red de casa, `npm run dev` con la base `cuentas_claras` de la persona (ningún agente la toca) y las suites en su MySQL 8.0.36.
+  - **Comandos** (Windows, MySQL 8.4.13 de ensayo): `npm run check` antes y después de los cambios, igual las dos veces: tipos correctos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1371/1371 en 43 archivos (con `tests/docs.test.ts`: rutas, enlaces y estados de STATUS). No se ejecutaron los e2e: no cambia nada que prueben.
+  - **Siguiente**: UX-08.

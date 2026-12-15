@@ -36,7 +36,7 @@ Comprobar que el servidor funciona: abre `http://localhost:5173/api/health` (tam
 Versión de producción:
 
 ```bash
-npm run build        # comprueba los tipos (también del servidor) y genera dist/
+npm run build        # comprueba los tipos y genera dist/
 npm run server       # en una terminal: la API en el puerto 3201
 npm run preview      # en otra: la web en http://localhost:4173 (también envía /api al servidor)
 ```
