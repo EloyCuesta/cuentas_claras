@@ -1,6 +1,6 @@
 # Terminar Cuentas claras: arreglar el último push, una interfaz más fácil y rápida, y el corte a .NET
 
-Revisión del 23 de noviembre de 2026 sobre main en `c622210` (la fusión de las fases 0-4 de la lectura de tickets con `48093ae`). Se hizo leyendo el código y los diffs, sin ejecutar la app ni las pruebas: cada hallazgo lleva su ruta para comprobarlo antes de cambiar nada.
+Revisión del 23 de noviembre de 2026 sobre main en `c622210` (la fusión de las fases 0-4 de la lectura de tickets con `48093ae`). Se hizo leyendo el código y los diffs, sin ejecutar la app ni las pruebas: cada hallazgo lleva su ruta para comprobarlo antes de cambiar nada. «Dónde está el proyecto» describe ese día; lo hecho después está en la tabla de tareas y en el registro.
 
 Este archivo es para el agente que termine el proyecto (Claude Code, Codex o similar):
 - **Dónde está el proyecto**: la revisión del último push, lo que falta en la interfaz y lo que falta para el corte.
@@ -14,11 +14,11 @@ La migración sigue registrándose en [STATUS.md](migration/STATUS.md); este arc
 ## Dónde está el proyecto
 
 ### La migración
-Todo está `verificado` salvo dos tareas ([STATUS.md](migration/STATUS.md)):
+En la revisión, todo estaba `verificado` salvo dos tareas ([STATUS.md](migration/STATUS.md)):
 - **DATA-02**: la persona importa su copia real con el importador y revisa el informe. Un agente no la cierra con datos sintéticos. Se cerró el 25 de noviembre de 2026 sin importación: la copia SQLite solo tenía pruebas (registro, al final).
-- **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02.
+- **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02. Sigue `en_curso`.
 
-.NET atiende las 39 rutas. El repositorio ya arranca .NET por defecto; Express queda como vuelta atrás. La comprobación de uso diario en el móvil físico se sigue registrando en STATUS.
+.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico: PERSONA y CUT-FINAL, más abajo.
 
 ### El último push (`c622210`)
 Fusiona la rama de tickets (de `5695bfb` a `cbedcd6`) con `48093ae`:
@@ -195,18 +195,20 @@ Lo que está bien y hay que conservar:
 - los movimientos se muestran de 100 en 100.
 
 ### El corte a .NET (CUT-01)
-- **El uso diario sigue en Express**:
-  - `npm run dev` y `npm run server` arrancan Express;
-  - el proxy de Vite apunta a `:3001`;
-  - `__CUENTAS_BACKEND__` vale `express`.
+Así estaba el 23 de noviembre. CUT-PREP lo preparó: los scripts de .NET, el `.env` en .NET y los restos. El 14 de diciembre de 2026, con autorización de la persona, el arranque predeterminado pasó a .NET (`01b6564`; registro «Corte técnico de arranque a .NET» en [STATUS.md](migration/STATUS.md)). Lo que queda está en PERSONA y CUT-FINAL.
 
-  .NET escucha en `:3201` (`backend/src/CuentasClaras.Api/Composition/HostSettings.cs`). No hay un script que arranque .NET con Vite.
-- **El host .NET no lee `.env`** (`backend/src/CuentasClaras.Api/Program.cs`). `docs/migration/ARCHITECTURE.md` pide resolverlo.
-- **Quedan restos**:
-  - `playwright.dotnet.config.ts` tiene comentarios con la codificación rota («soluciÃ³n»);
-  - `tsx` es una dependencia de desarrollo, pero el OCR de .NET lo necesita en ejecución;
-  - `backend/tests/CuentasClaras.Tests/HttpContractTests.cs` conserva `MissingRoutes` vacío;
-  - `docs/api.md` sigue con el pendiente de Cache-Control.
+- **El uso diario seguía en Express**:
+  - `npm run dev` y `npm run server` arrancaban Express;
+  - el proxy de Vite apuntaba a `:3001`;
+  - `__CUENTAS_BACKEND__` valía `express`.
+
+  .NET escucha en `:3201` (`backend/src/CuentasClaras.Api/Composition/HostSettings.cs`). No había un script que arrancara .NET con Vite.
+- **El host .NET no leía `.env`** (`backend/src/CuentasClaras.Api/Program.cs`). `docs/migration/ARCHITECTURE.md` pedía resolverlo.
+- **Quedaban restos** (los quitó CUT-PREP):
+  - `playwright.dotnet.config.ts` tenía comentarios con la codificación rota («soluciÃ³n»);
+  - `tsx` era una dependencia de desarrollo, y el OCR de .NET lo necesita en ejecución;
+  - `backend/tests/CuentasClaras.Tests/HttpContractTests.cs` conservaba `MissingRoutes` vacío;
+  - `docs/api.md` seguía con el pendiente de Cache-Control.
 - **`server/` no se puede borrar**. Dependen de él:
   - el OCR de .NET;
   - el importador;
@@ -214,8 +216,8 @@ Lo que está bien y hay que conservar:
   - los generadores del corpus;
   - los tests de arquitectura y de documentación.
 
-  Express es además la vuelta atrás hasta que la persona confirme el corte.
-- **La trampa**: cambiar `npm run dev` a .NET **es** hacer el corte, en cuanto la persona lo arranque con sus datos. Por eso el agente lo prepara todo sin cambiar el uso diario, y solo lo cambia cuando la persona confirme DATA-02 y la copia de MySQL.
+  Express es además la vuelta atrás (`npm run dev:express`) mientras la persona lo quiera.
+- **La trampa**: cambiar `npm run dev` a .NET **era** hacer el corte, en cuanto la persona lo arrancara con sus datos. Por eso el agente lo preparó todo sin cambiar el uso diario, y el cambio esperó a la autorización de la persona. Ahora la trampa es la contraria: volver a poner Express por defecto, o retirar Express o lo obsoleto, también cambia el uso diario y necesita su confirmación.
 
 ## Qué autoriza la persona
 
@@ -231,9 +233,9 @@ Para las tareas de este archivo, la persona autoriza estas excepciones a las reg
   - tocar la base `cuentas_claras`, `server/data/` o datos reales;
   - cambiar las reglas de datos: céntimos, fechas `AAAA-MM-DD`, atomicidad, el 409 por versión, + y − sobre el valor del servidor, y el invitado sin finanzas;
   - terminar con menos tests que antes;
-  - cambiar el uso diario a .NET antes de que la persona lo confirme.
+  - cambiar el backend del uso diario, o retirar Express o lo obsoleto, sin la confirmación de la persona. El paso a .NET lo autorizó el 14 de diciembre de 2026.
 - **Se mantiene**:
-  - el aspecto «tinta y lápiz»;
+  - el aspecto que describe `docs/frontend.md` («Estilos»);
   - claro y oscuro con las variables de `:root`;
   - el contraste AA;
   - la navegación con `#`;
@@ -441,20 +443,20 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 
 ### PERSONA · Lo que solo hace la persona
 1. **DATA-02**: importar la copia real con «Pasar los datos de SQLite a MySQL» del README y `docs/migration/DATA.md`, y revisar el informe. Si no hay copia SQLite que importar, decidir y dejar escrito cómo se cierra DATA-02. **Hecho el 25 de noviembre de 2026**: la copia solo tenía pruebas, así que DATA-02 se cierra sin importación y la instalación empieza vacía en MySQL.
-2. **La copia**: hacer una copia completa (`mysqldump`), restaurarla en una base de prueba y comparar con `CHECKSUM TABLE`.
-3. **Probar .NET**: arrancarlo sobre `cuentas_claras` con `dev:dotnet` y recorrer la app en el ordenador y en el móvil.
+2. **La copia**: hacer una copia completa (`mysqldump`), restaurarla en una base de prueba y comparar con `CHECKSUM TABLE`. El 14 de diciembre de 2026, con su autorización, se restauró una copia consistente de la instalación en otra base de su MySQL 8.0.36, y las 14 tablas coincidieron (registro en STATUS). Falta que la persona diga si eso cierra este paso.
+3. **Probar .NET**: arrancarlo sobre `cuentas_claras` con `npm run dev`, que desde el 14 de diciembre arranca .NET, y recorrer la app en el ordenador y en el móvil. El 14 de diciembre se probó en el ordenador sobre la copia restaurada: las mismas lecturas en los dos backends, el acceso y los resúmenes. Falta el recorrido en el móvil físico por la red de casa.
 4. **Las pruebas en su MySQL**: repetir las suites en su MySQL 8.0.36 con su usuario de pruebas.
 5. **Las capturas reales**: dárselas al banco y a `e2e/capturas-tickets.spec.ts` (`CUENTAS_CAPTURAS_DIR`), sin subirlas al repositorio.
 6. **Decirle al agente** que ya está, con la fecha y los resultados.
 
 ### CUT-FINAL · Cambiar el uso diario a .NET
-Solo con la confirmación de la persona:
-- **Por defecto a .NET**: `npm run dev`, el proxy de Vite y `__CUENTAS_BACKEND__`.
-- **La vuelta atrás**: Express queda como `dev:express` mientras la persona lo quiera.
-- **Los e2e** van por defecto contra .NET.
-- **Documentación**: la del uso diario (README, `docs/arquitectura.md`, `docs/pruebas.md` y `backend/AGENTS.md`).
-- **Retirar** solo lo que ya no tenga ninguna dependencia.
-- **STATUS**: CUT-01 pasa a `verificado` solo con la evidencia de la persona.
+Solo con la confirmación de la persona. Los cuatro primeros puntos se hicieron el 14 de diciembre de 2026, con su autorización (`01b6564`):
+- **Por defecto a .NET**: `npm run dev`, el proxy de Vite y `__CUENTAS_BACKEND__`. Hecho.
+- **La vuelta atrás**: Express queda como `dev:express` mientras la persona lo quiera. Hecho.
+- **Los e2e** van por defecto contra .NET. Hecho; contra Express, `npm run test:e2e:express`.
+- **Documentación**: la del uso diario (README, `docs/arquitectura.md`, `docs/pruebas.md` y `backend/AGENTS.md`). Hecho.
+- **Retirar** solo lo que ya no tenga ninguna dependencia. Pendiente: espera a PERSONA y a que la persona diga hasta cuándo quiere la vuelta atrás.
+- **STATUS**: CUT-01 pasa a `verificado` solo con la evidencia de la persona. Pendiente.
 
 ## Prompt principal reutilizable
 
@@ -465,7 +467,7 @@ Actúa como ingeniero de software sénior y trabaja directamente en Cuentas Clar
 
 TAREA: la primera tarea pendiente de docs/terminar-el-proyecto.md cuyas dependencias estén verificadas.
 
-Objetivo: terminar el proyecto. Primero, arreglar lo que dejó el último push de tickets. Después, que la interfaz sea más fácil y más rápida de usar (menos toques, nada de esperas innecesarias, bien en el móvil). Por último, preparar el corte a .NET sin cambiar el uso diario hasta que la persona lo confirme.
+Objetivo: terminar el proyecto. Primero, arreglar lo que dejó el último push de tickets. Después, que la interfaz sea más fácil y más rápida de usar (menos toques, nada de esperas innecesarias, bien en el móvil). Por último, el corte a .NET: el arranque ya usa .NET desde el 14 de diciembre; queda validar el uso diario y retirar lo obsoleto, solo con la confirmación de la persona.
 
 Lee primero AGENTS.md y docs/terminar-el-proyecto.md (la revisión, lo que autoriza la persona y la tarea). Después lee docs/frontend.md, los AGENTS.md de las zonas que vas a tocar y sus tests. Si tocas tickets, lee también tools/banco-tickets/AGENTS.md; si tocas el corte, docs/migration/STATUS.md y DATA.md. Contrasta cada hallazgo con el código actual antes de cambiarlo: la revisión se hizo leyendo el código, sin ejecutarlo.
 
@@ -479,14 +481,14 @@ Lo que sigue prohibido:
 - Tocar la base cuentas_claras, server/data o datos reales.
 - Cambiar las reglas de datos: céntimos, fechas, atomicidad, 409 por versión, + y − sobre el valor del servidor, el invitado sin finanzas.
 - Bajar el número de tests.
-- Cambiar npm run dev o el backend por defecto a .NET antes de que la persona confirme DATA-02 y su copia de MySQL.
+- Cambiar el backend por defecto, o retirar Express o lo obsoleto, sin la confirmación de la persona (CUT-FINAL).
 
-Mantén el aspecto tinta y lápiz, claro y oscuro con las variables de :root, contraste AA, la navegación con # y los <dialog> nativos.
+Mantén el aspecto de docs/frontend.md («Estilos»), claro y oscuro con las variables de :root, contraste AA, la navegación con # y los <dialog> nativos.
 
 Método: implementa la tarea completa, no te quedes en recomendaciones. Si cambias una regla de shared/tickets/, cámbiala igual en C#, añade su caso en ticketSafety y regenera el corpus con tests/generateTicketRules.ts. Para la interfaz, haz capturas antes y después en escritorio y Pixel 7, claro y oscuro, con una base de pruebas y ejemplo/copia-de-ejemplo.json, guardadas fuera de git. Mide lo que la tarea pide (toques, peticiones, tamaños, tiempos) y compáralo con UX-00.
 
 Comprobaciones, con MySQL en marcha y bases de prueba:
-- Siempre: npm run check, npm run build, npm run test:e2e y npm run test:e2e:dotnet.
+- Siempre: npm run check, npm run build, npm run test:e2e (contra .NET) y npm run test:e2e:express (la vuelta atrás).
 - Si tocas backend/ o el corpus: npm run build:dotnet y npm run test:dotnet.
 - Si tocas la lectura de tickets: npm run generar:tickets y npm run medir:tickets -- --solo-sinteticos, y ninguna cifra mal sin marcar.
 
@@ -504,7 +506,7 @@ Continúa terminando Cuentas Claras. Lee AGENTS.md y docs/terminar-el-proyecto.m
 ## Revisar una entrega ya hecha
 
 ```text
-Revisa la última tarea registrada en docs/terminar-el-proyecto.md sin cambiar código salvo que encuentres un fallo. Comprueba que cumple su aceptación y las reglas de AGENTS.md con las excepciones de ese archivo. Comprueba también que los textos cambiados están en los e2e y en el AGENTS.md de la feature, que no hay dependencias nuevas ni contratos de la API cambiados y que el número de tests no baja. Ejecuta npm run check, npm run test:e2e y npm run test:e2e:dotnet. Da una lista de hallazgos con ruta y gravedad, y no marques nada como verificado sin haberlo ejecutado.
+Revisa la última tarea registrada en docs/terminar-el-proyecto.md sin cambiar código salvo que encuentres un fallo. Comprueba que cumple su aceptación y las reglas de AGENTS.md con las excepciones de ese archivo. Comprueba también que los textos cambiados están en los e2e y en el AGENTS.md de la feature, que no hay dependencias nuevas ni contratos de la API cambiados y que el número de tests no baja. Ejecuta npm run check, npm run test:e2e (contra .NET) y npm run test:e2e:express. Da una lista de hallazgos con ruta y gravedad, y no marques nada como verificado sin haberlo ejecutado.
 ```
 
 ## Registro
@@ -1039,3 +1041,24 @@ Plantilla:
   - **Archivos**: este plan y `docs/migration/STATUS.md` (tabla, decisiones pendientes y registro «DATA-02 — cerrada sin importación»).
   - **Comandos**: `npm run check` (Vitest 1640/1640 en 59 archivos), en Windows con el MySQL 8.4.13 de ensayo.
   - **Siguiente**: los pasos 2 a 6 de PERSONA (la copia comprobada, probar .NET, las suites en su MySQL 8.0.36, las capturas reales y avisar). PERSONA queda `en_curso`; CUT-FINAL espera a su confirmación.
+
+- **CUT-FINAL, el arranque · 14 de diciembre de 2026 · `01b6564`** (con autorización de la persona):
+  - `npm run dev`, `npm run server` y `npm run test:e2e` pasan a .NET; Express queda en `npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`.
+  - La copia, las pruebas y lo pendiente están en el registro «Corte técnico de arranque a .NET» de [STATUS.md](migration/STATUS.md); no se repiten aquí.
+  - CUT-FINAL pasa a `en_curso`; CUT-01 sigue `en_curso`.
+
+- **Puesta al día del plan tras el arranque · 15 de diciembre de 2026 · base `2bf671d`**:
+  - **Alcance**: solo documentación, a petición de la persona. Este plan y `docs/migration/STATUS.md`.
+  - **Hallazgos**:
+    - el plan decía a la vez que .NET arrancaba por defecto y que «el uso diario sigue en Express», y la trampa y el prompt principal prohibían lo que ya estaba hecho;
+    - el resumen de STATUS seguía con FIX-01 y FIX-02 «en la rama local terminar-proyecto» y con las cifras de FIX-02;
+    - el plan pedía mantener el aspecto «tinta y lápiz», que ya no describe ningún otro documento.
+  - **Qué cambia**:
+    - «El corte a .NET» queda como la foto del 23 de noviembre;
+    - PERSONA y CUT-FINAL dicen qué se hizo el 14 de diciembre y qué falta;
+    - el prompt principal y el de revisar piden `npm run test:e2e` (contra .NET) y `npm run test:e2e:express`, y prohíben cambiar el backend por defecto o retirar Express sin la persona;
+    - el aspecto se remite a `docs/frontend.md`;
+    - STATUS: el resumen, las cifras y la cabecera de caché.
+  - **Sin cambiar**: código, contratos, textos de la interfaz y estados. CUT-01, PERSONA y CUT-FINAL siguen `en_curso`.
+  - **Comandos**: `npm run check` (tipos; oxlint con el aviso que ya había en TicketScanDialog; Vitest 1640/1640 en 59 archivos), en Windows con el MySQL 8.4.13 de ensayo. No se han ejecutado los e2e: no cambia nada que prueben.
+  - **Siguiente**: PERSONA (el móvil físico, las suites en su MySQL 8.0.36, las capturas reales y decir si la copia del 14 de diciembre cierra el paso 2); después, lo que queda de CUT-FINAL, solo con su confirmación.
