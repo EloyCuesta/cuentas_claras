@@ -8,7 +8,7 @@ Cada ID corresponde a una unidad de trabajo en [STATUS.md](STATUS.md). Completar
 
 ## Base técnica y acceso
 
-Fuentes: [composición](../../server/app.ts), [acceso](../../server/modules/auth/index.ts), [errores HTTP](../../server/common/http/response.ts), [cliente](../../src/api/client.ts) y [proxy](../../vite.config.ts).
+Fuentes: composición, acceso, errores HTTP, [cliente](../../src/api/client.ts) y [proxy](../../vite.config.ts).
 
 | Función | Contrato actual | Aceptación de la sustitución |
 | --- | --- | --- |
@@ -20,15 +20,15 @@ Fuentes: [composición](../../server/app.ts), [acceso](../../server/modules/auth
 
 `BASE-01` deja ejemplos deterministas de peticiones/respuestas y reglas de borde y ejecuta la línea base disponible. `BASE-02` crea la solución .NET, host, composición, configuración, reloj/IDs, errores, acceso y pruebas de dependencias. Debe demostrar arranque y rutas básicas reales; los puertos sin implementación no bastan.
 
-Los [contratos de ensayo](../../fixtures/migration) fijan las entradas y salidas para el portado. Su [ejecutor HTTP](../../server/migrationContracts.test.ts) comprueba respuestas completas y cobertura de las rutas actuales; el formato y los comandos se explican en [pruebas](../pruebas.md).
+Los [contratos de ensayo](../../fixtures/migration) fijan las entradas y salidas para el portado. Su ejecutor HTTP comprueba respuestas completas y cobertura de las rutas actuales; el formato y los comandos se explican en [pruebas](../pruebas.md).
 
-Pruebas de referencia: [server/app.test.ts](../../server/app.test.ts), [server/modules/auth/auth.test.ts](../../server/modules/auth/auth.test.ts) y [e2e/app.spec.ts](../../e2e/app.spec.ts). Conserva caducidad de 12 horas, pérdida de sesión al reiniciar, bloqueo tras cinco fallos, IP de proxy fiable y arranque rechazado si falta código. La ruta de reset de pruebas no puede habilitarse en ejecución normal.
+Pruebas de referencia: server/app.test.ts, server/modules/auth/auth.test.ts y [e2e/app.spec.ts](../../e2e/app.spec.ts). Conserva caducidad de 12 horas, pérdida de sesión al reiniciar, bloqueo tras cinco fallos, IP de proxy fiable y arranque rechazado si falta código. La ruta de reset de pruebas no puede habilitarse en ejecución normal.
 
 El orden actual del middleware también forma parte de la caracterización: una ruta desconocida de `/api` sin sesión devuelve 401, y con sesión devuelve 404. El lector JSON precede a la autenticación y al router; la diferencia de caché en sus errores está registrada en [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Finance: finanzas personales
 
-Fuentes: [repositorio](../../server/modules/finance/adapters/mysql/MysqlFinanceStore.ts), [rutas](../../server/modules/finance/adapters/http), [reglas y tipos](../../shared/finance), [cliente React](../../src/features/finance/ApiFinanceRepository.ts) y [pantallas](../../src/features/finance/pages).
+Fuentes: repositorio, rutas, [reglas y tipos](../../shared/finance), [cliente React](../../src/features/finance/ApiFinanceRepository.ts) y [pantallas](../../src/features/finance/pages).
 
 | ID | Funcionalidad y contratos actuales | Reglas y condición de aceptación |
 | --- | --- | --- |
@@ -44,11 +44,11 @@ La importación actual recibe `{ data, lastBackupAt }`, devuelve 201 con los rec
 
 Reglas a leer: [recurring.ts](../../shared/finance/recurring.ts), [summary.ts](../../shared/finance/summary.ts), [annual.ts](../../shared/finance/annual.ts), [backup.ts](../../shared/finance/backup.ts) y [csv.ts](../../shared/finance/csv.ts). Desde FIN-04 la previsión y los resúmenes se componen en [summaryViews.ts](../../shared/finance/summaryViews.ts): React los calcula con él contra Express y, con la web compilada para .NET, los pide a GET /api/summary/month y /api/summary/year ([useSummaryView.ts](../../src/features/finance/useSummaryView.ts)); el corpus de finanzas comprueba que C# da lo mismo.
 
-Validación: [pruebas del repositorio](../../server/modules/finance/finance.test.ts), pruebas `shared/finance/*.test.ts` y los recorridos financieros de `e2e/app.spec.ts`. Compara resultados C#/TypeScript con la misma fecha, IDs y casos, no con el reloj real de cada ejecución.
+Validación: pruebas del repositorio, pruebas `shared/finance/*.test.ts` y los recorridos financieros de `e2e/app.spec.ts`. Compara resultados C#/TypeScript con la misma fecha, IDs y casos, no con el reloj real de cada ejecución.
 
 ## Pantry: despensa
 
-Fuentes: [repositorio](../../server/modules/pantry/adapters/mysql/MysqlPantryRepository.ts), [rutas](../../server/modules/pantry/adapters/http/routes.ts), [reglas y tipos](../../shared/pantry), [API React](../../src/features/pantry/api.ts), [proveedor de estado](../../src/features/pantry/PantryProvider.tsx) y [componentes](../../src/features/pantry/components).
+Fuentes: repositorio, rutas, [reglas y tipos](../../shared/pantry), [API React](../../src/features/pantry/api.ts), [proveedor de estado](../../src/features/pantry/PantryProvider.tsx) y [componentes](../../src/features/pantry/components).
 
 | ID | Funcionalidad y contratos actuales | Reglas y condición de aceptación |
 | --- | --- | --- |
@@ -62,11 +62,11 @@ Las unidades con fracciones admiten hasta tres decimales según validadores; el 
 
 La lista de la compra, compartir/copiar/descargar y WhatsApp son comportamientos del frontend que se mantienen. La migración no debe transformar el enlace de compartir en un envío automático.
 
-Validación: [server/modules/pantry/pantry.test.ts](../../server/modules/pantry/pantry.test.ts), [pantry.test.ts](../../shared/pantry/pantry.test.ts), [pantryRhythm.test.ts](../../shared/pantry/pantryRhythm.test.ts), [pantryReview.test.ts](../../shared/pantry/pantryReview.test.ts) y [e2e/despensa.spec.ts](../../e2e/despensa.spec.ts). Añade integración MySQL con dos conexiones para edición, ajustes y deshacer.
+Validación: server/modules/pantry/pantry.test.ts, [pantry.test.ts](../../shared/pantry/pantry.test.ts), [pantryRhythm.test.ts](../../shared/pantry/pantryRhythm.test.ts), [pantryReview.test.ts](../../shared/pantry/pantryReview.test.ts) y [e2e/despensa.spec.ts](../../e2e/despensa.spec.ts). Añade integración MySQL con dos conexiones para edición, ajustes y deshacer.
 
 ## Tickets: lectura, revisión y efectos de compra
 
-Fuentes: [lectura](../../server/modules/tickets/application/ReadTicket.ts), [guardado](../../server/modules/tickets/application/SaveTicket.ts), [reglas de compra](../../server/modules/tickets/domain/ticketPurchase.ts), [OCR](../../ocr/TesseractTicketReader.ts), [rutas](../../server/modules/tickets/adapters/http/routes.ts), [validación de lectura](../../server/modules/tickets/adapters/http/readTicketRequest.ts), [repositorio](../../server/modules/tickets/adapters/mysql/MysqlTicketRepository.ts), [reglas compartidas](../../shared/tickets) y [fixtures](../../fixtures/tickets).
+Fuentes: lectura, guardado, reglas de compra, [OCR](../../ocr/TesseractTicketReader.ts), rutas, validación de lectura, repositorio, [reglas compartidas](../../shared/tickets) y [fixtures](../../fixtures/tickets).
 
 En esta rama el guardado lo coordina SaveTicket con las reglas de ticketPurchase y ticketArithmetic; no existe el archivo savePlan de la referencia documental anterior. El portado debe partir de estos casos de uso y sus pruebas. La procedencia de los fixtures existentes se explica en [pruebas](../pruebas.md): algunos usan transcripciones aportadas por el dueño; los nuevos casos de BASE-01 son sintéticos.
 
@@ -87,7 +87,7 @@ En esta rama el guardado lo coordina SaveTicket con las reglas de ticketPurchase
 - El servidor actual procesa PNG/JPEG y texto; no hay soporte PDF por el mero cambio a .NET. Caracteriza los límites de imágenes/franjas/texto y tamaño de JSON antes de adaptar el host.
 - Las imágenes no se guardan actualmente; se conserva texto/evidencia del ticket confirmado. No incorpores almacenamiento permanente de fotos o servicios OCR externos como efecto secundario de la migración.
 
-Casos y pruebas: [ticketCases.test.ts](../../shared/tickets/ticketCases.test.ts), [ticketSafety.test.ts](../../shared/tickets/ticketSafety.test.ts), [ticketEvidence.test.ts](../../shared/tickets/ticketEvidence.test.ts), [ticketFixtures.test.ts](../../shared/tickets/ticketFixtures.test.ts), [guardado, huellas y API](../../server/modules/tickets/tickets.test.ts), [ticketReviewState.test.ts](../../src/features/tickets/ticketReviewState.test.ts) y [e2e/tickets.spec.ts](../../e2e/tickets.spec.ts).
+Casos y pruebas: [ticketCases.test.ts](../../shared/tickets/ticketCases.test.ts), [ticketSafety.test.ts](../../shared/tickets/ticketSafety.test.ts), [ticketEvidence.test.ts](../../shared/tickets/ticketEvidence.test.ts), [ticketFixtures.test.ts](../../shared/tickets/ticketFixtures.test.ts), guardado, huellas y API, [ticketReviewState.test.ts](../../src/features/tickets/ticketReviewState.test.ts) y [e2e/tickets.spec.ts](../../e2e/tickets.spec.ts).
 
 ## Datos, integración y cambio final
 

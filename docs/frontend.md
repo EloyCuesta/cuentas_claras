@@ -26,7 +26,7 @@ src/
 | `src/ui/` | `src/ui/`, `shared/` y React | features ni `src/api/` |
 | `src/features/<f>/` | lo suyo, `src/ui/`, `src/api/` y `shared/`; de otra feature, solo su `index.ts` | el interior de otra feature |
 | `main`, `Root`, `AdminApp`, `App`, `GuestApp` | las features por su `index.ts`, `src/ui/`, `src/api/` y `shared/` | el interior de las features |
-| todo `src/` | — | nada de `server/` |
+| todo `src/` | — | nada de `ocr/` |
 
 Además, solo `src/api/client.ts` y el cliente de cada feature (`api.ts`, o `ApiFinanceRepository.ts` en finanzas) hacen peticiones: los componentes usan hooks o providers. Lo vigila `tests/architecture.test.ts`.
 

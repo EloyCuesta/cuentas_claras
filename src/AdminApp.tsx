@@ -6,8 +6,8 @@ import {
   FinanceProvider,
 } from './features/finance/index.ts'
 
-// Único punto donde se elige el almacenamiento: la base de datos MySQL del
-// servidor (Express en server/ o, en el ensayo, .NET en backend/), a través de su API REST.
+// Único punto donde se elige el almacenamiento: la base de datos MySQL de la
+// API .NET (backend/), a través de su API REST.
 const repository = new ApiFinanceRepository()
 
 // Antes de abrir por primera vez: pasar al servidor los datos que hubiera en el navegador.

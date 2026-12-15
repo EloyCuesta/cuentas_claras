@@ -36,15 +36,15 @@ Por qué Cuentas claras es como es. Cada entrada dice qué se decidió, por qué
 
 ## De la reestructuración (octubre de 2026)
 
-**Arquitectura hexagonal modular en el servidor.** Cada área es un módulo (auth, finance, pantry, tickets y health), con casos de uso separados de HTTP y de SQL, y puertos para cada dependencia externa. `server/app.ts` los compone a mano: sin contenedores de inyección ni ORM. Así se puede cambiar o probar una pieza sin tocar las demás, y un agente sabe dónde va cada cosa. Lo vigila `tests/architecture.test.ts`. Detalle en `docs/arquitectura.md`.
+**Arquitectura hexagonal modular en el servidor.** Cada área es un módulo (auth, finance, pantry, tickets y health), con casos de uso separados de HTTP y de SQL, y puertos para cada dependencia externa. server/app.ts los compone a mano: sin contenedores de inyección ni ORM. Así se puede cambiar o probar una pieza sin tocar las demás, y un agente sabe dónde va cada cosa. Lo vigila `tests/architecture.test.ts`. Detalle en `docs/arquitectura.md`.
 
 **El dominio compartido en `shared/`.** La lógica pura que usan la web y el servidor dejó src/domain/ y se reparte por áreas (`common`, `finance`, `pantry` y `tickets`, con `tickets → pantry → common` y `finance → common`). No importa paquetes ni Node, y `tsconfig.shared.json` lo comprueba sin tipos de Node ni de Vite. Se importa con `#shared/…` (campo `imports` de `package.json`), que funciona igual en tsx, Vite, Vitest y `tsc -b`, sin dependencias nuevas.
 
-**Puertos síncronos y una sola UnitOfWork** (hasta la fase MYSQL, que los hizo async: ver abajo). better-sqlite3 es síncrono y sus transacciones no admiten trabajo async (lanza un error si se intenta), así que los puertos de persistencia y `UnitOfWork.run` eran síncronos. Solo el OCR era async. Hay una única UnitOfWork, creada en `server/app.ts` y compartida: cuando tickets crea un producto con el caso de uso de la despensa, la transacción se anida (savepoint) y todo sigue siendo atómico.
+**Puertos síncronos y una sola UnitOfWork** (hasta la fase MYSQL, que los hizo async: ver abajo). better-sqlite3 es síncrono y sus transacciones no admiten trabajo async (lanza un error si se intenta), así que los puertos de persistencia y `UnitOfWork.run` eran síncronos. Solo el OCR era async. Hay una única UnitOfWork, creada en server/app.ts y compartida: cuando tickets crea un producto con el caso de uso de la despensa, la transacción se anida (savepoint) y todo sigue siendo atómico.
 
-**Un reloj y unos ids comunes.** Antes, auth recibía un reloj en milisegundos y la despensa un `now` en ISO. Ahora hay un `Clock` (`nowMs`, `nowISO` y `today`) y un `IdGenerator` en `server/common/ports.ts`. Los ids de la despensa y los tickets salen del mismo `crypto.randomUUID` que los de finanzas (UUID v4 igual que antes).
+**Un reloj y unos ids comunes.** Antes, auth recibía un reloj en milisegundos y la despensa un `now` en ISO. Ahora hay un `Clock` (`nowMs`, `nowISO` y `today`) y un `IdGenerator` en server/common/ports.ts. Los ids de la despensa y los tickets salen del mismo `crypto.randomUUID` que los de finanzas (UUID v4 igual que antes).
 
-**Hasher para las huellas de los tickets.** `node:crypto` no puede estar en application/, así que el SHA-256 de las huellas va detrás de un puerto (`Hasher`). El texto del que sale cada huella está en `server/modules/tickets/domain/ticketIdentity.ts`, y un test golden asegura que las huellas ya guardadas siguen coincidiendo.
+**Hasher para las huellas de los tickets.** `node:crypto` no puede estar en application/, así que el SHA-256 de las huellas va detrás de un puerto (`Hasher`). El texto del que sale cada huella está en server/modules/tickets/domain/ticketIdentity.ts, y un test golden asegura que las huellas ya guardadas siguen coincidiendo.
 
 **Lo que se quedó en el SQL.** Qué líneas cuentan para el ritmo de compra (con producto, verificadas y no «para una ocasión») se filtra en la consulta, para no leer todas las líneas. La agrupación y las devoluciones están en el dominio.
 
@@ -56,7 +56,7 @@ Por qué Cuentas claras es como es. Cada entrada dice qué se decidió, por qué
 
 **Documentación para agentes.** Un `AGENTS.md` en la raíz, en cada zona, en cada módulo y en cada feature, con un `CLAUDE.md` al lado que solo contiene `@AGENTS.md`, y reglas cortas en `.claude/rules/`. Lo comprueba `tests/docs.test.ts`. `.claude/settings.json` impide que un agente lea `server/data/` y `.env`.
 
-**better-sqlite3 12.11.1.** La 13 no trae binarios para Windows con Node 24 y `npm install` falla al compilarla; la 12.11.1 instala los suyos precompilados. Desde la fase MYSQL el servidor no lo usa: solo el esquema de antes (`tools/sqlite/`) y el importador, que se ejecutan desde el repositorio. Por eso es una dependencia de desarrollo (`devDependencies`): `npm install` lo sigue instalando, `npm install --omit=dev` no, y la app no lo necesita para arrancar.
+**better-sqlite3 12.11.1.** La 13 no trae binarios para Windows con Node 24 y `npm install` falla al compilarla; la 12.11.1 instala los suyos precompilados. Desde la fase MYSQL el servidor no lo usa: solo el esquema de antes (tools/sqlite/) y el importador, que se ejecutan desde el repositorio. Por eso es una dependencia de desarrollo (`devDependencies`): `npm install` lo sigue instalando, `npm install --omit=dev` no, y la app no lo necesita para arrancar.
 
 **Pruebas e2e con el Chrome instalado.** En el equipo de desarrollo la descarga de Chromium de Playwright caduca; `CUENTAS_E2E_CHANNEL=chrome` usa el Chrome del sistema (una opción que ya tenía `playwright.config.ts`).
 
@@ -175,7 +175,7 @@ Cuesta unos 3 s en todo el banco. Con la banda bien calculada llega a 685 de 696
 
 **PNG para las imágenes de pantalla.** Una captura o la imagen de la app tienen el fondo liso y van en PNG, sin las manchas del JPEG alrededor de las cifras. Las fotos van en JPEG, igual que una franja que no quepa en los límites. El cuerpo de la lectura (`franjas`) y sus límites no cambian.
 
-Lo que cuesta: la huella de origen sale de los bytes de las franjas, así que un ticket guardado con la preparación de antes y vuelto a escanear sale como **posible duplicado** (misma tienda, fecha, hora y total), no como repetido. Lo comprueba `server/modules/tickets/tickets.test.ts`.
+Lo que cuesta: la huella de origen sale de los bytes de las franjas, así que un ticket guardado con la preparación de antes y vuelto a escanear sale como **posible duplicado** (misma tienda, fecha, hora y total), no como repetido. Lo comprueba server/modules/tickets/tickets.test.ts.
 
 **Votar el importe: sin dudas solo si las lecturas coinciden.** Con la tercera lectura, el analizador da un importe por bueno sin marcarlo solo si la lectura del texto y al menos otra dan exactamente esa cifra y ninguna dice otra cosa (desde FIX-02, abajo). Cuentan como desacuerdo una lectura deformada («0,739») y una cifra sin coma, también la que se descarta por estar en el nombre.
 
@@ -229,7 +229,7 @@ Del mismo modo:
 La única línea que cambia es la 1.ª «INSTANT NOODLES»: pierde «2 × 0,65», pero el importe (1,30) sale bien y queda marcada. Releer la banda con el margen ajustado la arregla, pero estropea otras dos. Por eso:
 - el test exige que lo distinto quede marcado y que sea como mucho una línea;
 - la regla del lector es ahora que ninguna cifra quede mal sin marcar y que las limpias del banco no bajen;
-- una línea de las imágenes de prueba puede pasar de bien a marcada solo si el banco no empeora, y se anota en su test (`server/modules/tickets/AGENTS.md`).
+- una línea de las imágenes de prueba puede pasar de bien a marcada solo si el banco no empeora, y se anota en su test (server/modules/tickets/AGENTS.md).
 
 **La PROMO sangrada es del producto de encima, por confirmar.** La decisión anterior era no asignar nunca una promoción por cercanía. Pero en el ticket de Lidl Plus, «PROMO LIDL PLUS -0,14» va en azul y sangrada justo debajo de su producto, como un «Desc.», y el desglose de IVA lo confirma: su grupo suma los artículos menos la promoción. Como ajuste general, además, impedía comprobar el desglose de IVA.
 
@@ -247,6 +247,14 @@ Lo contrario también se cuida:
 - una línea que empieza como una de peso («34 kg …», «0,544 …») pero no se lee marca el producto de encima, en vez de crear un producto «kg».
 
 **Unir capturas por texto, con tolerancia y avisando.** Cuando las capturas no se pudieron unir por la imagen, la unión por texto quita lo de la app de los bordes (barra de estado, «Ticket de compra», navegación). Después busca el solape aceptando una línea con una cifra confundida (mismo importe y nombre parecido) y una línea cortada al principio o al final. Si no lo encuentra, avisa («No se ha encontrado dónde se solapan las capturas 1 y 2…») en lugar de repetir líneas sin decir nada.
+
+## De la retirada de Express (diciembre de 2026)
+
+**Quitar Express entero, sin esperar al móvil (RET-01 a RET-04).** La persona lo decidió el 15 de diciembre de 2026, con la copia del 14 dada por buena. Con él se fueron el importador y el esquema SQLite, porque la copia de antes solo tenía pruebas (DATA-02). La vuelta atrás es la etiqueta git `express-final`, no un segundo servidor que mantener. `server/data/` se queda fuera de git y no se toca: es de la persona.
+
+**Lo que probaba Express, en .NET.** Antes de borrar una prueba de Express se comprobó que .NET la tenía (los corpus HTTP, la atomicidad de los tickets, el arranque, MySQL); el OCR real de los tickets, que solo probaba Express, pasó a `ocr/realTickets.test.ts`. Vitest ya no usa MySQL; mysql2 queda como dependencia de desarrollo, solo para vaciar la base de los e2e.
+
+**La web, para un solo backend.** Sin el modo express de Vite, la web pide siempre los resúmenes a la API (FIN-04): ya no los calcula en el navegador.
 
 ## Pendiente
 

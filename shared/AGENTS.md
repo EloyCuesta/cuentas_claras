@@ -2,7 +2,7 @@
 
 > Lee antes: /AGENTS.md. Un cambio aquí afecta a la web y al servidor a la vez: después, el AGENTS.md de la feature y del módulo que lo usan.
 
-Lógica pura en TypeScript, sin React, sin Express, sin base de datos y sin Node: dinero, fechas, cálculos, validación y la lectura de tickets. La usan la web (`src/`) y el servidor (`server/`), que la importan con `#shared/…`.
+Lógica pura en TypeScript, sin React, sin base de datos y sin Node: dinero, fechas, cálculos, validación y la lectura de tickets. La usan la web (`src/`), el OCR, el banco y los corpus, que la importann con `#shared/…`.
 
 ## Qué hay
 
@@ -46,10 +46,10 @@ Las reglas de `shared/tickets/` tienen además su versión en C#, en `backend/sr
   - En Lidl, lo que no parece un producto va a `nonProducts`. En otra tienda no se sabe cómo es un producto: una línea sin importe se queda y puede tomar el de la de debajo.
   - Las capturas sueltas se unen con tolerancia, y si no se solapan se avisa.
   - Los casos están en `shared/tickets/ticketSafety.test.ts` y en el corpus (`lidl-plus-*`).
-- La huella de un ticket guardado no está aquí, sino en `server/modules/tickets/domain/ticketIdentity.ts`, y no debe cambiar.
+- La huella de un ticket guardado no está aquí, sino en `backend/src/CuentasClaras.Domain/Tickets/TicketIdentity.cs`, y no debe cambiar.
 
 ## Si cambias algo aquí
 
-Los tests de su área, quien lo usa en la web (`src/features/`) y en el servidor (`server/modules/`), y `docs/glosario.md` si cambia un término.
+Los tests de su área, quien lo usa en la web (`src/features/`), su versión en C# (`backend/src/CuentasClaras.Domain/`), y `docs/glosario.md` si cambia un término.
 
 Cambiar una regla de `shared/tickets/` (o de `shared/common/` que usen los tickets: fechas y `formatEuros`) obliga a tres cosas a la vez: regenerar el corpus con `npx tsx tests/generateTicketRules.ts --escribir`, revisar su diff caso a caso y portar el cambio a C#. Si no, falla `tests/migrationTicketRules.test.ts` o la prueba de C#. Cómo se hace: `docs/pruebas.md`, «Caracterización para la migración».

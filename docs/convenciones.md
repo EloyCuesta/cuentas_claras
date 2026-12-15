@@ -6,7 +6,7 @@ Cómo se escribe el código de Cuentas claras. Antes de cambiar un archivo, imit
 
 | En inglés | En español |
 | --- | --- |
-| Identificadores (`AdjustItem`, `priceCents`), archivos y carpetas de código (`server/modules/pantry/`, `PantryProvider.tsx`) | Textos de la interfaz, mensajes de error, comentarios, documentación, nombres de tests y commits |
+| Identificadores (`AdjustItem`, `priceCents`), archivos y carpetas de código (`backend/src/CuentasClaras.Application/Pantry/`, `PantryProvider.tsx`) | Textos de la interfaz, mensajes de error, comentarios, documentación, nombres de tests y commits |
 
 Las migraciones y los documentos también se nombran en español: `database/mysql/migrations/005-esquema-inicial.sql`, `docs/base-de-datos.md`. Algunos nombres de la API son españoles porque ya lo eran (`/api/despensa/productos`, `{ codigo }`, `{ hoy }`): no se traducen.
 
@@ -30,7 +30,7 @@ Las migraciones y los documentos también se nombran en español: `database/mysq
 
 - `verbatimModuleSyntax`: los tipos se importan con `import type` (o `type` dentro de las llaves: `import { checkQuantity, type QuantityCheck }`).
 - Los imports llevan la extensión: `'./ports.ts'`, `'./TicketReview.tsx'`.
-- Desde `server/` y `src/`, el dominio compartido se importa con `#shared/…` (campo `imports` de `package.json`): `import { formatEuros } from '#shared/common/money.ts'`. Dentro de `shared/`, los imports son relativos.
+- Desde `src/`, `ocr/`, `tools/` y los tests, el dominio compartido se importa con `#shared/…` (campo `imports` de `package.json`): `import { formatEuros } from '#shared/common/money.ts'`. Dentro de `shared/`, los imports son relativos.
 
 ## Estilo
 
@@ -60,7 +60,7 @@ Las migraciones y los documentos también se nombran en español: `database/mysq
 
 ## El comentario de cabecera
 
-Cada archivo empieza (o empieza su export principal) con un comentario `/** … */` en español: qué hace, por qué, y qué reglas sigue o qué no debe hacerse. Ejemplo de `server/modules/pantry/application/AdjustItem.ts`:
+Cada archivo empieza (o empieza su export principal) con un comentario `/** … */` en español: qué hace, por qué, y qué reglas sigue o qué no debe hacerse. Ejemplo de server/modules/pantry/application/AdjustItem.ts:
 
 ```ts
 /**
@@ -87,7 +87,7 @@ Para la persona que usa la app, en español: qué ha pasado y qué hacer. Viajan
 - «La categoría tiene movimientos: elige a qué categoría pasarlos.»
 - «No se puede deshacer: algún producto ha cambiado o se ha borrado después de la compra (quizá desde otro dispositivo). No se ha tocado nada.»
 
-En el servidor se lanza `AppError(código, mensaje)` (`server/common/errors.ts`); el código decide el estado HTTP (`docs/api.md`). Los mensajes no se cambian sin cambiar los tests que los comprueban.
+En la API se lanza `AppError(código, mensaje)` (`backend/src/CuentasClaras.Application/Common/AppError.cs`); el código decide el estado HTTP (`docs/api.md`). Los mensajes no se cambian sin cambiar los tests que los comprueban.
 
 ## CSS
 

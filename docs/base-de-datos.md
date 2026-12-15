@@ -1,13 +1,13 @@
 # Base de datos
 
-Una base de datos MySQL de este equipo: `cuentas_claras`, en MySQL Server 8.4 (se administra con MySQL Workbench). La base tiene que existir con su usuario (README, «Preparar MySQL»); la aplicación crea sus tablas. Al arrancar, `openDatabase` (`server/common/mysql/MysqlDatabase.ts`):
-- lee la conexión de `CUENTAS_DB_*` (`server/common/mysql/config.ts`) y comprueba que MySQL responde;
+Una base de datos MySQL de este equipo: `cuentas_claras`, en MySQL Server 8.4 (se administra con MySQL Workbench). La base tiene que existir con su usuario (README, «Preparar MySQL»); la aplicación crea sus tablas. Al arrancar, `openDatabase` (server/common/mysql/MysqlDatabase.ts):
+- lee la conexión de `CUENTAS_DB_*` (`backend/src/CuentasClaras.Infrastructure/Common/MySql/MySqlSettings.cs`) y comprueba que MySQL responde;
 - fija la sesión de cada conexión: utf8mb4 con `utf8mb4_0900_bin`, el modo estricto y REPEATABLE READ;
-- aplica las migraciones pendientes de `database/mysql/` (`server/common/mysql/migrations.ts`).
+- aplica las migraciones pendientes de `database/mysql/` (`backend/src/CuentasClaras.Infrastructure/Common/MySql/MySqlMigrations.cs`).
 
 Nunca borra ni sobrescribe datos al abrir. Si MySQL no responde, rechaza el usuario o la base no existe, el servidor no arranca y explica qué revisar. Ningún test ni ningún agente toca `cuentas_claras`: las pruebas usan bases `cuentas_test_*` y `cuentas_claras_e2e`.
 
-Antes de MySQL los datos estaban en un archivo SQLite, `server/data/cuentas.db`. Su esquema (migraciones 001 a 005) se conserva en `tools/sqlite/` para el importador, que pasa una copia de ese archivo a MySQL ([DATA.md](migration/DATA.md)).
+Antes de MySQL los datos estaban en un archivo SQLite, server/data/cuentas.db. Su esquema (migraciones 001 a 005) y el importador que pasaba una copia a MySQL se retiraron en RET-04 (están en la etiqueta git express-final); la copia que había solo tenía pruebas (DATA-02).
 
 ## Tablas
 
@@ -55,13 +55,12 @@ Están en `database/mysql/migrations/`, como archivos `.sql` que aplica igual el
 | 5 | `database/mysql/migrations/005-esquema-inicial.sql` | El esquema final de SQLite tras sus migraciones 001 a 005, con las mismas columnas en el mismo orden, sus claves, CHECK e índices, más `app_locks`. Empieza en 5 para que `/api/health` siga diciendo 5. Las categorías iniciales las siembra el servidor solo en una base nueva, nunca al importar. |
 
 Reglas:
-- **Una migración publicada no se edita**: los cambios van en una migración nueva. `server/common/mysql/migrations.test.ts` guarda la huella de cada archivo y falla si cambia.
+- **Una migración publicada no se edita**: los cambios van en una migración nueva. `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` guarda la huella de cada archivo y falla si cambia.
 - Nunca se borran datos: `ALTER TABLE`, tablas nuevas o copias de datos.
-- Las migraciones de SQLite (`tools/sqlite/`) tampoco se editan, y ya no se añaden: describen la base que lee el importador.
 
 ### Cómo añadir una
 
 1. `database/mysql/migrations/006-<que-hace>.sql`, con un comentario que explique qué cambia y por qué no se pierde nada, y el formato de `database/mysql/AGENTS.md` (una sentencia por «;» al final de línea, sin `DELIMITER`).
-2. Un test en `server/common/mysql/migrations.test.ts` que parta de una base de la versión anterior con datos y compruebe que no se pierde nada, y las restricciones nuevas en `server/common/mysql/schema.test.ts`.
+2. Una prueba en `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` que parta de una base de la versión anterior con datos y compruebe que no se pierde nada, y las restricciones nuevas en `backend/tests/CuentasClaras.Tests/MySqlSchemaTests.cs`.
 3. Actualiza el adaptador MySQL del módulo dueño, esta página y el AGENTS.md del módulo. Si cambia una tabla que importa el importador, también el importador.
 4. Cuando se publique, añade su huella al test de las migraciones publicadas.

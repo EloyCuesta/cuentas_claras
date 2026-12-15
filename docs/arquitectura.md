@@ -2,7 +2,7 @@
 
 Cuentas claras es una web (React, en `src/`) que habla por HTTP con una API .NET (ASP.NET Core sobre MySQL, en `backend/`). La lógica pura que necesita la web está en TypeScript (`shared/`), y la del servidor, portada a C#; las dos dan lo mismo con los corpus de `fixtures/migration/`. El OCR de los tickets es un proceso Node aparte (`ocr/`) que lanza .NET. La web está organizada por funcionalidades ([frontend](frontend.md)).
 
-Este documento cuenta cómo funciona hoy. Las capas, los proyectos y los límites entre módulos de .NET, con sus razones, están en [la arquitectura de la migración](migration/ARCHITECTURE.md), y lo de cada módulo, en su AGENTS.md (`backend/AGENTS.md` los enlaza). Express sigue en `server/` como vuelta atrás hasta RET-04 (abajo, «Express, hasta RET-04»).
+Este documento cuenta cómo funciona hoy. Las capas, los proyectos y los límites entre módulos de .NET, con sus razones, están en [la arquitectura de la migración](migration/ARCHITECTURE.md), y lo de cada módulo, en su AGENTS.md (`backend/AGENTS.md` los enlaza). Express se retiró en RET-04; la última versión con Express es la etiqueta git express-final.
 
 ## Vista general
 
@@ -17,7 +17,7 @@ backend/src/CuentasClaras.Api                                      ▼
    Infrastructure/<Módulo> · Common/MySql (implementan los puertos) ── MySQL (database/mysql/)
                          └─ Tickets/NodeTicketReader ── node ocr/ocrWorker.ts (Tesseract, local)
 shared/          lógica pura en TypeScript: common · finance · pantry · tickets (la usa la web)
-tools/           fuera de la app: el banco de los tickets, y el esquema SQLite y el importador (hasta RET-04)
+tools/           fuera de la app: el banco de medida de los tickets
 ```
 
 Los módulos son Auth, Health, Finance, Pantry y Tickets, cada uno con una carpeta en cada proyecto que lo necesita. Las reglas de dependencia entre proyectos y módulos las vigila `backend/tests/CuentasClaras.Tests/ArchitectureTests.cs`; las del código TypeScript, `tests/architecture.test.ts`.
@@ -76,31 +76,12 @@ En sentido contrario, la actividad de la despensa necesita las compras de los ti
 
 | Código en… | Puede importar | No puede importar |
 | --- | --- | --- |
-| `shared/` | solo `shared/` | servidor, web, Express, MySQL, Tesseract, React ni `node:*`, ni usar `Buffer` o `process` |
-| `ocr/` | su carpeta, `shared/` y librerías (tesseract.js, `node:*`) | `server/`, `tools/` y la web; desde fuera solo se importa `ocr/index.ts` |
+| `shared/` | solo `shared/` | la web, MySQL, Tesseract, React ni `node:*`, ni usar `Buffer` o `process` |
+| `ocr/` | su carpeta, `shared/` y librerías (tesseract.js, `node:*`) | `tools/` y la web; desde fuera solo se importa `ocr/index.ts` |
 | `tools/banco-tickets/` | su carpeta, `shared/`, `ocr/index.ts` (el lector real) y librerías; su página, además, `src/features/tickets/ticketImages.ts` | lo demás del servidor y de la web: mide el mismo camino que la app |
-| `src/` | lo de la web y `shared/` | nada de `server/` ni de `ocr/` |
-| `e2e/` y `tests/` | lo que prueban, menos `server/` (desde RET-02) | `server/` |
+| `src/` | lo de la web y `shared/` | nada de `ocr/` |
 
-Los tests (`*.test.ts`), `server/common/testing/` y `shared/testing/` quedan fuera de estas reglas. Las de la web están en `docs/frontend.md`.
-
-## Express, hasta RET-04
-
-Express (`server/`) se conserva como vuelta atrás (`npm run dev:express`) hasta que RET-04 lo quite; después, la etiqueta git `express-final`. Atiende las mismas rutas con las mismas reglas que .NET, sobre la misma base. Cada módulo de `server/modules/` tiene `index.ts` (su API pública), domain/ (reglas puras que solo usa el servidor), application/ (un archivo por caso de uso, `queries.ts` y `ports.ts`) y adapters/ (http/, los routers; mysql/, crypto/ y memory/, los puertos). `server/app.ts` compone los módulos y `server/index.ts` arranca. Sus reglas de dependencia, que vigila `tests/architecture.test.ts` mientras exista:
-
-| Código en… | Puede importar | No puede importar |
-| --- | --- | --- |
-| `modules/*/domain` | `shared/` y su propio `domain` | todo lo demás |
-| `modules/*/application` | su `domain`, su `application`, `shared/`, `server/common/errors.ts` y `server/common/ports.ts` | adaptadores, `server/common/http`, `server/common/mysql`, Express, mysql2, tesseract.js y `node:*` (ni `Buffer` ni `process`) |
-| `modules/*/adapters/<tecnología>` | su `application`, su `domain`, su propia carpeta, `shared/`, `server/common/`, `ocr/index.ts` y librerías | otros módulos y otros adaptadores |
-| `modules/*/index.ts` | todo su módulo, `server/common/`, `shared/`, `ocr/index.ts` y librerías | de otro módulo, más que su `index.ts` |
-| `server/common/` | `server/common/`, `shared/` y librerías | módulos y `server/app.ts` |
-| todo `server/` | lo de arriba | `tools/` y better-sqlite3 |
-| `tools/sqlite/` | librerías (better-sqlite3), `shared/` y su propia carpeta | lo demás, también `server/` |
-| `tools/importer/` | su carpeta, `tools/sqlite/`, `server/common/`, `shared/` y librerías | los módulos y `server/app.ts` |
-| `server/app.ts` · `server/index.ts` | el `index.ts` de cada módulo y `server/common/` | el interior de los módulos |
-
-`tests/architecture.test.ts` comprueba además que los puertos que implementa un adaptador MySQL de Express devuelven Promise, y que better-sqlite3 solo se importa en `tools/` y es una dependencia de desarrollo. Su unidad de trabajo (`server/common/mysql/MysqlUnitOfWork.ts`) hace lo mismo que la de .NET («Transacciones»), con AsyncLocalStorage para encontrar la conexión.
+Los tests (`*.test.ts`) y `shared/testing/` quedan fuera de estas reglas. Las de la web están en `docs/frontend.md`. `tests/architecture.test.ts` comprueba además que Express, el importador y el esquema SQLite no vuelven, y que mysql2 solo lo usan los ayudantes de los e2e, como dependencia de desarrollo.
 
 ## Estructura del repositorio
 
@@ -119,6 +100,6 @@ tools/banco-tickets/               el banco de medida de la lectura de tickets
 fixtures/                          tickets de prueba y los corpus de la migración
 tests/                             architecture.test.ts, docs.test.ts y los corpus en TypeScript
 e2e/                               pruebas en el navegador (Playwright, contra .NET)
-server/ · tools/sqlite/ · tools/importer/   Express, el esquema SQLite y el importador, hasta RET-04
+server/data/                       los datos de antes de MySQL (fuera de git; no se lee)
 docs/ · ejemplo/ · public/
 ```

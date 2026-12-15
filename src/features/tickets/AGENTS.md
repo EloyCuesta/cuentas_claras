@@ -1,6 +1,6 @@
 # Feature tickets — Tickets de la compra
 
-> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/` y `shared/tickets/`. Lo usan: la feature pantry, que abre estos diálogos desde la Despensa y les da las acciones (TicketActions). En el servidor es el módulo tickets (`server/modules/tickets/`).
+> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/` y `shared/tickets/`. Lo usan: la feature pantry, que abre estos diálogos desde la Despensa y les da las acciones (TicketActions). En el servidor es el módulo tickets (server/modules/tickets/).
 
 ## Qué ve la persona
 «Escanear ticket» en la Despensa abre «Escanear un ticket», y la pantalla se piensa primero para el móvil.
@@ -68,7 +68,7 @@ Los e2e usan estos nombres y atributos; no los cambies sin cambiar el test:
 - Cualquier edición de una línea la deja sin confirmar; las acciones («Usar…», «Confirmar», «Dejar pendiente») dicen ellas mismas cómo queda.
 - Las líneas con el mismo nombre normalizado van al mismo producto: si se asocian a productos distintos, no se puede guardar.
 - La imagen que se compara es la original; al servidor va una copia preparada, en franjas de como mucho 4096 px de alto. Las capturas que se solapan se unen en una: el `imageIndex` de una franja es el de la imagen unida, no el de la captura elegida.
-- La escala sale de la altura de las mayúsculas medida en la imagen (`TARGET_TEXT_HEIGHT`, elegida con el banco de `tools/banco-tickets/`): con letras más grandes Tesseract pierde la columna de importes. Cambiar la preparación cambia la huella de origen (los bytes de las franjas): un ticket ya guardado vuelve a salir como posible duplicado, no como repetido (`server/modules/tickets/tickets.test.ts`).
+- La escala sale de la altura de las mayúsculas medida en la imagen (`TARGET_TEXT_HEIGHT`, elegida con el banco de `tools/banco-tickets/`): con letras más grandes Tesseract pierde la columna de importes. Cambiar la preparación cambia la huella de origen (los bytes de las franjas): un ticket ya guardado vuelve a salir como posible duplicado, no como repetido (server/modules/tickets/tickets.test.ts).
 - El recorte a mano en porcentajes ya no se ofrece: lo sustituye el recorte automático al papel. La opción `crop` de TicketImageOptions sigue existiendo (y validándose) para quien la use.
 - Las franjas pueden ser PNG (pantalla) o JPEG (fotos). Para enseñarlas, cada una lleva la URL local de su Blob (ShownSegment), no la imagen en base64 (hasta 8 MB por tarjeta). Las URL de las franjas y de las imágenes elegidas se liberan al quitar una imagen, al volver a leer y al cerrar.
 - El análisis de solapes (con dos imágenes o más) va en un Web Worker (`ticketPlan.worker.ts`, que Vite empaqueta como módulo: `worker.format` en `vite.config.ts`). Si el navegador no puede crearlo, el mismo cálculo va en el hilo principal. Lo que calcula queda en la caché de la ventana (createTicketImageCache): «Leer» lo reutiliza y girar una imagen solo vuelve a preparar esa.
@@ -80,5 +80,5 @@ Los e2e usan estos nombres y atributos; no los cambies sin cambiar el test:
 
 ## Si cambias esta pantalla
 - Textos o `data-testid`: `e2e/tickets.spec.ts`.
-- Lo que se envía al guardar: la validación del servidor (`shared/tickets/ticketValidation.ts`) y `server/modules/tickets/`.
+- Lo que se envía al guardar: la validación del servidor (`shared/tickets/ticketValidation.ts`) y `backend/src/CuentasClaras.Application/Tickets/`.
 - Las acciones: `TicketActions` y su implementación en `src/features/pantry/PantryProvider.tsx`.

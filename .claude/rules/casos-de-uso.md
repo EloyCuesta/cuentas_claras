@@ -1,14 +1,14 @@
 ---
 paths:
-  - "server/modules/*/application/**"
-  - "server/modules/*/domain/**"
+  - "backend/src/CuentasClaras.Application/**"
+  - "backend/src/CuentasClaras.Domain/**"
 ---
-# Casos de uso y dominio del servidor
-- Un caso de uso por archivo, clase PascalCase (verbo + nombre) con `execute`; las lecturas, juntas en `queries.ts`.
-- Campos declarados y asignados en el constructor: nada de `constructor(private readonly …)`.
-- Solo importa su domain/, su application/, `shared/`, `server/common/errors.ts` y `server/common/ports.ts`. Nada de Express, mysql2, tesseract.js, `node:*`, `Buffer` ni `process`.
-- Lo que escribe va dentro de `unitOfWork.run(async () => …)`: async, con `await` en cada llamada a un puerto y una sola conexión. Las anidadas se unen a la de fuera.
-- El bloqueo va antes que cualquier lectura: `{ lock: 'finance' }` en lo que escribe finanzas, `{ lock: 'tickets' }` en guardar, reasociar y borrar tickets, y `lockItems(ids)` (FOR UPDATE, en orden de id) antes de leer los productos que se van a cambiar. El OCR, fuera de la transacción.
-- Mismo orden de comprobaciones y mismos mensajes que comprueban los tests.
-- Un caso de uso nuevo va en la tabla del AGENTS.md del módulo.
-- Detalle: docs/arquitectura.md
+# Casos de uso y dominio (.NET)
+- Un caso de uso es una clase `public sealed class` (verbo + nombre) con sus puertos en el constructor primario: `Handle` valida el cuerpo (JsonElement) con el validador del módulo y `Execute` hace el trabajo. Las lecturas, juntas en la clase de consultas del módulo.
+- Domain solo usa la biblioteca estándar; Application, solo Domain. Un módulo solo conoce el suyo y Common; Tickets usa la despensa por `backend/src/CuentasClaras.Application/Pantry/Contracts/`. Nada de MySqlConnector ni de ASP.NET (ArchitectureTests).
+- Lo que escribe va dentro de `unitOfWork.Run(async () => …)`: una sola conexión, con `await` en cada llamada a un puerto. Las anidadas se unen a la de fuera.
+- El bloqueo va antes que cualquier lectura: `LockName.Finance` en lo que escribe finanzas, `LockName.Tickets` en guardar, reasociar y borrar tickets, y `store.LockItems(ids)` (FOR UPDATE, en orden de id) antes de leer los productos que se van a cambiar. El OCR, fuera de la transacción.
+- Las reglas portadas de TypeScript usan `backend/src/CuentasClaras.Domain/Common/` (JsNumber, JsText, JsCase, JsJson, JsRegex, JsCollator), no lo de .NET por defecto.
+- Mismo orden de comprobaciones y mismos mensajes en español (`AppError(código, mensaje)`) que comprueban los tests y los corpus.
+- Un caso de uso nuevo va en la tabla «Casos de uso y rutas» del AGENTS.md del módulo (`tests/docs.test.ts` lo comprueba).
+- Detalle: docs/arquitectura.md y backend/AGENTS.md

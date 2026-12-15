@@ -1,14 +1,14 @@
 # ocr — El OCR de los tickets
 
-> Lee antes: /AGENTS.md, `backend/AGENTS.md` (cómo lanza .NET el worker), `shared/AGENTS.md` (la lectura de las líneas) y `tools/banco-tickets/AGENTS.md` (cómo se mide). Lo usan: .NET (el worker, como proceso), el banco de tickets y, mientras exista, Express (`server/modules/tickets/index.ts` y la validación de la petición).
+> Lee antes: /AGENTS.md, `backend/AGENTS.md` (cómo lanza .NET el worker), `shared/AGENTS.md` (la lectura de las líneas) y `tools/banco-tickets/AGENTS.md` (cómo se mide). Lo usan: .NET (el worker, como proceso), el banco de tickets y, mientras exista, Express (server/modules/tickets/index.ts y la validación de la petición).
 
 ## Qué hace
 Reconoce el texto de las imágenes de un ticket con Tesseract (tesseract.js), en este mismo equipo, y devuelve sus líneas con palabras, cajas y relecturas de los importes. No interpreta el ticket: eso lo hace `shared/tickets/ticketParse.ts` (y su versión en C#). No abre la base de datos ni la red, y no guarda las imágenes.
 
-Salió de `server/` en RET-01 para que el OCR de .NET no dependa de Express.
+Salió del servidor de Express en RET-01 para que el OCR de .NET no dependiera de él.
 
 ## API pública (index.ts)
-- `createTesseractReader({ idleMs })` → OcrReader (`read(images, segments)` y `close()`). Es el mismo contrato que el puerto TicketReader de Express, escrito aquí para no depender del servidor.
+- `createTesseractReader({ idleMs })` → OcrReader (`read(images, segments)` y `close()`). Era el contrato del puerto TicketReader de Express; hoy lo usan el worker y el banco.
 - `imageInfo(buffer)` e IMAGE_LIMITS: tipo y tamaño de un PNG o JPEG leyendo solo la cabecera, y lo más grande que se lee.
 
 `ocrWorker.ts` no se importa: es la entrada del proceso que lanza .NET.
@@ -34,7 +34,7 @@ Salió de `server/` en RET-01 para que el OCR de .NET no dependa de Express.
 - `ocr/pngImage.test.ts`: el PNG en gris (leer, reescalar y codificar); que un PNG malformado (IHDR corto o repetido, bloques que se salen, filtros que no existen), fuera de los límites o una «bomba» de compresión da null sin lanzar; y que `decodePngRows` solo da las filas pedidas (iguales que las de la imagen entera) y se para en cuanto las tiene.
 - `ocr/ocrWorker.test.ts`: el worker responde por stdin/stdout lo mismo que el lector, explica los errores y termina al cerrar stdin.
 - Las de .NET de la categoría Ocr (`backend/tests/CuentasClaras.Tests/TicketReadHttpTests.cs`) lanzan este worker de verdad.
-- El OCR real de las imágenes de `fixtures/tickets/` se prueba todavía en `server/modules/tickets/tickets.test.ts`; RET-04 tiene que traerlo aquí antes de borrar `server/`.
+- `ocr/realTickets.test.ts`: el OCR real (Tesseract) con las imágenes de `fixtures/tickets/`, interpretado con parseTicket: los importes del ticket o marcados (vino de las pruebas de Express en RET-04; unos segundos cada una).
 - El efecto en tickets enteros se mide con el banco (`tools/banco-tickets/`).
 
 Solo estas: `npx vitest run ocr`.

@@ -37,7 +37,7 @@ No es una prueba que pase o falle: da una tabla para decidir cambios con número
 
 - **Los tickets reales no salen de su carpeta.** La carpeta es CUENTAS_TICKETS_PRIVADOS (por defecto `C:\tickets-privados` en Windows y ~/tickets-privados en otros sistemas, nunca dentro del repositorio). En la tabla aparecen como «real-1…», con recuentos y ✓/✗; nunca un nombre, un importe, la fecha ni la dirección. Su detalle se escribe solo en la carpeta resultados que hay dentro de ella. Nada de ella se copia al repositorio, a un commit ni a la documentación.
 - **Los datos sintéticos son inventados**: productos, tiendas, números de operación y tarjetas. Cada verdad lleva su `provenance`.
-- **Lo mismo que la app.** La preparación es la de `ticketImages.ts` (`prepareTicketImages`, con las opciones por defecto). El lector es `createTesseractReader` (`ocr/index.ts`) y el análisis, `parseTicket`, como `server/modules/tickets/application/ReadTicket.ts`. Si cambia ese camino, cambia aquí.
+- **Lo mismo que la app.** La preparación es la de `ticketImages.ts` (`prepareTicketImages`, con las opciones por defecto). El lector es `createTesseractReader` (`ocr/index.ts`) y el análisis, `parseTicket`, como ReadTicket de la API (`backend/src/CuentasClaras.Application/Tickets/ReadTicket.cs`), que lanza ese mismo lector en el worker. Si cambia ese camino, cambia aquí.
 - **Una sola regla de arquitectura** (`tests/architecture.test.ts`): solo importa su carpeta, `shared/` y `ocr/index.ts`. La página, además, `src/features/tickets/ticketImages.ts`.
 - **Sin dependencias nuevas**: Playwright, Vite y tesseract.js ya están.
 

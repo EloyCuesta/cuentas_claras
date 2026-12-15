@@ -10,9 +10,9 @@ Aplicación web para apuntar ingresos, gastos y próximos pagos, y responder de 
 
 Y la despensa de casa, sin el código: lo que hay, lo que se está acabando (con los tickets de la compra), el repaso de la semana y la lista de la compra para WhatsApp.
 
-Hecha con React y TypeScript. Los datos se guardan en una base de datos **MySQL** de tu equipo (MySQL Server 8.4, que puedes ver y administrar con MySQL Workbench), a través de un pequeño servidor Node.js + Express. No hace falta Docker ni registrarse.
+Hecha con React y TypeScript. Los datos se guardan en una base de datos **MySQL** de tu equipo (MySQL Server 8.4, que puedes ver y administrar con MySQL Workbench), a través de una API en ASP.NET Core que se ejecuta en el mismo equipo. No hace falta Docker ni registrarse.
 
-Antes los datos estaban en un archivo SQLite (`server/data/cuentas.db`); si vienes de esa versión, mira «Pasar los datos de SQLite a MySQL». La migración prevista del servidor a ASP.NET Core, conservando React y esta misma base MySQL, se prepara en [la guía de migración](docs/migration/README.md). Su [estado comprobado](docs/migration/STATUS.md) distingue lo implementado de lo pendiente; los pasos de uso siguientes corresponden a la aplicación actual.
+Antes la API era un servidor Node.js + Express, y antes aún los datos estaban en un archivo SQLite (server/data/cuentas.db). Los dos se han retirado; lo que cuenta cómo se pasó de uno a otro está en [la guía de migración](docs/migration/README.md) y su [estado comprobado](docs/migration/STATUS.md).
 
 ## Cómo ejecutarla
 
@@ -67,25 +67,18 @@ Los scripts de servidor leen `.env` si existe. Las variables ya definidas en el 
 | `CUENTAS_DB_USER` | **obligatoria** | Usuario de MySQL de la aplicación (no uses root) |
 | `CUENTAS_DB_PASSWORD` | vacía | Su contraseña. Nunca aparece en la consola ni en los mensajes |
 | `CUENTAS_DB_NAME` | `cuentas_claras` | La base de datos, que tiene que existir: la aplicación crea sus tablas, pero no la base |
-| `CUENTAS_PORT` | `3201` en .NET; `3001` en Express | Puerto de la API |
+| `CUENTAS_PORT` | `3201` | Puerto de la API |
 | `CUENTAS_HOST` | `127.0.0.1` | Dirección: por defecto, solo accesible desde este equipo |
-| `CUENTAS_TEST=1` | desactivada | Modo pruebas: solo arranca con `cuentas_claras_e2e` o una base `cuentas_test_*` |
-
-`CUENTAS_DB_PATH`, de la versión con SQLite, ya no se usa: el servidor avisa si la encuentra.
 
 La web envía `/api` a `http://127.0.0.1:3201` por defecto. Si cambias el puerto de la API, define también `CUENTAS_API_URL` para Vite.
 
 El backend .NET lee las mismas `CUENTAS_*` y, para leer tickets con imágenes, lanza el OCR (la carpeta `ocr/`) en un proceso Node aparte (necesita Node y `npm install`). Lo busca en `ocr/ocrWorker.ts`, desde la carpeta donde se arranca; `CUENTAS_OCR_WORKER` cambia esa ruta.
 
-### Cambiar de backend y volver atrás
+### Volver a la versión con Express
 
-El arranque normal usa .NET sobre la misma base MySQL que Express. No hay que importar otra vez. Usa un solo servidor de aplicación sobre la base de uso diario.
+Express se retiró el 15 de diciembre de 2026 (RET-04). Si alguna vez hiciera falta, la última versión con Express está en la etiqueta git `express-final` (también en GitHub): `git checkout express-final`, `npm install` y `npm run dev:express`, sobre la misma base MySQL. Usa un solo servidor sobre la base de uso diario y vuelve a iniciar sesión: las sesiones viven en memoria. Si el problema es de datos, no restaures sobre la base diaria sin verificar primero la copia y el destino.
 
-- **.NET**: `npm run dev`. Para la red de casa, `npm run dev:server` y `npm run dev:web -- --host` en terminales separadas. Comprueba `/api/health` y los flujos habituales.
-- **Vuelta a Express**: cierra .NET y Vite con Ctrl+C y ejecuta `npm run dev:express`. Para servir una compilación, usa `npm run build:web:express`, `npm run server:express` y `npm run preview:express`. No reutilices una compilación del otro backend.
-- Si cambias de backend, vuelve a iniciar sesión: las sesiones de los dos servidores son independientes y viven en memoria. Si el problema es de datos, no restaures sobre la base diaria sin verificar primero la copia y el destino.
-
-El procedimiento de copia, restauración y ensayo está en [datos de la migración](docs/migration/DATA.md#ensayo-corte-y-recuperación). La comprobación de uso diario desde el móvil físico es distinta de las pruebas con móvil simulado.
+El procedimiento de copia, restauración y ensayo está en [datos de la migración](docs/migration/DATA.md#ensayo-corte-y-recuperación).
 
 ## Preparar MySQL
 
@@ -101,28 +94,13 @@ Una vez, en el equipo donde se ejecuta la app (los pasos son para Windows; en ot
    ```
 
 3. En `.env`, escribe `CUENTAS_DB_USER=cuentas` y su contraseña en `CUENTAS_DB_PASSWORD=`. El resto (`127.0.0.1`, `3306`, `cuentas_claras`) ya está en `.env.example`.
-4. `npm run dev`. La primera vez crea las tablas en `cuentas_claras`; en Workbench las verás en *Schemas* (actualiza la lista). Si vienes de la versión con SQLite, no la arranques todavía: el importador solo carga en una base vacía, así que sigue antes «Pasar los datos de SQLite a MySQL».
+4. `npm run dev`. La primera vez crea las tablas en `cuentas_claras`; en Workbench las verás en *Schemas* (actualiza la lista).
 
 La aplicación no usa root ni crea bases de datos: solo trabaja dentro de `cuentas_claras`. Sus tablas usan `utf8mb4_0900_bin`, que distingue mayúsculas, tildes y espacios como hacía SQLite.
 
-## Pasar los datos de SQLite a MySQL
+## Los datos de la versión con SQLite
 
-Si ya usabas la app con SQLite, tus datos siguen en `server/data/cuentas.db`: el servidor ya no lo abre, pero no lo borra. Se pasan una sola vez a una base `cuentas_claras` **vacía** con el importador, que copia las doce tablas tal cual (ids, versiones, tickets y lo aprendido; no siembra categorías ni repite lo que hizo cada ticket) y comprueba fila a fila que no se ha perdido nada. Lo haces tú, con tus datos:
-
-1. **Para la app de antes**, la de SQLite (Ctrl+C en la consola de `npm run dev` o de `npm run server`). Al cerrarse pasa a `cuentas.db` lo que quedaba en `cuentas.db-wal` y lo borra. Si en `server/data/` sigue habiendo un `cuentas.db-wal` (la app no se cerró bien), guarda aparte los tres archivos `cuentas.db*` y, desde la carpeta de la app, ejecuta `node -e "const db = require('better-sqlite3')('server/data/cuentas.db'); db.pragma('wal_checkpoint(TRUNCATE)'); db.close()"`: SQLite pasa el `-wal` al archivo y lo borra.
-2. **Copia `cuentas.db`** a una carpeta fuera del repositorio, por ejemplo `C:\copias\cuentas-2026-11-04.db`. Guárdala: es tu vuelta atrás.
-3. **Prepara MySQL** con los pasos 1 a 3 de «Preparar MySQL» (instalar, crear la base y el usuario, y el `.env`), sin arrancar la app: así la base sigue vacía. Si ya arrancaste la app con MySQL, la base tiene las categorías iniciales y el importador no la usará: si no tiene nada tuyo, bórrala y créala otra vez en Workbench (`DROP DATABASE cuentas_claras;` y el `CREATE DATABASE` de arriba).
-4. **Importa**, con las `CUENTAS_DB_*` de tu `.env`. Si acabas de actualizar la app, antes `npm install`: instala mysql2 y, para el importador, better-sqlite3 (es una dependencia de desarrollo, así que `npm install --omit=dev` no lo instala).
-
-   ```bash
-   npm run importar:sqlite -- "C:\copias\cuentas-2026-11-04.db"
-   ```
-
-5. **Revisa el informe**, que se guarda junto a la copia (`informe-importacion-AAAAMMDD-HHMMSS.json`; con `--informe <archivo>`, donde digas). Tiene que decir `"resultado": "válido"`, cada tabla `"iguales": true` y `"sumas"` con `"iguales": true`; las sumas (céntimos por mes, movimientos, tickets…) sirven para compararlas con lo que conoces. Ni la consola ni el informe enseñan tus conceptos, nombres o notas: solo claves, recuentos, huellas y sumas. El comando sale con 0 si todo coincide; con 1 si algo no coincide; con 2 si no se ha podido importar (la copia no vale, MySQL no responde o la base no está vacía). En los dos últimos casos se deshace todo y la base queda vacía, así que puedes corregirlo y repetir. Con 3, se importó y comprobó pero no se pudo escribir el informe.
-6. **Arranca la app** (`npm run dev`) y mira el resumen del mes, los movimientos, la despensa y los últimos tickets.
-7. **Haz una copia completa de MySQL** (ver «Copias de MySQL»).
-
-Mientras no escribas nada nuevo en MySQL, volver atrás es arrancar la versión anterior de la app (la de SQLite), que sigue usando `server/data/cuentas.db`; si ese archivo ya no está, pon allí tu copia. Después de escribir en MySQL, esa copia ya no tiene lo nuevo. Cuando todo esté bien y tengas la copia de MySQL, `server/data/cuentas.db` ya no hace falta, pero guarda la copia del paso 2 un tiempo.
+La versión de antes guardaba los datos en server/data/cuentas.db. La copia que había solo tenía pruebas, así que no se pasó nada a MySQL (DATA-02), y el importador se retiró con Express. La carpeta `server/data/` sigue fuera de git y la app no la lee ni la toca: decide tú qué hacer con ella. Si alguna vez necesitaras pasar una copia antigua, el importador está en la etiqueta git `express-final` (`npm run importar:sqlite`).
 
 ## Copias de MySQL
 
@@ -141,7 +119,7 @@ Guarda las copias fuera del equipo de vez en cuando: si el disco falla, se van c
 
 ## Pruebas
 
-`npm run check` y `npm run test:e2e` prueban contra MySQL de verdad, nunca con tus datos: Vitest crea y borra bases `cuentas_test_…`, y las pruebas en navegador usan `cuentas_test_e2e_dotnet` (la crean al empezar y la borran al terminar). Usan el servidor, el usuario y la contraseña de `CUENTAS_DB_*` (de `.env` o del entorno). Dale a ese usuario permiso sobre esas bases, en Workbench como root:
+`npm run check` comprueba los tipos, el estilo y las pruebas de Vitest, que no usan MySQL. `npm run test:dotnet` y `npm run test:e2e` prueban contra MySQL de verdad, nunca con tus datos: las de .NET crean y borran bases `cuentas_test_…`, y las pruebas en navegador usan `cuentas_test_e2e_dotnet` (la crean al empezar y la borran al terminar). Usan el servidor, el usuario y la contraseña de `CUENTAS_DB_*` (de `.env` o del entorno). Dale a ese usuario permiso sobre esas bases, en Workbench como root:
 
 ```sql
 GRANT ALL PRIVILEGES ON `cuentas\_test\_%`.* TO 'cuentas'@'localhost';
@@ -272,7 +250,7 @@ Cómo está hecha por dentro, cómo se prueba y por qué es así:
 - [docs/arquitectura.md](docs/arquitectura.md): la API .NET por módulos, cómo viaja una petición, las transacciones, el código TypeScript y la estructura del repositorio.
 - [docs/api.md](docs/api.md): las rutas, el formato de las respuestas y los códigos de error.
 - [docs/base-de-datos.md](docs/base-de-datos.md): las tablas, las decisiones del modelo y las migraciones.
-- [docs/pruebas.md](docs/pruebas.md): las comprobaciones (`npm run check`, `npm run test:e2e`) y qué prueba cada una.
+- [docs/pruebas.md](docs/pruebas.md): las comprobaciones (`npm run check`, `npm run test:dotnet`, `npm run test:e2e`) y qué prueba cada una.
 - [docs/frontend.md](docs/frontend.md): la web, los estilos y la accesibilidad.
 - [docs/decisiones.md](docs/decisiones.md): las decisiones de diseño (céntimos, fechas sin hora, recurrentes, OCR local…).
 - [docs/convenciones.md](docs/convenciones.md) y [docs/glosario.md](docs/glosario.md): cómo se escribe el código y qué es cada término.

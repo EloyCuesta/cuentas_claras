@@ -1,6 +1,6 @@
 # Feature finance — Cuentas
 
-> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/`, `shared/finance/` y la feature auth (SessionPanel, en Ajustes). Lo usan: `src/Root.tsx` (FinanceProvider y la migración del navegador) y `src/App.tsx` (páginas y diálogos). En el servidor es el módulo finance (`server/modules/finance/`).
+> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/`, `shared/finance/` y la feature auth (SessionPanel, en Ajustes). Lo usan: `src/Root.tsx` (FinanceProvider y la migración del navegador) y `src/App.tsx` (páginas y diálogos). En el servidor es el módulo finance (server/modules/finance/).
 
 ## Qué ve la persona
 Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos y Ajustes, más «Añadir movimiento» en el lateral y en el botón flotante. En el móvil, Presupuestos no tiene pestaña: se abre desde su bloque del Resumen. En una columna, el Resumen enseña la cuenta, lo pendiente, el gráfico y los presupuestos, en ese orden, y si hay vencidos, un aviso arriba lleva a ellos (UX-04). La [guía visual](../../../docs/frontend.md#estilos) distingue lo real de lo previsto.
@@ -22,7 +22,7 @@ Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos y A
 - Lo que entra en pantalla sin releer: el movimiento, la categoría o el recurrente guardados; lo borrado (con los movimientos de una categoría borrada pasados a la que se eligió, y los pendientes de un recurrente borrado); y la fecha de la última copia. Los vencimientos que crea el servidor llegan con la relectura.
 - Las altas deciden su id al abrir el diálogo (MovementDialog, RecurringDialog y el formulario de CategoryEditor): reintentar tras un fallo envía el mismo registro y no lo duplica.
 - `FinanceRepository.ts` es el contrato asíncrono que conoce la interfaz, y `ApiFinanceRepository.ts`, su implementación: /api/data, /movements, /categories, /recurring, /occurrences/generate, /meta e /import. `api.ts` hace las consultas de resumen de .NET (/api/summary/month y /api/summary/year). Son lo único que hace peticiones.
-- `useSummaryView.ts` (useMonthView y useYearView): lo que enseñan Resumen (mes y año) y Presupuestos, con los vencimientos proyectados de los recurrentes (no se guardan). Contra Express lo calcula el navegador con `shared/finance/summaryViews.ts`; con la web compilada para .NET (`CUENTAS_BACKEND=dotnet`), lo pide a GET /api/summary/* (`api.ts`, FIN-04) cada vez que cambian los datos, hoy o el periodo. Los pendientes que se pagan desde el resumen siguen siendo los guardados.
+- `useSummaryView.ts` (useMonthView y useYearView): lo que enseñan Resumen (mes y año) y Presupuestos, con los vencimientos proyectados de los recurrentes (no se guardan). Los calcula la API (GET /api/summary/month y /api/summary/year, FIN-04) y se piden de nuevo cuando cambian los datos, la fecha de hoy o el mes; una respuesta que llega tarde no pisa a la última.
 - `browserMigration/`: el paso único de los datos de IndexedDB (versiones antiguas) al servidor, que AdminApp ejecuta antes de abrir. Desde UX-06 la marca de localStorage se guarda también cuando el navegador no tiene base antigua («sin-base»), y así no se vuelve a mirar en cada apertura. Retirarlo está pendiente, en un PR aparte (`docs/decisiones.md`).
 - Carga (UX-06): toda la feature llega en el archivo de AdminApp (el invitado no la descarga). El formulario de un recurrente (RecurringPage), y las copias y las categorías (SettingsPage, con «Cargando las copias de seguridad…» y «Cargando las categorías…») van aparte con `lazyComponent`. Movimientos filtra con `useDeferredValue`.
 
@@ -37,7 +37,7 @@ Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos y A
   - categorías (CategoryEditor, en la región «Categorías»): «Añadir categoría», «Añadir subcategoría a X», «Renombrar X» y «Eliminar X» (X es «Principal › Sub» en las subcategorías), los campos «Nueva categoría de gastos», «Nueva subcategoría de X» y «Nuevo nombre para «X»», el botón «Guardar», el diálogo «Eliminar «X»» con «Pasar a» y «Eliminar categoría», y los avisos «Categoría añadida», «Subcategoría añadida», «Categoría renombrada» y «Categoría «X» eliminada».
 - Con la web para .NET, mientras llega el resumen: «Calculando el resumen…» (`role="status"`), y si falla: «No se ha podido calcular el resumen: …» (`role="alert"`), en `components/SummaryPending.tsx`.
 - Aviso (tono `warning`) de una escritura guardada cuya relectura falló: «Se ha guardado, pero la pantalla no se ha podido actualizar. No hace falta repetirlo: vuelve a cargar la página para verlo.»
-- El almacenamiento se describe como «una base de datos MySQL de este equipo» (FinanceProvider, SummaryPage y BackupPanel); SQLite solo aparece en la importación de los datos de antes (`tools/importer/`).
+- El almacenamiento se describe como «una base de datos MySQL de este equipo» (FinanceProvider, SummaryPage y BackupPanel); SQLite ya no aparece en la interfaz.
 - `data-testid="restore-input"`, el selector de archivo de la copia, en `components/BackupPanel.tsx`.
 - Formularios con etiquetas y errores asociados, foco en el primer campo con error (`focusFirstError`) y ventanas `<dialog>` nativas.
 - MovementDialog (UX-03): el importe y «Tipo» (los radios «Gasto» e «Ingreso») en la misma fila; el grupo «Más usadas» (`role="group"`, sin la palabra «Categoría» para no confundir `getByLabel('Categoría')`); el estado («Pagado» o «Cobrado» y «Pendiente») y «Notas» dentro de «Más opciones», plegado salvo en un pendiente o con notas (también se abre si hay un error dentro).
@@ -60,5 +60,5 @@ Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos y A
 
 ## Si cambias esta pantalla
 - Textos y roles: `e2e/app.spec.ts`.
-- El contrato o las rutas: `ApiFinanceRepository.ts`, `server/modules/finance/` y `docs/api.md`.
+- El contrato o las rutas: `ApiFinanceRepository.ts`, `backend/src/CuentasClaras.Application/Finance/` y `docs/api.md`.
 - Cálculos: `shared/finance/`, que comparte el servidor.

@@ -4,7 +4,7 @@
 
 ## Qué hace
 
-El host .NET, backend por defecto del proyecto: la API sobre MySQL que usa la web React, con las mismas migraciones de `../database/mysql/`. Lo que hace cada módulo está en su AGENTS.md (abajo, «Casos de uso y rutas»); aquí, el host: arranque, composición, transporte HTTP, conexión con MySQL y lo común a todos. Cómo llegó cada parte (BASE-02, DATA-01, FIN-01…05, PAN-01…03, TIC-01…04), en [STATUS](../docs/migration/STATUS.md). Express sigue disponible como vuelta atrás hasta RET-04. El arranque y las pruebas están en [pruebas](../docs/pruebas.md).
+El host .NET, el backend del proyecto: la API sobre MySQL que usa la web React, con las mismas migraciones de `../database/mysql/`. Lo que hace cada módulo está en su AGENTS.md (abajo, «Casos de uso y rutas»); aquí, el host: arranque, composición, transporte HTTP, conexión con MySQL y lo común a todos. Cómo llegó cada parte (BASE-02, DATA-01, FIN-01…05, PAN-01…03, TIC-01…04), en [STATUS](../docs/migration/STATUS.md). Express se retiró en RET-04 (la etiqueta git express-final). El arranque y las pruebas están en [pruebas](../docs/pruebas.md).
 
 ## Acceso
 
@@ -15,7 +15,7 @@ El código, la cookie, la caducidad y el bloqueo están en [el módulo Auth](src
 `src/CuentasClaras.Api/Composition/ApiHost.cs` compone a mano adaptadores y casos de uso:
 
 - `ApiHost.Create`: host sin base de datos, para el ensayo aislado del acceso; permite sustituir reloj y comprobación de almacenamiento. Sus rutas de datos existen, pero cualquier consulta da 500 (MySqlDatabase.Unconfigured), como la salud.
-- `ApiHost.CreateWithDatabase`: sobre una MySqlDatabase ya abierta, con reloj e ids sustituibles: las pruebas de integración y el corpus HTTP (como startApi en Express).
+- `ApiHost.CreateWithDatabase`: sobre una MySqlDatabase ya abierta, con reloj e ids sustituibles: las pruebas de integración y el corpus HTTP.
 - `ApiHost.CreateConfigured`: el arranque de Program. Valida el código; sin CUENTAS_DB_USER arranca solo con el acceso; con él abre MySQL, aplica las migraciones, siembra una base nueva y conecta la salud. Un fallo de almacenamiento llega como StartupException, con el mensaje en español y sin la contraseña.
 - `ApiHost.HostRoutes` y `ApiHost.ModuleRoutes`: el inventario de rutas, para las pruebas.
 
@@ -52,7 +52,7 @@ Los comunes están en `src/CuentasClaras.Application/Common/Ports.cs`: IClock (N
 - Cada host tiene sus almacenes y un Login compartido. Su sección crítica protege la operación completa de intentos y sesiones concurrentes.
 - El lector JSON precede al acceso y al router. Cuenta bytes descomprimidos: 30 MiB para lectura de tickets, 20 MiB en el resto. Todos los errores de aplicación usan sobre JSON español y no-store.
 - El proxy solo es fiable desde loopback. No sustituyas esa regla por confiar en todas las cabeceras X-Forwarded-For.
-- Nunca leer server/data. El .env solo se lee si el arranque lo pide (`--env-file-if-exists=.env`, como Node en los scripts de Express), y lo que ya está en el entorno manda; ni las pruebas ni las e2e lo piden.
+- Nunca leer server/data. El .env solo se lee si el arranque lo pide (`--env-file-if-exists=.env`, como lo hacía Node con Express), y lo que ya está en el entorno manda; ni las pruebas ni las e2e lo piden.
 
 ## Datos
 
@@ -73,10 +73,10 @@ Los comandos y el alcance exacto están en [pruebas](../docs/pruebas.md). Los re
 
 ## Trampas y decisiones
 
-- CUENTAS_PORT usa 3201 por defecto para convivir con Express; puerto 0 se reserva a ensayos con puerto libre. `npm run dev:dotnet` arranca este host y Vite con `--mode dotnet`, que apunta el proxy a 3201; `npm run dev` también arranca .NET; `npm run dev:express` conserva Express.
+- CUENTAS_PORT usa 3201 por defecto (el 3001 era de Express); puerto 0 se reserva a ensayos con puerto libre. `npm run dev` (`dev:dotnet`) arranca este host y Vite, que envía /api a 3201.
 - Sin CUENTAS_DB_USER el host arranca solo con el acceso y lo dice en la consola. `playwright.dotnet.config.ts` lo pasa vacío a propósito: Playwright añade su `env` al del proceso, y con CUENTAS_DB_* heredadas el host abriría y migraría la base, por defecto cuentas_claras.
 - Las pruebas MySQL necesitan CUENTAS_DB_* en el entorno (las pruebas .NET no leen .env) y fallan con un mensaje claro si faltan: no se saltan. Usa un usuario limitado a `cuentas\_test\_%`.
-- `dotnet run` arrancaría el host en la carpeta del proyecto. RunWorkingDirectory (`src/CuentasClaras.Api/CuentasClaras.Api.csproj`) lo arranca en la raíz del repositorio, como npm a Express: ahí se buscan el `.env` de `--env-file-if-exists=.env` y el worker del OCR. Si lanzas la dll a mano, hazlo desde la raíz.
+- `dotnet run` arrancaría el host en la carpeta del proyecto. RunWorkingDirectory (`src/CuentasClaras.Api/CuentasClaras.Api.csproj`) lo arranca en la raíz del repositorio, como hace npm: ahí se buscan el `.env` de `--env-file-if-exists=.env` y el worker del OCR. Si lanzas la dll a mano, hazlo desde la raíz.
 - El .env es el formato de Node salvo dos cosas a propósito (EnvFile): un BOM al principio se ignora y `CLAVE=` seguida solo de espacios es un valor vacío (Node se come la línea siguiente). Si cambias el lector, comprueba los valores de EnvFileTests con `node --env-file`.
 - El pool de MySqlConnector reinicia la sesión al devolver cada conexión: por eso SESSION_SETUP se ejecuta en cada apertura. Dentro de una transacción las consultas van en serie (una conexión no admite dos a la vez).
 - MySqlConnector admite varias sentencias en un mismo texto: «una sentencia por llamada» se cumple por convención, y los valores siempre van como parámetros.

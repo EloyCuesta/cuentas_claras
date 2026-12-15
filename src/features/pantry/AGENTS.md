@@ -51,7 +51,7 @@ Los e2e usan estos nombres; no los cambies sin cambiar el test:
 El foco va al título al cambiar de sección, y las ventanas son `<dialog>` nativos.
 
 ## Pruebas
-`components/itemEdit.test.ts`: la versión que se envía al editar, qué error es un conflicto y lo que queda tras «Volver a cargar el producto». Las reglas están en `shared/pantry/` (con sus tests) y la API en `server/modules/pantry/`. En el navegador, contra .NET: `npx playwright test --config playwright.dotnet.config.ts e2e/despensa.spec.ts e2e/tickets.spec.ts --project=app-escritorio` (`e2e/AGENTS.md`).
+`components/itemEdit.test.ts`: la versión que se envía al editar, qué error es un conflicto y lo que queda tras «Volver a cargar el producto». Las reglas están en `shared/pantry/` (con sus tests) y la API en server/modules/pantry/. En el navegador, contra .NET: `npx playwright test --config playwright.dotnet.config.ts e2e/despensa.spec.ts e2e/tickets.spec.ts --project=app-escritorio` (`e2e/AGENTS.md`).
 
 ## Trampas
 - El [ojal](../../../docs/frontend.md#estilos) sigue el estado del producto. Solo se raya si lo dice `needsReview`. Sin compras ni recuento se omite.
@@ -62,5 +62,5 @@ El foco va al título al cambiar de sección, y las ventanas son `<dialog>` nati
 
 ## Si cambias esta pantalla
 - Textos y roles: `e2e/despensa.spec.ts` y `e2e/tickets.spec.ts`.
-- Rutas: `api.ts`, `server/modules/pantry/` y `docs/api.md`.
+- Rutas: `api.ts`, `backend/src/CuentasClaras.Application/Pantry/` y `docs/api.md`.
 - Reglas de ritmo, lista o repaso: `shared/pantry/` y sus tests (las usa también el servidor).

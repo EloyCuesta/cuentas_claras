@@ -1,6 +1,6 @@
 /**
- * Cliente de la API del servidor (server/index.ts). En desarrollo, Vite envía
- * /api al servidor de Express, así que no hay problemas de CORS.
+ * Cliente de la API .NET (backend/). En desarrollo, Vite envía /api a la API,
+ * así que no hay problemas de CORS.
  *
  * Todas las respuestas tienen el formato { ok: true, data } o
  * { ok: false, error: { code, message } }; aquí se desempaqueta y los errores

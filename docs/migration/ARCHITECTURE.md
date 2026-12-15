@@ -54,7 +54,7 @@ Pantry no importa el dominio de Tickets. Su historial se obtiene mediante un pue
 
 ## Transacciones y concurrencia
 
-Habrá una unidad de trabajo común con una conexión MySQL por operación, como la de Express (`server/common/mysql/MysqlUnitOfWork.ts`): las llamadas anidadas se unen a la transacción exterior y los bloqueos (`app_locks` y `SELECT … FOR UPDATE` de productos en orden de id) se toman antes de leer. Los repositorios no confirman independientemente una operación coordinada. El caso exterior decide cuándo guardar y confirmar.
+Habrá una unidad de trabajo común con una conexión MySQL por operación, como la de Express (server/common/mysql/MysqlUnitOfWork.ts): las llamadas anidadas se unen a la transacción exterior y los bloqueos (`app_locks` y `SELECT … FOR UPDATE` de productos en orden de id) se toman antes de leer. Los repositorios no confirman independientemente una operación coordinada. El caso exterior decide cuándo guardar y confirmar.
 
 `GuardarTicketRevisado` debe comprobar duplicados, consultar el catálogo vigente, calcular el plan, crear productos, guardar equivalencias, aplicar precios/cantidades e insertar cabecera/líneas dentro de una sola transacción. Todos los participantes comparten contexto y transacción. El OCR se ejecuta antes para no mantener bloqueos durante el reconocimiento. Un fallo debe revertir todos los efectos.
 

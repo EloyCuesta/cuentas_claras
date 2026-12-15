@@ -1,12 +1,18 @@
 # Pruebas
 
-Las pruebas del servidor usan **MySQL de verdad**: un MySQL Server en marcha y las `CUENTAS_DB_*` (del entorno o de `.env`) de un usuario que pueda crear y borrar las bases `cuentas_test_%` (README, «Pruebas»). Sin MySQL fallan con un mensaje claro; no se saltan ni se sustituyen por SQLite o por falsos.
+Hay tres comprobaciones:
+- `npm run check`: los tipos (tsc -b), oxlint y Vitest. Vitest no usa MySQL desde RET-04: prueba la lógica de `shared/`, la web, el OCR, el banco, los corpus en TypeScript, la arquitectura y la documentación.
+- `npm run test:dotnet`: la API .NET (`backend/tests/CuentasClaras.Tests/`). Las de la categoría MySql usan **MySQL de verdad**, como las e2e.
+- `npm run test:e2e`: la app entera en el navegador, contra .NET y una base MySQL de pruebas.
+
+Las dos últimas necesitan un MySQL Server en marcha y las `CUENTAS_DB_*` de un usuario que pueda crear y borrar las bases `cuentas_test_%` (README, «Pruebas»). Sin MySQL fallan con un mensaje claro; no se saltan ni se sustituyen por falsos.
 
 ```bash
 npm run check                    # tipos (tsc -b), oxlint y Vitest: lo que tiene que estar en verde siempre
 npm test                         # solo Vitest
-npx vitest run server/modules/pantry          # una carpeta o un archivo
+npx vitest run shared/pantry                  # una carpeta o un archivo
 npx vitest run shared/tickets -t "Lidl"       # solo los tests cuyo nombre encaja
+npm run build:dotnet && npm run test:dotnet   # la API .NET (abajo, «La API .NET»)
 npx playwright install chromium               # la primera vez, para las e2e
 npm run test:e2e                              # en el navegador, contra .NET, en escritorio y en móvil
 npx playwright test --config playwright.dotnet.config.ts e2e/tickets.spec.ts --project=app-escritorio
@@ -18,35 +24,25 @@ CUENTAS_E2E_CHANNEL=chrome npm run test:e2e   # con el Chrome instalado, si no s
 | Nivel | Dónde | Qué prueba |
 | --- | --- | --- |
 | Dominio | `shared/**/*.test.ts` | La lógica pura: dinero, fechas, recurrentes, resumen, copias, CSV, despensa, ritmo, repaso y lectura de tickets. Sin base de datos ni red. |
-| Servidor, MySQL | `server/common/mysql/*.test.ts` | Configuración, conexión, migraciones, esquema (tipos, restricciones, colaciones, precisión) y transacciones con dos conexiones. |
-| Servidor, casos de uso | `server/modules/finance/finance.test.ts` | Los casos de uso contra una base MySQL de pruebas, también con dos conexiones a la vez. |
-| Servidor, API por HTTP | `server/app.test.ts` y `server/modules/*/<módulo>.test.ts` | El servidor de verdad en un puerto libre (`startApi`), con una base MySQL de pruebas y la cookie como un navegador. |
-| Servidor, arranque | `server/index.test.ts` y el arranque de `server/modules/auth/auth.test.ts` | `server/index.ts` en otro proceso: sin código no conecta, y sin MySQL o con la base o el usuario mal no arranca y lo explica. |
-| Esquema de antes | `tools/sqlite/migrations.test.ts` | Las migraciones 001–005 de SQLite y sus restricciones, contra archivos temporales: la base que lee el importador. |
-| Importador | `tools/importer/importSqlite.test.ts` y `tools/importer/cli.test.ts` | Copias sintéticas de cuentas.db pasadas a MySQL: carga completa comprobada, lo que ve después la API, rechazos, fallo y diferencias a mitad (se deshace todo) y el comando con sus códigos de salida, sin enseñar datos. |
+| OCR | `ocr/*.test.ts` | La banda de importes, el PNG, el worker que lanza .NET y, con Tesseract de verdad, los tickets de `fixtures/tickets/` (`ocr/realTickets.test.ts`, unos segundos cada uno). |
+| Corpus | `tests/migration*.test.ts` | Que TypeScript sigue dando lo que fijan los corpus de `fixtures/migration/` (abajo, «Los corpus»). |
+| API .NET | `backend/tests/CuentasClaras.Tests/` | Las reglas portadas, la API por HTTP en un puerto libre, MySQL (migraciones, esquema, transacciones con dos conexiones), el arranque y la arquitectura (abajo, «La API .NET»). |
 | Web | `src/features/**/*.test.ts` | El estado de la revisión de tickets, la preparación de imágenes y la migración del navegador (con IndexedDB en memoria). |
-| Arquitectura y documentación | `tests/architecture.test.ts` y `tests/docs.test.ts` | Las reglas de dependencia y que la documentación para agentes esté completa y al día. |
+| Arquitectura y documentación | `tests/architecture.test.ts` y `tests/docs.test.ts` | Las reglas de dependencia del código TypeScript y que la documentación para agentes esté completa y al día. |
 | Navegador | `e2e/*.spec.ts` (Playwright) | La app entera, en escritorio y en móvil (`docs/frontend.md`). |
 
-Un test va junto al código que prueba, con el mismo nombre y `.test.ts`. Los tests quedan fuera de las reglas de arquitectura y pueden importar lo que necesiten.
+Un test va junto al código que prueba, con el mismo nombre y `.test.ts`; los de .NET, en su proyecto de pruebas, uno por tema. Los tests quedan fuera de las reglas de arquitectura y pueden importar lo que necesiten.
 
 ## Los falsos y los ayudantes
 
-- **Base MySQL de pruebas**: `createTestDatabase()`, `openTestDatabase()` y `connectTestDatabase(nombre)` (`server/common/testing/testDatabase.ts`) crean una base `cuentas_test_<aleatorio>` con las `CUENTAS_DB_*` (nunca `CUENTAS_DB_NAME`) y la abren; `dropTestDatabases()`, en `afterEach`, cierra las conexiones y la borra. Nunca `cuentas_claras` ni `server/data/`.
-- **API en un puerto libre**: `startApi(opciones)` y `stopApis()` (`server/common/testing/testApi.ts`), con una base de pruebas nueva o, con `{ database: api.database }`, la de otro servidor (reiniciar, o dos servidores a la vez para las pruebas de dos conexiones). Inicia sesión con `TEST_CODE` salvo `login: false`; `call(método, ruta, cuerpo, { cookie: null })` llama como invitado.
-- **El servidor en otro proceso**: `runServer(env)`, `countingListener()` y `closedPort()` (`server/common/testing/serverProcess.ts`), para probar el arranque sin el `.env` de nadie. Para pararlo envía SIGTERM; en Windows, donde `child.kill()` termina el proceso sin pasar por su cierre, le pide SIGINT por IPC (`server/common/testing/signalOverIpc.ts`), y el cierre limpio se sigue comprobando con el código 0.
-- **SQLite temporal** (solo el esquema de antes y el importador): `tempDbPath()` y `removeTempDbs()` (`server/common/testing/tempDb.ts`), una carpeta nueva en el directorio temporal del sistema.
-- **Reloj**: `startApi({ clock: { nowMs } })` sustituye solo lo que haga falta. El resto es el reloj de verdad (`server/common/system.ts`). Así se prueba que una sesión caduca a las 12 horas sin esperar: `auth.test.ts` adelanta el reloj. `{ nowISO }` fija las fechas de lo que crea el servidor.
-- **Ids**: `startApi({ ids })` con un IdGenerator propio.
-- **Lector de tickets**: `startApi({ ticketReader })`. Sin él, un lector que falla si se usa (no arranca Tesseract). `fakeReader()` en `server/modules/tickets/tickets.test.ts` devuelve lo que leyó el OCR de verdad de una imagen de prueba. Las dos primeras pruebas de ese archivo usan Tesseract de verdad y tardan unos segundos.
-- **Casos de uso sueltos**: `openFinance()` en `server/modules/finance/finance.test.ts` crea el módulo con su propio pool sobre una base de pruebas y da sus casos de uso con los nombres del contrato de la web. Dos `openFinance` sobre la misma base son dos conexiones, como dos procesos.
 - **Datos**: `movement()`, `rule()` y `NOW` en `shared/testing/factories.ts`.
+- **En .NET**, la base de pruebas (`backend/tests/CuentasClaras.Tests/TestDatabase.cs`), la API en un puerto libre con reloj, ids y lector de tickets sustituibles (`backend/tests/CuentasClaras.Tests/TestApi.cs`) y el lector falso con lo que leyó el OCR de verdad de una imagen de prueba: abajo, «La API .NET».
 
 ## Guardas que no deben cambiar
 
-- Las huellas de los tickets (`server/modules/tickets/tickets.test.ts`, «las huellas no cambian…»): si cambian, los tickets ya guardados dejarían de reconocerse como duplicados.
-- Las migraciones publicadas de MySQL (`server/common/mysql/migrations.test.ts`) y de SQLite (`tools/sqlite/migrations.test.ts`), que no se editan.
-- La conexión por defecto (127.0.0.1:3306, base `cuentas_claras`, en `server/common/mysql/config.test.ts`).
+- Las huellas de los tickets (las tres golden de `fixtures/migration/rules-tickets.json`, que comprueba `backend/tests/CuentasClaras.Tests/TicketRulesCorpusTests.cs`): si cambian, los tickets ya guardados dejarían de reconocerse como duplicados.
+- Las migraciones publicadas de MySQL (sus huellas, en `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs`), que no se editan.
+- La conexión por defecto (127.0.0.1:3306, base `cuentas_claras`; `backend/src/CuentasClaras.Infrastructure/Common/MySql/MySqlSettings.cs`).
 
 ## Las pruebas en el navegador
 
@@ -54,7 +50,7 @@ Van solo contra .NET desde RET-02, con `playwright.dotnet.config.ts` (abajo, en 
 
 ## Datos de prueba
 
-Nunca se usan los datos de `server/data/`. Los tickets de prueba están en `fixtures/tickets/`:
+Nunca se usan los datos de `server/data/` ni de la base `cuentas_claras`. Los tickets de prueba están en `fixtures/tickets/`:
 
 - `ticket-lidl-ejemplo.png`, con su lectura y lo que debe salir: un ticket **inventado**.
 - `ticket-torrelavega-sintetico.png`: una imagen **sintética**, dibujada imitando un ticket de Lidl con las líneas que el dueño de la app transcribió de un ticket suyo real (Torrelavega, 28/10/26). No es su captura.
@@ -67,8 +63,6 @@ Nunca se usan los datos de `server/data/`. Los tickets de prueba están en `fixt
   - `fixtures/tickets/ocr-real/lidl-plus-captura-422px.json`: el OCR real de **la captura de verdad** (422 px, dos franjas preparadas como en el navegador), con palabras, cajas y confianzas. Solo se han cambiado esas mismas palabras de pago y de la tienda (7 líneas, ninguna de productos), lo dice su nota. Lo leyó el lector con la segunda relectura (`ocr/TesseractTicketReader.ts`), antes de que releyera la banda de importes.
 
 Cada fixture lleva un campo `provenance` que dice de dónde sale. Si añades una, que sea inventada o sintética, y dilo en ese campo. La excepción son los tickets que aporta el dueño de la app para probar el lector (`docs/decisiones.md`, «Tickets reales en las pruebas»): sus líneas, sin la imagen y sin datos de pago ni de la tienda.
-
-Las copias de `cuentas.db` con las que se prueba el importador no son archivos: las crea `tools/importer/syntheticCopy.ts` en la carpeta temporal, con las migraciones 001–005 y datos inventados.
 
 ## El banco de los tickets
 
@@ -91,9 +85,9 @@ Casos:
 
 La tabla de partida, antes de cambiar la lectura, está en `tools/banco-tickets/partida.md`, y la de después (fases 0-4, FIX-01 y FIX-02, en el mismo equipo), en `tools/banco-tickets/despues.md`. Cómo se lee cada columna está en `tools/banco-tickets/AGENTS.md`.
 
-## Caracterización para la migración
+## Los corpus
 
-Los contratos de BASE-01 están en `fixtures/migration/`: JSON con datos inventados, preparación y peticiones/respuestas completas, separados por módulo y con su procedencia. `server/migrationContracts.test.ts` los ejecuta sobre la API Express real y una base MySQL de pruebas nueva por escenario, con reloj e IDs controlados. Se grabaron con SQLite: que pasen igual sobre MySQL, sin tocar sus expectativas, es la prueba de que cambiar de motor no cambió la API. Las expectativas se revisan y se guardan en el repositorio; ejecutar las pruebas no las regenera. Así podrán reutilizarse desde C# al sustituir el backend. Los tokens de sesión siguen siendo aleatorios: se comprueban sus atributos y funcionamiento, no un valor fijo.
+Los contratos de BASE-01 están en `fixtures/migration/`: JSON con datos inventados, preparación y peticiones/respuestas completas, separados por módulo y con su procedencia. Los grabó Express sobre SQLite, y Express los pasó igual sobre MySQL; hoy los ejecuta .NET (`backend/tests/CuentasClaras.Tests/HttpContractTests.cs`) sobre una base MySQL de pruebas nueva por escenario, con reloj e IDs controlados. Las expectativas se revisan y se guardan en el repositorio; ejecutar las pruebas no las regenera: que .NET las pase sin tocarlas es la prueba de que la API no ha cambiado. Los tokens de sesión siguen siendo aleatorios: se comprueban sus atributos y funcionamiento, no un valor fijo.
 
 Los seis archivos http-* usan `format: cuentas-claras-http-v1`, `provenance` y `scenarios`. Cada escenario empieza en una base recién migrada, con `setup` (`accessCode`, `now`, `today`, `login`, `testMode`, `ids`) y una secuencia de `steps`. Cada paso tiene nombre, `request` (método, ruta completa con /api, cuerpo opcional y `guest`) y `expected` (estado, cuerpo completo y cabeceras). `advanceMs` adelanta el reloj antes de la petición; `today` sigue siendo la fecha de calendario explícita del escenario. Los IDs se consumen en orden y se comprueba que no sobren ni falten. `login` abre una sesión inicial; después, las cookies recibidas se usan en los siguientes pasos salvo `guest`. Solo se normaliza el token como `<token>` al comparar Set-Cookie, conservando y utilizando su valor real para enviar peticiones. Las cuatro cabeceras comparadas son Cache-Control, Content-Type, Set-Cookie y Retry-After; Date y otras cabeceras del transporte no forman parte del corpus.
 
@@ -109,13 +103,9 @@ Lo genera una vez `tests/generateTicketRules.ts`, que llama a cada función con 
 
 `fixtures/migration/rules-ticket-read.json` (TIC-02) fija lo que hace Express con el cuerpo de POST /api/despensa/tickets/leer antes de leer nada: el decodificador base64 de Node (el byte bajo de cada carácter, `-` y `_`, lo que no es del alfabeto se salta y para en el primer `=`), la cabecera de PNG y JPEG (`ocr/imageInfo.ts`) y readTicketRequest (texto, imágenes, franjas, sus mensajes y su orden), con los bytes como `{ length, sha256 }`. Desde RET-02, los 51 casos de readTicketRequest (el adaptador HTTP de Express) quedan fijos como los del dominio de tickets: solo los comprueba C#. Formato `cuentas-claras-ticket-read-rules-v1`. Lo genera `tests/generateTicketReadRules.ts` con `tests/ticketReadRules.ts`, lo comprueba `tests/migrationTicketReadRules.test.ts` y C# lo reproduce en `backend/tests/CuentasClaras.Tests/TicketReadCorpusTests.cs`. Los límites de 8 y 20 MB no caben en un corpus: los prueba `backend/tests/CuentasClaras.Tests/TicketReadHttpTests.cs`.
 
-`server/common/http/response.test.ts` caracteriza los errores HTTP, incluidos JSON mal formado, los límites de tamaño y fallos internos. Estas pruebas describen lo observado; las discrepancias y garantías aún pendientes se registran en [STATUS.md](migration/STATUS.md). La concurrencia y los tipos de MySQL se prueban aparte, con dos conexiones (`server/common/mysql/`, los módulos y `ticketAtomicity.test.ts`).
-
-`server/modules/tickets/ticketAtomicity.test.ts` fuerza un error real de MySQL en la segunda línea de un ticket (su id ya está ocupado: clave primaria repetida), después de crear productos y equivalencias y cambiar precios/cantidades. Compara las filas completas de todas las tablas con su estado anterior, vuelve a guardar con éxito al retirar el fallo y rechaza un duplicado sin repetir efectos. No usa triggers: con el registro binario activo, como en una instalación normal de MySQL 8.4, un usuario sin SUPER no puede crearlos (error 1419). Con dos conexiones, prueba también dos guardados iguales a la vez (un 201 y un 409, sin efectos dobles) y un ticket y un + a la vez sobre el mismo producto. Y que una restauración financiera conserva todas las tablas de despensa y tickets.
+Los errores HTTP (JSON mal formado, límites de tamaño y fallos internos) los prueba `backend/tests/CuentasClaras.Tests/HttpTests.cs`, y la atomicidad de guardar un ticket (un error real de MySQL a mitad no deja nada; dos guardados iguales a la vez, un 201 y un 409; un ticket y un + a la vez), `backend/tests/CuentasClaras.Tests/TicketSaveHttpTests.cs`. Venían de las pruebas de Express, retiradas en RET-04. Las discrepancias y garantías pendientes se registran en [STATUS.md](migration/STATUS.md).
 
 ```bash
-npx vitest run server/migrationContracts.test.ts server/common/http/response.test.ts
-npx vitest run server/modules/tickets/ticketAtomicity.test.ts
 npx vitest run tests/migrationRules.test.ts
 npx vitest run tests/migrationTicketRules.test.ts
 npx vitest run tests/docs.test.ts
@@ -125,7 +115,7 @@ La comprobación documental recorre también las subcarpetas de `docs/`, verific
 
 ## Qué se comprueba
 
-### Ensayo .NET (BASE-02, DATA-01 y las funcionalidades)
+### La API .NET
 
 La solución `backend/CuentasClaras.slnx` pide el SDK 10.0.102 en `global.json` (versión publicada en [las notas oficiales de .NET](https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.2/10.0.2.md)), sin previews y con `rollForward: latestFeature`: vale esa versión o una banda o parche posterior de 10.0, así que actualizar el SDK no rompe `dotnet build`. No afirma que sea el último parche disponible. El único paquete de ejecución es MySqlConnector 2.6.2, en Infrastructure (DATA-01). Las referencias NuGet de pruebas ya estaban en el trabajo retomado: xunit.v3 3.2.2, xunit.runner.visualstudio 3.1.5, Microsoft.NET.Test.Sdk 18.0.1 y Microsoft.AspNetCore.Mvc.Testing 10.0.2. Todas con versiones exactas y locks.
 
@@ -147,17 +137,17 @@ npm run test:e2e:dotnet
 
 Las de la categoría Ocr (desde TIC-02) lanzan el worker real del OCR con Node y node_modules; `--filter "Categoria!=Ocr"` las deja fuera. Sin MySQL, las de la categoría MySql fallan con un mensaje claro (no se saltan); `--filter "Categoria!=MySql"` ejecuta las demás, entre ellas el corpus de reglas de tickets (`--filter "FullyQualifiedName~TicketRulesCorpus"`, 1112 pruebas: los 545 casos en es-ES y en la invariante, las reglas de tickets de `rules.json` y dos comprobaciones del corpus). Las pruebas HTTP arrancan Kestrel en puertos libres, sin base de datos, y prueban los 22 pasos de los tres escenarios de `fixtures/migration/http-auth.json`, sin modificar sus expectativas. También cubren arranque rechazado en proceso real, el .env (EnvFileTests: el formato del `--env-file` de Node, con los valores comprobados en Node 22, el entorno por delante y el proceso real, que solo lo lee con `--env-file-if-exists`), caducidad/reinicio/renovación de sesión, limitación por IP, proxy fiable, protección de rutas, límites de 20/30 MiB (incluido gzip), JSON erróneo y fallos sin detalles internos. AuthTests cubre las reglas Unicode y los límites temporales con reloj falso, y concurrencia de intentos. ArchitectureTests comprueba proyectos, paquetes, ensamblados y dependencias compiladas (firmas e IL), incluidos módulos, composición y el driver; sus casos negativos verifican que detecta infracciones.
 
-Las de MySQL crean bases `cuentas_test_*` con `backend/tests/CuentasClaras.Tests/TestDatabase.cs` y las borran. Reproducen las de `server/common/mysql/`:
+Las de MySQL crean bases `cuentas_test_*` con `backend/tests/CuentasClaras.Tests/TestDatabase.cs` y las borran. Reproducen las que tenía Express:
 - Migraciones: base nueva con su historial y las categorías del contrato `http-testing.json`, dos inicializaciones sobre una copia sintética (filas, historial y CHECKSUM TABLE iguales), sin sembrar, dos arranques a la vez, la clave de GET_LOCK de Express, versión más nueva, migración a medias y tablas ajenas. Las huellas de los .sql incrustados son las del test de Express.
 - Unidad de trabajo, con dos conexiones cuando hace falta: todo o nada, confirmación al final, anidadas con savepoint, bloqueo con nombre, bloqueo primero, fila de bloqueo ausente, interbloqueo reintentado una vez y filas de productos bloqueadas en orden de id.
 - Tipos desde C#: la sesión de cada conexión, parámetros (nunca una fecha de .NET), céntimos hasta MAX_CENTS y negativos, milésimas, DATE sin desplazamiento, nulos, claves con mayúsculas/tildes/espacios, índices únicos, restricciones y JSON como texto exacto.
 - Host configurado: la salud responde la versión leída de MySQL en cada petición, el código se valida antes de conectar, y un usuario rechazado o una base inexistente se explican sin la contraseña.
 
-Las funcionalidades (desde FIN-01) se prueban igual que en Express, con `backend/tests/CuentasClaras.Tests/TestApi.cs`: Kestrel en un puerto libre sobre una base `cuentas_test_*` ya migrada, reloj e ids fijos y la cookie como un navegador. Cada módulo tiene sus pruebas HTTP con los mensajes de Express (`FinanceHttpTests.cs`, `PantryHttpTests.cs`, con dos conexiones donde importa) y `HttpContractTests.cs` ejecuta los corpus `http-health`, `http-finance`, `http-pantry` y `http-tickets` sin tocar sus expectativas (salvo el cambio de contrato de PAN-01: `expectedVersion` en la edición de productos, con sus pasos 400 y 409 en `http-pantry.json`, que Express también reproduce), con una base por escenario: desde TIC-04 se ejecutan todos, y el inventario de rutas exige que cada paso de esos corpus vaya a una ruta que .NET tiene. `http-testing.json` no se ejecuta: .NET no tiene la ruta de reinicio.
+Las funcionalidades (desde FIN-01) se prueban como se probaban en Express, con `backend/tests/CuentasClaras.Tests/TestApi.cs`: Kestrel en un puerto libre sobre una base `cuentas_test_*` ya migrada, reloj e ids fijos y la cookie como un navegador. Cada módulo tiene sus pruebas HTTP con los mensajes de Express (`FinanceHttpTests.cs`, `PantryHttpTests.cs`, con dos conexiones donde importa) y `HttpContractTests.cs` ejecuta los corpus `http-health`, `http-finance`, `http-pantry` y `http-tickets` sin tocar sus expectativas (salvo el cambio de contrato de PAN-01: `expectedVersion` en la edición de productos, con sus pasos 400 y 409 en `http-pantry.json`, que Express también reproduce), con una base por escenario: desde TIC-04 se ejecutan todos, y el inventario de rutas exige que cada paso de esos corpus vaya a una ruta que .NET tiene. `http-testing.json` no se ejecuta: .NET no tiene la ruta de reinicio.
 
 `playwright.dotnet.config.ts` tiene dos partes, sin reutilizar procesos:
 - Acceso (proyectos acceso-escritorio y acceso-movil): API en 3202 con CUENTAS_DB_USER vacío, para que el host no abra ninguna base, y Vite en 4175 con la página de `e2e/dotnet/`, que monta AuthProvider, LoginDialog y SessionPanel y llama a .NET mediante el proxy del mismo origen. Cuatro recorridos combinan escritorio/móvil y claro/oscuro.
-- La app completa (proyectos app-escritorio y app-movil): API en 3203 sobre la base `cuentas_test_e2e_dotnet`, con las CUENTAS_DB_* del entorno o de .env y el nombre de la base forzado, y la web real construida con CUENTAS_BACKEND=dotnet en la carpeta dist-dotnet y servida por `vite preview` en 4176. Ejecuta todos los `e2e/*.spec.ts` (desde TIC-04) y las pruebas solo de .NET de la carpeta e2e/dotnet/app; los tickets, con el OCR real (el worker Node de TIC-02). Antes de cada prueba, `resetDatabase` vacía la base con SQL directo (`e2e/dotnet/database.ts`), nunca por la API; al terminar, la base se borra. Ya no se simula ninguna ruta en el navegador: el host .NET las tiene todas.
+- La app completa (proyectos app-escritorio y app-movil): API en 3203 sobre la base `cuentas_test_e2e_dotnet`, con las CUENTAS_DB_* del entorno o de .env y el nombre de la base forzado, y la web real construida en la carpeta dist-dotnet y servida por `vite preview` en 4176. Ejecuta todos los `e2e/*.spec.ts` (desde TIC-04) y las pruebas solo de .NET de la carpeta e2e/dotnet/app; los tickets, con el OCR real (el worker Node de TIC-02). Antes de cada prueba, `resetDatabase` vacía la base con SQL directo (`e2e/dotnet/database.ts`), nunca por la API; al terminar, la base se borra. Ya no se simula ninguna ruta en el navegador: el host .NET las tiene todas.
 
 `npm run test:e2e:dotnet` necesita, por tanto, la solución compilada, MySQL y el usuario de pruebas. Es el destino de `npm run test:e2e`, que compila antes la solución.
 
@@ -173,11 +163,11 @@ $env:CUENTAS_DB_NAME = 'cuentas_test_data01'
 dotnet run --no-build --project backend/src/CuentasClaras.Api/CuentasClaras.Api.csproj
 ```
 
-Así no lee .env: solo lo lee con `--env-file-if-exists=.env`, que añaden los scripts `*:dotnet` (README, «Probar el backend .NET»), y siempre por detrás del entorno. Al arrancar aplica las migraciones de `database/mysql/` (y siembra una base nueva) y escribe en la consola la base, sin la contraseña. `/api/health` devuelve 200 con la versión aplicada; sin CUENTAS_DB_USER arranca solo con el acceso y salud devuelve 500. Las rutas pendientes no devuelven datos simulados. .NET es el backend por defecto; el estado de la comprobación de la instalación diaria se registra en [STATUS](migration/STATUS.md).
+Así no lee .env: solo lo lee con `--env-file-if-exists=.env`, que añaden los scripts `*:dotnet` (README, «Cómo ejecutarla»), y siempre por detrás del entorno. Al arrancar aplica las migraciones de `database/mysql/` (y siembra una base nueva) y escribe en la consola la base, sin la contraseña. `/api/health` devuelve 200 con la versión aplicada; sin CUENTAS_DB_USER arranca solo con el acceso y salud devuelve 500. Las rutas pendientes no devuelven datos simulados. .NET es el backend por defecto; el estado de la comprobación de la instalación diaria se registra en [STATUS](migration/STATUS.md).
 
 ### Cobertura de la aplicación actual
 
-| Comprobación | Base de datos (`npm test`) | API HTTP (`npm test`) | Navegador (`npm run test:e2e`) |
+| Comprobación | Base de datos (`npm run test:dotnet`) | API HTTP (`npm run test:dotnet`) | Navegador (`npm run test:e2e`) |
 | --- | --- | --- | --- |
 | Los movimientos se conservan después de recargar | Se cierran las conexiones y se vuelve a abrir | Se reinicia el servidor con la misma base | Se apunta un gasto y se recarga la página |
 | Editar o eliminar un movimiento actualiza los totales | Totales del mes tras editar y eliminar | Crear, consultar, modificar y eliminar un gasto | Edición y borrado desde la interfaz |

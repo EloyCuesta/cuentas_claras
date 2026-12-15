@@ -1,10 +1,10 @@
 # Datos: SQLite a MySQL local
 
-Estado: el esquema MySQL existe y está probado (MYSQL-01, `database/mysql/`), Express ya usa MySQL (MYSQL-02) y el importador existe y está probado con copias sintéticas (MYSQL-03, `tools/importer/`). La base SQLite de la instalación del usuario queda fuera del trabajo de agentes: no se ha leído ni importado ninguna fila real a MySQL, y las pruebas usan bases temporales y datos de ensayo.
+Estado: el esquema MySQL existe y está probado (MYSQL-01, `database/mysql/`) y lo usa el backend .NET. Express (MYSQL-02), el importador (MYSQL-03) y el esquema SQLite se retiraron en RET-04; lo que sigue sobre ellos es historia, y su código está en la etiqueta git express-final. La base SQLite de la instalación del usuario queda fuera del trabajo de agentes: no se ha leído ni importado ninguna fila real a MySQL, y las pruebas usan bases temporales y datos de ensayo.
 
 ## Fuente y alcance
 
-El origen es el esquema resultante de las cinco migraciones de SQLite, que se conservan en [tools/sqlite](../../tools/sqlite). No basta leer la migración 001: 003 añade tickets, tracking y actividad; 004 añade `poco` y último repaso; 005 añade revisión segura, ajustes, incidencias, evidencia y nuevas claves de deduplicación.
+El origen es el esquema resultante de las cinco migraciones de SQLite, que se conservan en tools/sqlite. No basta leer la migración 001: 003 añade tickets, tracking y actividad; 004 añade `poco` y último repaso; 005 añade revisión segura, ajustes, incidencias, evidencia y nuevas claves de deduplicación.
 
 La copia JSON v1 de la aplicación contiene categorías, movimientos y recurrentes. No es la fuente para trasladar toda la instalación: el importador parte de una copia consistente de `cuentas.db`, con sus doce tablas de aplicación y su historial de migraciones.
 
@@ -28,11 +28,11 @@ La copia JSON v1 de la aplicación contiene categorías, movimientos y recurrent
 
 Son 12 tablas de aplicación más el control de migraciones SQLite. MySQL tiene su propio `schema_migrations` (desde la versión 5) y la tabla técnica `app_locks`, que no son datos de la persona. Las sesiones actuales están en memoria y no se importan; el usuario vuelve a iniciar sesión al cambiar de servidor.
 
-El inventario se contrasta con [las migraciones de SQLite](../../tools/sqlite/AGENTS.md) y con [la comprobación de las tablas de una base nueva](../../tools/sqlite/migrations.test.ts). La importación `POST /api/import` pasa únicamente finanzas desde IndexedDB a la base del servidor; no es el importador completo SQLite→MySQL de MYSQL-03.
+El inventario se contrasta con las migraciones de SQLite y con la comprobación de las tablas de una base nueva. La importación `POST /api/import` pasa únicamente finanzas desde IndexedDB a la base del servidor; no es el importador completo SQLite→MySQL de MYSQL-03.
 
 ## Mapeo de tipos
 
-Decidido y probado en MYSQL-01: el esquema está en [la migración 5](../../database/mysql/migrations/005-esquema-inicial.sql) y sus pruebas en [schema.test.ts](../../server/common/mysql/schema.test.ts).
+Decidido y probado en MYSQL-01: el esquema está en [la migración 5](../../database/mysql/migrations/005-esquema-inicial.sql) y sus pruebas en schema.test.ts.
 
 | Dato | MySQL | Por qué |
 | --- | --- | --- |
@@ -63,9 +63,9 @@ Todas las tablas y columnas usan utf8mb4 con `utf8mb4_0900_bin`, que compara com
 - Preserva IDs, fechas, estados, evidencia y versiones. Importar no es reproducir de nuevo los efectos de compra: no vuelvas a incrementar cantidades ni a aprender equivalencias a partir de tickets históricos.
 - No mezcles categorías iniciales sembradas con datos importados. Define explícitamente el modo base nueva frente al modo importación.
 
-## Importador local (MYSQL-03)
+## Importador local (MYSQL-03, retirado en RET-04)
 
-Implementado en [tools/importer](../../tools/importer/AGENTS.md), separado del arranque de la API: `npm run importar:sqlite -- <copia de cuentas.db> [--informe <archivo.json>]`, con la base de destino de `CUENTAS_DB_*` (por defecto `cuentas_claras`). Los pasos del corte para la persona están en el README («Pasar los datos de SQLite a MySQL»).
+Implementado en tools/importer, separado del arranque de la API: `npm run importar:sqlite -- <copia de cuentas.db> [--informe <archivo.json>]`, con la base de destino de `CUENTAS_DB_*` (por defecto `cuentas_claras`). Los pasos del corte para la persona están en el README («Pasar los datos de SQLite a MySQL»).
 
 Entradas: la ruta de una copia SQLite consistente, la conexión a una base MySQL vacía y, opcionalmente, dónde dejar el informe (por defecto, junto a la copia). La copia se lee como archivo para su huella SHA-256 y SQLite la abre en solo lectura desde un duplicado temporal, para no dejar `-wal` ni `-shm` a su lado. Las escrituras van con parámetros. Ni la consola ni el informe llevan credenciales ni textos de la persona: tablas, claves, columnas, recuentos, huellas y sumas.
 
@@ -75,7 +75,7 @@ Antes de escribir comprueba, y si algo falla no escribe nada (código de salida 
 - el destino: que MySQL responde y la base existe (los mensajes de `openDatabase`), que su esquema es el de `database/mysql/` (lo aplica sin sembrar categorías: el DDL se confirma solo y queda aunque la carga se deshaga) y que sus columnas son las mismas que las de la copia, en el mismo orden;
 - cada valor de la copia contra su columna de MySQL: textos que no caben, DECIMAL con más decimales de los que guarda (MySQL los redondearía sin avisar), enteros fuera de rango o mayores que los de JavaScript, fechas imposibles y nulos donde no caben. Dice tabla, clave y columna, sin el valor.
 
-La carga va en una sola transacción con los bloqueos `finance` y `tickets` y las claves foráneas activas. Dentro, exige que las doce tablas estén vacías (`schema_migrations` y `app_locks` no cuentan), carga las filas en el orden de [IMPORT_TABLES](../../tools/importer/tables.ts) (categorías principales antes que sus subcategorías; reglas, exclusiones y movimientos; personas, productos y ajustes; tickets, líneas, equivalencias y revisiones; metadatos) con sus ids, versiones y evidencias, y las vuelve a leer. Si alguna fila no coincide, se deshace todo (código 1); si MySQL rechaza una fila o algo falla, también (código 2). Tras confirmar, lo lee otra vez con otra conexión y lo compara de nuevo. No repite los efectos de los tickets ni aprende de nuevo: copia las tablas, no ejecuta casos de uso.
+La carga va en una sola transacción con los bloqueos `finance` y `tickets` y las claves foráneas activas. Dentro, exige que las doce tablas estén vacías (`schema_migrations` y `app_locks` no cuentan), carga las filas en el orden de IMPORT_TABLES (categorías principales antes que sus subcategorías; reglas, exclusiones y movimientos; personas, productos y ajustes; tickets, líneas, equivalencias y revisiones; metadatos) con sus ids, versiones y evidencias, y las vuelve a leer. Si alguna fila no coincide, se deshace todo (código 1); si MySQL rechaza una fila o algo falla, también (código 2). Tras confirmar, lo lee otra vez con otra conexión y lo compara de nuevo. No repite los efectos de los tickets ni aprende de nuevo: copia las tablas, no ejecuta casos de uso.
 
 El informe (`cuentas-claras-importacion-v1`) incluye:
 
@@ -86,7 +86,7 @@ El informe (`cuentas-claras-importacion-v1`) incluye:
 5. Una huella SHA-256 por tabla del JSON normalizado de sus filas (las marcas de tiempo, los JSON de tickets y los textos, tal cual; los DECIMAL, con sus decimales), además de la comparación fila a fila.
 6. El resultado: `válido` (código 0), `con diferencias` (1) o `rechazado` (2); 3 si se importó y comprobó pero no se pudo escribir el informe.
 
-Probado con copias sintéticas creadas con las cinco migraciones (`tools/importer/syntheticCopy.ts`): ids que solo se distinguen por mayúsculas, tildes o un espacio final, el importe máximo, milésimas y REAL con ruido, una huella antigua en claro, devoluciones, JSON con tildes y un vencimiento de un recurrente borrado. La comprobación contra la instalación real es DATA-02 y la hace la persona.
+Probado con copias sintéticas creadas con las cinco migraciones (tools/importer/syntheticCopy.ts): ids que solo se distinguen por mayúsculas, tildes o un espacio final, el importe máximo, milésimas y REAL con ruido, una huella antigua en claro, devoluciones, JSON con tildes y un vencimiento de un recurrente borrado. La comprobación contra la instalación real es DATA-02 y la hace la persona.
 
 ## Ensayo, corte y recuperación
 

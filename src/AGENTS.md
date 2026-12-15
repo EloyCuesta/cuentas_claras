@@ -21,7 +21,7 @@ React 19 con TypeScript, servida por Vite. Organizada por funcionalidades: pocas
 
 ## Reglas que valen para toda la web
 
-- Una feature importa `src/ui/`, `src/api/`, `shared/` y lo suyo; de otra feature, solo su `index.ts`. `src/ui/` y `src/api/` no importan features. Nada de `server/` (`tests/architecture.test.ts`).
+- Una feature importa `src/ui/`, `src/api/`, `shared/` y lo suyo; de otra feature, solo su `index.ts`. `src/ui/` y `src/api/` no importan features. Nada de `ocr/` (`tests/architecture.test.ts`).
 - Solo `src/api/client.ts` y el cliente de cada feature (`api.ts`, o `ApiFinanceRepository.ts`) hacen peticiones; los componentes usan hooks o providers.
 - Contextos: `xContext.ts` + `XProvider.tsx` (`react/only-export-components`).
 - Mismos textos, etiquetas, roles y `data-testid` que comprueban los e2e (cada feature lista los suyos).

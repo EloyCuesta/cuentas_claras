@@ -1,8 +1,7 @@
 import type { SummaryState } from '../useSummaryView.ts'
 
 /**
- * Mientras el servidor calcula el resumen (solo con la web compilada para .NET, FIN-04), o si no ha podido: el aviso
- * ocupa el sitio de las cuentas. Contra Express el resumen se calcula en el navegador y esto no llega a verse.
+ * Mientras el servidor calcula el resumen (FIN-04), o si no ha podido: el aviso ocupa el sitio de las cuentas.
  */
 export function SummaryPending({ state }: { state: SummaryState<unknown> }) {
   if (state.status === 'error') {

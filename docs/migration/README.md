@@ -4,7 +4,7 @@ Actualización documental: 4 de noviembre de 2026. Repositorio: [EloyCuesta/cuen
 
 ## Situación de partida
 
-La documentación inicial procede del commit `9d1df17` y describía `91832a52b987b8e89f270ee86b4a95b8a4ddad15`, integrado el 30 de octubre de 2026. BASE-01 la adapta a la rama refactor/arquitectura-hexagonal, con base `7eebed2`: React + TypeScript + Vite, una API Express modular y cinco migraciones SQLite. BASE-02 añadió el host .NET de acceso en `backend/`, y la fase MYSQL (MYSQL-01 a MYSQL-04) pasó Express de SQLite a MySQL antes de sustituir el backend: el esquema está en `database/mysql/` y el importador de los datos de antes en `tools/importer/`.
+La documentación inicial procede del commit `9d1df17` y describía `91832a52b987b8e89f270ee86b4a95b8a4ddad15`, integrado el 30 de octubre de 2026. BASE-01 la adapta a la rama refactor/arquitectura-hexagonal, con base `7eebed2`: React + TypeScript + Vite, una API Express modular y cinco migraciones SQLite. BASE-02 añadió el host .NET de acceso en `backend/`, y la fase MYSQL (MYSQL-01 a MYSQL-04) pasó Express de SQLite a MySQL antes de sustituir el backend: el esquema está en `database/mysql/` y el importador de los datos de antes en tools/importer/.
 
 BASE-01 caracteriza contratos y reglas de la aplicación existente con datos de ensayo; esos contratos son los que la fase MYSQL y .NET tienen que seguir cumpliendo. El estado comprobado se mantiene en [STATUS.md](STATUS.md), separado de la arquitectura propuesta.
 

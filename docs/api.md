@@ -4,12 +4,12 @@ Todas las rutas están bajo `/api`. La web solo habla con el servidor a través 
 
 ## El sobre
 
-Todas las respuestas tienen el mismo formato (`server/common/http/response.ts`):
+Todas las respuestas tienen el mismo formato (`backend/src/CuentasClaras.Api/Common/ApiResponse.cs`):
 
 - Si todo va bien: `{ "ok": true, "data": … }`.
 - Si hay un error: `{ "ok": false, "error": { "code": "…", "message": "…" } }`, con el mensaje en español, listo para enseñarlo a la persona.
 
-Las respuestas que atraviesan el router de la API llevan `Cache-Control: no-store`. En Express, los errores 400/413 del lector JSON se producen antes de ese router y carecen de la cabecera (la caracterización lo registra en `server/common/http/response.test.ts`). El host .NET sí la pone también en esos errores, comprobado desde BASE-02 (`backend/tests/CuentasClaras.Tests/HttpTests.cs`): la diferencia desaparece cuando el uso diario pase a .NET (CUT-01, [STATUS](migration/STATUS.md)).
+Todas las respuestas de la API, también los errores 400/413 del lector JSON, llevan `Cache-Control: no-store`.
 
 ## Códigos de error
 
@@ -23,14 +23,14 @@ Las respuestas que atraviesan el router de la API llevan `Cache-Control: no-stor
 | `TOO_MANY_ATTEMPTS` | 429 | Demasiados códigos incorrectos desde este dispositivo (con `Retry-After`) |
 | `INTERNAL` | 500 | Error inesperado; el detalle sale en la consola del servidor |
 
-Los casos de uso lanzan `AppError(código, mensaje)` (`server/common/errors.ts`) y `errorHandler` lo convierte en la respuesta.
+Los casos de uso lanzan `AppError(código, mensaje)` (`backend/src/CuentasClaras.Application/Common/AppError.cs`) y ApiResponse lo convierte en la respuesta.
 
 ## Acceso
 
 - **Públicas** (cualquiera de casa, sin código): salud, acceso, despensa y tickets.
-- **Con sesión**: todo lo financiero. `requireAdmin` (módulo auth) se monta en `server/app.ts` después de las públicas. Sin sesión, cualquier ruta que venga detrás (también una que no exista) responde 401.
+- **Con sesión**: todo lo financiero (rutas con `RouteAccess.Session`). Sin sesión, cualquier ruta de /api que no sea pública (también una que no exista) responde 401; con ella, una que no existe da 404.
 - La sesión es una cookie `cc_sesion` (`HttpOnly; SameSite=Strict; Path=/api`, 12 horas) con un token aleatorio. Las sesiones viven en memoria: reiniciar el servidor las borra.
-- Tras 5 códigos incorrectos desde la misma IP, 429 durante 15 minutos. La IP es la que da Express con `trust proxy` solo para `loopback` (el proxy de Vite del propio equipo).
+- Tras 5 códigos incorrectos desde la misma IP, 429 durante 15 minutos. La IP es la del cliente; X-Forwarded-For solo se cree si la petición llega desde loopback (el proxy de Vite del propio equipo).
 - `POST /api/test/reset` solo existe con `CUENTAS_TEST=1` (las pruebas en navegador) y también exige sesión.
 
 ## Índice de rutas
@@ -66,9 +66,8 @@ Los casos de uso lanzan `AppError(código, mensaje)` (`server/common/errors.ts`)
 | POST /api/occurrences/generate | Crea los vencimientos que falten hasta `{ horizon }` → `{ created }` | finance |
 | GET, PUT /api/meta/:key | Datos auxiliares (`lastBackupAt`) | finance |
 | POST /api/import | Importa los datos del navegador (201), o 409 si ya hay datos | finance |
-| POST /api/test/reset | Vacía la base de datos de pruebas (solo con `CUENTAS_TEST=1`) | `server/common/http/testingRoutes.ts` |
 
-El detalle está en `server/modules/health/AGENTS.md`, `server/modules/auth/AGENTS.md`, `server/modules/pantry/AGENTS.md`, `server/modules/tickets/AGENTS.md` y `server/modules/finance/AGENTS.md`.
+El detalle está en el AGENTS.md de cada módulo: `backend/src/CuentasClaras.Application/Health/AGENTS.md`, `backend/src/CuentasClaras.Application/Auth/AGENTS.md`, `backend/src/CuentasClaras.Application/Pantry/AGENTS.md`, `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` y `backend/src/CuentasClaras.Application/Finance/AGENTS.md`.
 
 ## Consultas de resumen (solo en el backend .NET, FIN-04)
 
@@ -82,8 +81,8 @@ Lo que enseñan las plantillas mensual y anual, calculado en el servidor con las
 - `hoy` es la fecha de hoy del navegador: decide el horizonte (el final del mes siguiente) y lo que se proyecta después.
 - Lo realizado cuenta en el mes de su fecha de pago, lo pendiente en el de su vencimiento y lo proyectado como pendiente; los importes, en céntimos enteros.
 - Los parámetros se comprueban en este orden, cada uno una sola vez (repetido no vale), con un 400 VALIDATION: «El parámetro «year» debe ser un año entre 1900 y 2999.», «El parámetro «month» debe ser un mes entre 1 y 12.» y «El parámetro «hoy» debe ser una fecha AAAA-MM-DD.»
-- La web las pide con el backend .NET, que es el predeterminado; en el arranque explícito de Express las calcula en el navegador.
+- La web las pide siempre a la API (desde RET-04 no hay otro backend que las calcule en el navegador).
 
 ## Variables de entorno
 
-Están en el README, en «Cómo ejecutarla». La web usa `CUENTAS_API_URL` para sobrescribir el destino de Vite: por defecto `http://127.0.0.1:3201` con .NET y `http://127.0.0.1:3001` con Express.
+Están en el README, en «Cómo ejecutarla». La web usa `CUENTAS_API_URL` para sobrescribir el destino de Vite: por defecto `http://127.0.0.1:3201`.

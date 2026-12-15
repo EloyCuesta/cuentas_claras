@@ -1,45 +1,34 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
-  // .NET es el destino habitual. Un modo explícito mantiene ambos arranques reproducibles.
-  // CUENTAS_BACKEND solo elige el backend si el modo no lo fija.
-  const backend = mode === 'express' || mode === 'dotnet' ? mode
-    : process.env.CUENTAS_BACKEND === 'express' ? 'express' : 'dotnet'
+// Las peticiones a /api van a la API .NET (backend/) en 3201. Las pruebas en navegador lo cambian con CUENTAS_API_URL
+// para usar un servidor de pruebas.
+// xfwd: el proxy añade la IP real de cada dispositivo (X-Forwarded-For), y así el
+// límite de intentos del código de acceso no trata a todos los móviles como uno.
+const apiProxy = {
+  '/api': {
+    target: process.env.CUENTAS_API_URL ?? 'http://127.0.0.1:3201',
+    xfwd: true,
+  },
+}
 
-  // Las peticiones a /api van al servidor: Express (server/index.ts) en 3001 o .NET en 3201. Las pruebas en navegador
-  // lo cambian con CUENTAS_API_URL para usar un servidor de pruebas.
-  // xfwd: el proxy añade la IP real de cada dispositivo (X-Forwarded-For), y así el
-  // límite de intentos del código de acceso no trata a todos los móviles como uno.
-  const apiProxy = {
-    '/api': {
-      target: process.env.CUENTAS_API_URL ?? (backend === 'dotnet' ? 'http://127.0.0.1:3201' : 'http://127.0.0.1:3001'),
-      xfwd: true,
-    },
-  }
-
-  return {
-    plugins: [react()],
-    define: { __CUENTAS_BACKEND__: JSON.stringify(backend) },
-    // Rutas relativas: el resultado de "npm run build" funciona en cualquier carpeta del servidor.
-    base: './',
-    server: { proxy: apiProxy },
-    // El análisis de las capturas de un ticket va en un Web Worker de tipo módulo (src/features/tickets/ticketPlan.worker.ts).
-    worker: { format: 'es' },
-    preview: { proxy: apiProxy },
-    test: {
-      include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'ocr/**/*.test.ts', 'shared/**/*.test.ts', 'tests/**/*.test.ts', 'tools/**/*.test.ts'],
-      environment: 'node',
-      // IndexedDB en memoria para probar el almacenamiento del navegador sin navegador.
-      setupFiles: ['./src/test/setup.ts'],
-      // Las pruebas usan MySQL real con las CUENTAS_DB_* del entorno o, si faltan, de .env
-      // (solo esas variables; las bases son cuentas_test_*, nunca CUENTAS_DB_NAME).
-      env: loadEnv('test', process.cwd(), 'CUENTAS_DB_'),
-      // Crear y borrar una base MySQL por prueba tarda más que un archivo SQLite temporal.
-      testTimeout: 20_000,
-      hookTimeout: 30_000,
-    },
-  }
+export default defineConfig({
+  plugins: [react()],
+  // Rutas relativas: el resultado de "npm run build" funciona en cualquier carpeta del servidor.
+  base: './',
+  server: { proxy: apiProxy },
+  // El análisis de las capturas de un ticket va en un Web Worker de tipo módulo (src/features/tickets/ticketPlan.worker.ts).
+  worker: { format: 'es' },
+  preview: { proxy: apiProxy },
+  test: {
+    include: ['src/**/*.test.ts', 'ocr/**/*.test.ts', 'shared/**/*.test.ts', 'tests/**/*.test.ts', 'tools/**/*.test.ts'],
+    environment: 'node',
+    // IndexedDB en memoria para probar el almacenamiento del navegador sin navegador.
+    setupFiles: ['./src/test/setup.ts'],
+    // Ninguna usa MySQL desde RET-04 (las de la API son las de .NET); algunas arrancan procesos (el worker del OCR).
+    testTimeout: 20_000,
+    hookTimeout: 30_000,
+  },
 })

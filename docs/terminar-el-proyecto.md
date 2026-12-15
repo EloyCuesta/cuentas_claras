@@ -18,7 +18,7 @@ En la revisión, todo estaba `verificado` salvo dos tareas ([STATUS.md](migratio
 - **DATA-02**: la persona importa su copia real con el importador y revisa el informe. Un agente no la cierra con datos sintéticos. Se cerró el 25 de noviembre de 2026 sin importación: la copia SQLite solo tenía pruebas (registro, al final).
 - **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02. Sigue `en_curso`.
 
-.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico (PERSONA y CUT-FINAL) y retirar Express, que la persona decidió el 15 de diciembre (RET-01 a RET-04, con RET-01 a RET-03 hechas), más abajo.
+.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico (PERSONA y CUT-FINAL) y retirar Express, que la persona decidió el 15 de diciembre (RET-01 a RET-04, hechas), más abajo.
 
 ### El último push (`c622210`)
 Fusiona la rama de tickets (de `5695bfb` a `cbedcd6`) con `48093ae`:
@@ -61,7 +61,7 @@ Las 4 omitidas son `e2e/capturas-tickets.spec.ts`, dos pruebas por proyecto. Nec
    - `inflateSync` va sin `maxOutputLength`: una subida de 8 MB puede expandirse a varios GB en el hilo principal de Express.
    - La ruta de lectura de tickets es pública: no pide el código.
    - Un IHDR corto lanza una excepción en vez de devolver `null`.
-   - El decodificador se fía del IHDR que encuentra, no del que valida `server/modules/tickets/adapters/http/readTicketRequest.ts`.
+   - El decodificador se fía del IHDR que encuentra, no del que valida server/modules/tickets/adapters/http/readTicketRequest.ts.
 
 #### Fallos medios (con evidencia; confírmalos al arreglarlos)
 - **El análisis de solapes** (`src/features/tickets/TicketScanDialog.tsx`, `src/features/tickets/ticketImageAnalysis.ts`):
@@ -90,7 +90,7 @@ Las 4 omitidas son `e2e/capturas-tickets.spec.ts`, dos pruebas por proyecto. Nec
   - El comentario «Tres lecturas que coinciden» contradice el código, que pide dos.
 - **`looksLikeProduct` es de Lidl pero se aplica a todas las tiendas.** En un ticket pegado con minúsculas y el importe en la línea siguiente, se pierden el producto y su importe en `nonProducts`.
 - **Varios documentos prometen «dos lecturas que coinciden», y el código no lo exige con texto pegado ni con una banda vacía**: el README, `docs/glosario.md`, `shared/AGENTS.md` y `docs/decisiones.md`.
-- **Un test de la fusión se relajó**: la lectura real de los cupones pedía cantidad y precio exactos, y ahora solo que lo distinto quede marcado. `server/modules/tickets/AGENTS.md` dice que ningún cambio del lector puede empeorar una línea de las imágenes de prueba. Hay que reconciliar las dos reglas, o medir con el banco y decidir.
+- **Un test de la fusión se relajó**: la lectura real de los cupones pedía cantidad y precio exactos, y ahora solo que lo distinto quede marcado. server/modules/tickets/AGENTS.md dice que ningún cambio del lector puede empeorar una línea de las imágenes de prueba. Hay que reconciliar las dos reglas, o medir con el banco y decidir.
 - **El PNG se decodifica entero y de forma síncrona en Express**, hasta unos 131 MB por franja.
 
 #### Fallos menores
@@ -263,7 +263,7 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 | RET-01 | El OCR, fuera de `server/` | CUT-PREP | verificado |
 | RET-02 | Las pruebas, sin Express | RET-01 | verificado |
 | RET-03 | Lo que saben los módulos de Express, en la documentación de .NET | RET-02 | verificado |
-| RET-04 | Quitar Express, el importador y el esquema SQLite | RET-03 | pendiente |
+| RET-04 | Quitar Express, el importador y el esquema SQLite | RET-03 | verificado |
 | CUT-FINAL | Cambiar el arranque predeterminado a .NET y completar la validación del uso diario | RET-04 | en_curso |
 | UX-08 | La identidad Etiqueta colgante en todas las pantallas | RET-04 | pendiente |
 
@@ -316,7 +316,7 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
   - `looksLikeProduct` solo para Lidl;
   - la votación exige la lectura del texto (o conserva la marca «solo en la relectura») hasta medir con tickets reales;
   - el comentario «Tres lecturas» se corrige;
-  - el test relajado de los cupones se decide con el banco, y la regla de `server/modules/tickets/AGENTS.md` se ajusta a lo decidido.
+  - el test relajado de los cupones se decide con el banco, y la regla de server/modules/tickets/AGENTS.md se ajusta a lo decidido.
 - **Tres lecturas iguales y equivocadas** (hallado en FIX-01): con las imágenes que dibuja hoy `npm run generar:tickets`, «ZANAHORIA BOLSA» de grande/completa-400 sale 0,73 en el texto, en la banda y en la banda a 1,5×, y es 0,79. La línea no se marca; solo lo delatan el total y el desglose de IVA del grupo A.
   - Ya pasaba sin FIX-01: la tabla es idéntica con el código de partida.
   - La confianza de Tesseract en la palabra del importe es 52, pero no sirve sola: marcar por debajo de 55 costaría 32 líneas limpias y bien leídas del banco (hay limpias con 0, 3 u 8).
@@ -460,7 +460,7 @@ Solo con la confirmación de la persona. Los cuatro primeros puntos se hicieron 
 ### Retirar Express (RET-01 a RET-04)
 Decisiones de la persona, el 15 de diciembre de 2026:
 - **Express se quita entero**, sin esperar al recorrido en el móvil. La vuelta atrás es la etiqueta git `express-final`, en el último commit de main con Express, también en GitHub: `git checkout express-final` y `npm run dev:express`.
-- **Con él se van** el importador (`tools/importer/`), el esquema SQLite de antes (`tools/sqlite/`), `npm run importar:sqlite` y better-sqlite3. No hay datos SQLite que importar (DATA-02).
+- **Con él se van** el importador (tools/importer/), el esquema SQLite de antes (tools/sqlite/), `npm run importar:sqlite` y better-sqlite3. No hay datos SQLite que importar (DATA-02).
 - **`server/data/` no se toca**: está fuera de git y es de la persona. Si queda sola en el disco, la persona decide qué hacer con ella.
 - **El orden**: primero esto y después la identidad en todas las pantallas (UX-08), así cada cambio de pantalla se prueba solo contra .NET.
 
@@ -474,19 +474,19 @@ Las tareas:
   - .NET (`OcrWorkerSettings.DefaultScript` en `backend/src/CuentasClaras.Infrastructure/Tickets/NodeTicketReader.cs`), el banco (`tools/banco-tickets/medir.ts`) y Express, mientras exista, lo usan desde ahí;
   - lo que lee no cambia: el banco sintético da lo mismo que antes, y `npm run test:dotnet` y `npm run test:e2e` pasan.
 - **RET-02 · Las pruebas, sin Express**:
-  - los e2e, solo contra .NET: se quitan playwright.config.ts, e2e/prepareDatabase.ts, el reinicio por POST /api/test/reset y test:e2e:express, y los ayudantes de MySQL de `e2e/dotnet/` dejan de importar `server/common/mysql/`;
+  - los e2e, solo contra .NET: se quitan playwright.config.ts, e2e/prepareDatabase.ts, el reinicio por POST /api/test/reset y test:e2e:express, y los ayudantes de MySQL de `e2e/dotnet/` dejan de importar server/common/mysql/;
   - el corpus de reglas (`fixtures/migration/rules-tickets.json` y los demás): lo que solo tenía el servidor de Express (el dominio de tickets del servidor y la lectura de la petición) queda fijo y lo comprueba C#. Lo de `shared/` se sigue generando y comprobando en TypeScript y en C#.
 - **RET-03 · Lo que saben los módulos de Express, en la documentación de .NET**:
-  - lo que los AGENTS.md de `server/` y de `server/modules/` dicen y vale para .NET (casos de uso y rutas, reglas, trampas) pasa a `backend/`, a su AGENTS.md o a uno por módulo;
+  - lo que los AGENTS.md de `server/` y de server/modules/ dicen y vale para .NET (casos de uso y rutas, reglas, trampas) pasa a `backend/`, a su AGENTS.md o a uno por módulo;
   - `docs/arquitectura.md` describe .NET, sin repetir `docs/migration/ARCHITECTURE.md`;
   - `tests/docs.test.ts` comprueba los AGENTS.md de los módulos de .NET.
 - **RET-04 · Quitar Express, el importador y el esquema SQLite**:
-  - `server/` (salvo `server/data/`, fuera de git), `tools/importer/` y `tools/sqlite/`;
+  - `server/` (salvo `server/data/`, fuera de git), tools/importer/ y tools/sqlite/;
   - los scripts `*:express` e `importar:sqlite`, y el modo express de Vite;
   - las dependencias que queden sin uso: express y better-sqlite3, y lo que solo usaban ellos. mysql2 pasa a desarrollo si solo lo usan los e2e;
   - `tests/architecture.test.ts`, sin las reglas de `server/`;
   - la documentación: AGENTS.md (el mapa, «Si vas a tocar…», las reglas y los comandos), README, `docs/`, `docs/migration/` y `.claude/`. Las rutas que dejen de existir se escriben sin comillas invertidas, también en los registros (`tests/docs.test.ts`);
-  - en STATUS, el registro de la retirada. CUT-01 sigue `en_curso` hasta el recorrido de la persona en el móvil.
+  - en STATUS, el registro de la retirada. CUT-01 sigue `en_curso` hasta la confirmación de la persona (CUT-FINAL); el recorrido en el móvil salió del plan con PERSONA.
 
 ### UX-08 · La identidad en todas las pantallas
 La persona quiere la Etiqueta colgante (`docs/frontend.md`, «Estilos») en todas las pantallas, no solo en las listas donde ya está:
@@ -652,7 +652,7 @@ Plantilla:
       - solo se unen capturas con el texto del mismo color;
       - fuera `review.sections`, `.ticket-group*` y `.ticket-image-options`;
       - el banco cuenta una línea de más sin marcar como «mal sin marcar», y su carpeta privada nunca cae dentro del repositorio.
-    - **El test de los cupones**: lo distinto, marcado, y como mucho una línea (la 1.ª «INSTANT NOODLES», que pierde «2 × 0,65» pero queda marcada). La regla de `server/modules/tickets/AGENTS.md` dice ahora que ninguna cifra quede mal sin marcar y que las limpias del banco no bajen (`docs/decisiones.md`).
+    - **El test de los cupones**: lo distinto, marcado, y como mucho una línea (la 1.ª «INSTANT NOODLES», que pierde «2 × 0,65» pero queda marcada). La regla de server/modules/tickets/AGENTS.md dice ahora que ninguna cifra quede mal sin marcar y que las limpias del banco no bajen (`docs/decisiones.md`).
   - **Textos** nuevos: «Sí, es …», «Se parece a tu producto … ¿Es el mismo?», «Falta la tienda», «Comprobando si las capturas se solapan…», «Reducir», los avisos de capturas que no se pueden unir o repetidas, y los errores de la cabecera junto a su campo. «Por qué» pasa de `<details>` a un botón con `aria-expanded`. Ningún texto de antes cambia de nombre.
   - **Números**:
 
@@ -669,7 +669,7 @@ Plantilla:
     - La zanahoria pasa a «mal marcada».
     - **Las 4 limpias de menos no cumplen la aceptación («no peor que 629»)**. Son el mismo caso: el texto lee «3,9», «1,9» o «1559:B» y solo las dos lecturas de la banda dan el importe, que es correcto. Es la regla que pedía esta tarea («la votación exige la lectura del texto, o conserva la marca»): quedan «bien marcadas» y piden un toque. Se eligió la seguridad (ninguna cifra mal sin marcar) frente a la cifra; si con tickets reales las dos lecturas de la banda resultan fiables, basta quitar `textToken !== null` de `voted` en TypeScript y en C#.
   - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome 158 con CUENTAS_E2E_CHANNEL=chrome; Node 24.13.0; .NET SDK 10.0.102):
-    - `npm run check`: tipos correctos; oxlint con 1 aviso (antes 2); Vitest 1629/1629 (en una pasada, un `fetch failed` intermitente en `server/app.test.ts`, que no toca esta tarea; repetido, 10/10 y la suite entera en verde);
+    - `npm run check`: tipos correctos; oxlint con 1 aviso (antes 2); Vitest 1629/1629 (en una pasada, un `fetch failed` intermitente en server/app.test.ts, que no toca esta tarea; repetido, 10/10 y la suite entera en verde);
     - `npm run build`: correcto;
     - `npm run test:e2e`: 74 pasan y 4 se omiten;
     - `npm run build:dotnet`: 0 avisos y 0 errores; `npm run test:dotnet`: 2286/2286;
@@ -1113,7 +1113,7 @@ Plantilla:
   - **Qué se mueve** (con git mv, sin cambiar el código del lector): el worker, el lector Tesseract, la columna de importes, el PNG y imageInfo, con sus tres archivos de pruebas. `ocr/index.ts` da `createTesseractReader`, `imageInfo` e IMAGE_LIMITS. El lector devuelve OcrReader, el mismo contrato que el puerto TicketReader de Express, escrito en `ocr/` para no depender del servidor.
   - **Quién lo usa desde ahí**: .NET (`OcrWorkerSettings.DefaultScript` es `ocr/ocrWorker.ts`), el banco (`tools/banco-tickets/medir.ts`), el corpus de la lectura (`tests/ticketReadRules.ts`) y Express (el index.ts del módulo tickets y readTicketRequest.ts, por `ocr/index.ts`).
   - **Reglas nuevas** (`tests/architecture.test.ts`): ocr/ solo importa su carpeta, `shared/` y librerías; desde fuera, solo `ocr/index.ts`; la web no lo importa; y NodeTicketReader busca el worker en `ocr/ocrWorker.ts`. `tests/docs.test.ts` comprueba `ocr/AGENTS.md`. TypeScript lo comprueba `tsconfig.ocr.json`, y Vitest, `ocr/**/*.test.ts`.
-  - **Hallazgo**: el OCR real de las imágenes de `fixtures/tickets/` sigue en `server/modules/tickets/tickets.test.ts`, porque prueba también la API de Express. RET-04 tiene que traerlo a `ocr/` antes de borrar `server/` (anotado en `ocr/AGENTS.md`).
+  - **Hallazgo**: el OCR real de las imágenes de `fixtures/tickets/` sigue en server/modules/tickets/tickets.test.ts, porque prueba también la API de Express. RET-04 tiene que traerlo a `ocr/` antes de borrar `server/` (anotado en `ocr/AGENTS.md`).
   - **Documentación**: AGENTS.md (el mapa y «Si vas a tocar…»), los AGENTS.md de `server/`, del módulo tickets y del banco, README, `docs/arquitectura.md`, `docs/decisiones.md`, `docs/glosario.md`, `docs/pruebas.md` y `docs/migration/`. En los registros, las rutas antiguas van sin comillas invertidas.
   - **Números**: Vitest 1640/1640 en 59 archivos antes y después (las pruebas cambian de carpeta, no de número). .NET 2294/2294. El banco sintético, igual antes (una copia limpia de `2878e70`) y después, con las imágenes generadas en este equipo: 625 de 696 líneas limpias (90 %), 0 cifras mal sin marcar, 0 productos perdidos y 0 de sobra en los 18 casos; solo cambian los segundos.
   - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome con CUENTAS_E2E_CHANNEL=chrome, porque el Chromium de Playwright no está instalado en esta copia; .NET SDK 10.0.102): `npm run check` (tipos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1640/1640); `npm run build`; `npm run build:dotnet` (0 errores) y `npm run test:dotnet` (2294/2294, con las de la categoría Ocr, que lanzan el worker desde `ocr/`); `npm run test:e2e` (98 correctas y 6 omitidas) y `npm run test:e2e:express` (92 correctas y 6 omitidas); `npm run generar:tickets` y `npm run medir:tickets -- --solo-sinteticos`. Las imágenes del banco que regenera `generar:tickets` se devolvieron a git.
@@ -1121,7 +1121,7 @@ Plantilla:
   - **Siguiente**: RET-02.
 - **RET-02 · 15 de diciembre de 2026 · base `c7240fd`**, en la rama claude/cuentas-claras-siguiente-tarea-be03bf:
   - **Alcance**: las pruebas dejan de depender de Express. No cambia la API, ni lo que ve la persona, ni las reglas de datos; Express sigue arrancando con `npm run dev:express` hasta RET-04.
-  - **Los e2e, solo contra .NET**: se quitan playwright.config.ts, e2e/prepareDatabase.ts y `test:e2e:express`. `resetDatabase` (`e2e/auth.ts`) vacía siempre la base del ensayo con SQL directo; ya no llama a POST /api/test/reset, y sobran `againstDotnet()` y CUENTAS_E2E_BACKEND. `e2e/dotnet/database.ts` lee las `CUENTAS_DB_*` por su cuenta, sin `server/common/mysql/`. La ruta de reinicio sigue en Express (y en su contrato `http-testing.json`, que .NET usa para sus categorías) hasta que RET-04 borre `server/`.
+  - **Los e2e, solo contra .NET**: se quitan playwright.config.ts, e2e/prepareDatabase.ts y `test:e2e:express`. `resetDatabase` (`e2e/auth.ts`) vacía siempre la base del ensayo con SQL directo; ya no llama a POST /api/test/reset, y sobran `againstDotnet()` y CUENTAS_E2E_BACKEND. `e2e/dotnet/database.ts` lee las `CUENTAS_DB_*` por su cuenta, sin server/common/mysql/. La ruta de reinicio sigue en Express (y en su contrato `http-testing.json`, que .NET usa para sus categorías) hasta que RET-04 borre `server/`.
   - **Antes de quitarlas**: la configuración de Express listaba 98 e2e (5 archivos × escritorio y móvil); la de .NET lista 104, los mismos 5 archivos en app-escritorio y app-movil más el acceso y `e2e/dotnet/app/`. Ninguna se pierde.
   - **El corpus**: los 51 casos del dominio de tickets de Express en `fixtures/migration/rules-tickets.json` (compra, identidad y huellas, historial) y los 51 de readTicketRequest en `fixtures/migration/rules-ticket-read.json` quedan fijos: TypeScript ya no los ejecuta y los comprueba C# (TicketRulesCorpusTests y TicketReadCorpusTests, que ya cubrían todas sus operaciones). Los generadores copian su resultado del corpus guardado y fallan si cambia su entrada; con el código de ahora reproducen los dos corpus sin ningún cambio. Lo de `shared/` y `ocr/` se sigue generando y comprobando en TypeScript y en C#.
   - **Regla nueva** (`tests/architecture.test.ts`): `e2e/`, `tests/` y `playwright.dotnet.config.ts` no importan nada de `server/`, y playwright.config.ts no existe.
@@ -1136,9 +1136,22 @@ Plantilla:
   - **`backend/AGENTS.md`** se queda con el host (128 → 95 líneas): composición, transporte, MySQL, lo común y un índice de los módulos.
   - **`docs/arquitectura.md`** describe .NET: la vista general, una petición de principio a fin (AdjustItem), cómo se hablan los módulos (IPantryCatalog e IPantryPurchaseHistory), las transacciones, la composición, recetas y las reglas del código TypeScript. Las capas y los límites con sus razones siguen solo en `docs/migration/ARCHITECTURE.md`. Lo de Express queda en una sección «Express, hasta RET-04», porque `tests/architecture.test.ts` aún vigila sus reglas.
   - **`tests/docs.test.ts`**: los módulos de .NET son zonas (su AGENTS.md y su CLAUDE.md, la plantilla y las 200 líneas), la tabla «Si vas a tocar… lee…» los nombra, y una prueba nueva exige que cada clase pública de `backend/src/CuentasClaras.Application/<Módulo>/` (36 hoy) aparezca en la tabla «Casos de uso y rutas» de su módulo.
-  - **Más documentación**: AGENTS.md (el mapa, que no nombraba `backend/`, la tabla y la plantilla), README, `docs/migration/ARCHITECTURE.md`, y `server/AGENTS.md` y los de sus módulos, que ahora dicen que son la vuelta atrás y enlazan los de .NET.
+  - **Más documentación**: AGENTS.md (el mapa, que no nombraba `backend/`, la tabla y la plantilla), README, `docs/migration/ARCHITECTURE.md`, y server/AGENTS.md y los de sus módulos, que ahora dicen que son la vuelta atrás y enlazan los de .NET.
   - **Números**: Vitest 1542/1542 en 59 archivos (1541 antes; +1, la prueba nueva de los casos de uso). .NET 2294/2294, sin cambios.
   - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome): `npm run check` (tipos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1542/1542 en 59 archivos (1541 antes; +1, la prueba nueva de los casos de uso)); `npm run build:dotnet` y `npm run test:dotnet` (2294/2294); `npm run test:e2e` (98 pasan y 6 se saltan, como antes).
   - **Sin comprobar**: nada de la persona; esta tarea no toca el uso diario.
   - **Decisión de la persona**, el mismo día: quitar PERSONA del plan (el móvil físico, las suites en su MySQL y las capturas reales). CUT-FINAL ya solo depende de RET-04.
   - **Siguiente**: RET-04.
+- **RET-04 · 15 de diciembre de 2026 · base `0c16774`**, en la rama claude/cuentas-claras-siguiente-tarea-be03bf:
+  - **Quitado**: server/ entero salvo `server/data/` (su .gitkeep sigue en git para que actualizar main no toque esa carpeta; lo de dentro, fuera de git, no se ha tocado), tools/importer/, tools/sqlite/, tsconfig.server.json, los scripts `dev:express`, `dev:express:api`, `dev:express:web`, `server:express`, `build:web:express`, `preview:express` e `importar:sqlite`, el modo express de Vite y la bandera `__CUENTAS_BACKEND__` (src/env.d.ts).
+  - **Dependencias**: fuera express, @types/express, better-sqlite3 y @types/better-sqlite3 (npm quita 107 paquetes del lock). mysql2 pasa a desarrollo: solo lo usa `e2e/dotnet/database.ts`. Ninguna nueva.
+  - **Antes de borrar las pruebas de Express**: lo que probaban de la API ya lo tenía .NET (los corpus HTTP, TicketSaveHttpTests con la atomicidad de ticketAtomicity.test.ts, el arranque, MySQL, las huellas golden). Lo único que no: el OCR real de los tickets de `fixtures/tickets/`, que pasa a `ocr/realTickets.test.ts` (3 pruebas, sin cambios).
+  - **La web**: `src/features/finance/useSummaryView.ts` pide siempre los resúmenes a la API, que es lo que ya hacía con .NET; la rama que los calculaba en el navegador era solo de Express. Lo que ve la persona no cambia (los e2e de Resumen pasan igual).
+  - **Vitest ya no usa MySQL**: `vite.config.ts` deja de cargar las `CUENTAS_DB_*`; `npm run check` pasa sin ellas.
+  - **`tests/architecture.test.ts`**: sin las reglas de server/; comprueba que no vuelven server/, el importador, el esquema SQLite, sus scripts y dependencias, que mysql2 solo está en los e2e y los scripts de .NET. **`tests/docs.test.ts`**: los módulos son solo los de .NET, con la sección «API pública».
+  - **Documentación**: AGENTS.md (mapa, «Si vas a tocar…», reglas y comandos), README (sin el arranque de Express ni el importador, con cómo volver a `express-final`), `docs/arquitectura.md`, `docs/pruebas.md`, `docs/api.md` (sin POST /api/test/reset, que era de Express), `docs/base-de-datos.md`, `docs/convenciones.md`, `docs/frontend.md`, `docs/decisiones.md`, `docs/migration/DATA.md`, las reglas de `.claude/rules/` (ahora sobre las carpetas de .NET), y los AGENTS.md de backend, ocr, database, shared, src, las features y el banco. En los registros, las rutas que ya no existen van sin comillas invertidas.
+  - **Números**: Vitest 1542 → 1371 en 43 archivos (antes 59): fuera las pruebas de server/, del importador y del esquema SQLite; +3 del OCR real en ocr/. .NET 2294/2294, sin cambios. e2e 98 pasan y 6 se saltan, como antes.
+  - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome): `npm run check` sin las `CUENTAS_DB_*` (tipos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1371); `npm run build`; `npm run build:dotnet` (0 avisos, 0 errores) y `npm run test:dotnet` (2294); `npm run test:e2e` (98 y 6 saltadas).
+  - **Sin cambiar**: el código de .NET, la API, los textos, las migraciones de MySQL y los datos. 38 archivos C# siguen citando en comentarios el archivo de Express del que salieron; es historia y no se ha tocado.
+  - **Sin comprobar**: `npm run medir:tickets` (no lo toca este cambio; tsc y oxlint pasan sobre el banco).
+  - **Siguiente**: CUT-FINAL, solo con la confirmación de la persona; después, UX-08.

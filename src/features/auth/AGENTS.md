@@ -1,6 +1,6 @@
 # Feature auth — Código de acceso
 
-> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/` y `src/ui/`. Lo usan: `src/main.tsx` (AuthProvider), `src/Root.tsx` (useAuth), `src/GuestApp.tsx` (LoginDialog) y la feature finance (SessionPanel, en Ajustes). En el servidor es el módulo auth (`server/modules/auth/`).
+> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/` y `src/ui/`. Lo usan: `src/main.tsx` (AuthProvider), `src/Root.tsx` (useAuth), `src/GuestApp.tsx` (LoginDialog) y la feature finance (SessionPanel, en Ajustes). En el servidor es el módulo auth (server/modules/auth/).
 
 ## Qué ve la persona
 Sin el código, «Tengo el código» en la barra de la Despensa, que abre el formulario «Código de acceso». Con el código, toda la app; en *Ajustes › Sesión*, «Cerrar sesión». Si la sesión caduca o el servidor se reinicia mientras se usa la app, vuelve a la Despensa con un aviso.
@@ -25,7 +25,7 @@ Los e2e buscan por estos textos; no los cambies sin cambiar el test:
 - en Ajustes, el botón «Cerrar sesión», y el aviso «La sesión ha terminado. Escribe el código otra vez para ver tus cuentas.».
 
 ## Pruebas
-Sin tests unitarios propios: se prueba en el navegador (`e2e/despensa.spec.ts`: entrar, cerrar sesión, sesión caducada) y en el servidor (`server/modules/auth/auth.test.ts`). Solo esas e2e: `npx playwright test --config playwright.dotnet.config.ts e2e/despensa.spec.ts --project=app-escritorio`.
+Sin tests unitarios propios: se prueba en el navegador (`e2e/despensa.spec.ts`: entrar, cerrar sesión, sesión caducada) y en la API (`backend/tests/CuentasClaras.Tests/AuthTests.cs` y `backend/tests/CuentasClaras.Tests/HttpTests.cs`). Solo esas e2e: `npx playwright test --config playwright.dotnet.config.ts e2e/despensa.spec.ts --project=app-escritorio`.
 
 ## Trampas
 - AuthProvider lleva una «generación»: una respuesta que llega tarde de /auth/me no puede devolver el modo administrador después de cerrar sesión o de un 401.
@@ -34,4 +34,4 @@ Sin tests unitarios propios: se prueba en el navegador (`e2e/despensa.spec.ts`: 
 
 ## Si cambias esta pantalla
 - Textos o roles: los e2e de `e2e/despensa.spec.ts`.
-- Rutas o respuestas de /api/auth: también `server/modules/auth/` y `docs/api.md`.
+- Rutas o respuestas de /api/auth: también `backend/src/CuentasClaras.Application/Auth/` y `docs/api.md`.
