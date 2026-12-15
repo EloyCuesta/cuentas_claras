@@ -1,5 +1,10 @@
 {
   "permissions": {
-    "deny": ["Read(./server/data/**/*)", "Read(./.env)"]
+    "deny": [
+      "Read(./server/data/**/*)",
+      "Read(./.env)",
+      "Read(//c/tickets-privados/**)",
+      "Read(~/tickets-privados/**)"
+    ]
   }
 }
