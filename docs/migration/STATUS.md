@@ -77,7 +77,7 @@ La fase MYSQL cambia el motor antes que el backend: Express pasa de SQLite a MyS
 | Copia SQLite real | No hay: el 25 de noviembre la persona confirmó que la copia de antes solo tenía pruebas | — |
 | Equivalencia de la importación real | No aplica: no hay datos reales que importar (DATA-02, cerrada sin importación) | — |
 | Recuperación completa de MySQL | Con mysqldump, comprobada en Linux con datos sintéticos (registro MYSQL-03) y en Windows con MySQL 8.4.13 (registro «Ensayo técnico del corte»: las 14 tablas iguales y los dos backends sobre la copia); Data Export de Workbench sin probar | Una copia de la instalación recuperada en otra base y comparada (`CHECKSUM TABLE` de las 14 tablas) |
-| Cambio del backend usado a diario | El código ya arranca .NET por defecto y conserva Express como vuelta atrás. No consta un recorrido desde el móvil físico sobre la instalación diaria | Confirmar ese recorrido antes de marcar CUT-01 verificado |
+| Cambio del backend usado a diario | El código ya arranca .NET por defecto y conserva Express como vuelta atrás. El 15 de diciembre la persona dio por buena la copia del 14 y decidió quitar Express entero, con el importador y el esquema SQLite (RET-01 a RET-04 de [terminar-el-proyecto.md](../terminar-el-proyecto.md)); la vuelta atrás pasa a ser la etiqueta git `express-final`. No consta un recorrido desde el móvil físico sobre la instalación diaria | Confirmar ese recorrido y terminar RET-04 antes de marcar CUT-01 verificado |
 
 ## Verificaciones según el tipo de cambio
 
