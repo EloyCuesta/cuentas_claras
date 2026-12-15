@@ -18,7 +18,7 @@ En la revisión, todo estaba `verificado` salvo dos tareas ([STATUS.md](migratio
 - **DATA-02**: la persona importa su copia real con el importador y revisa el informe. Un agente no la cierra con datos sintéticos. Se cerró el 25 de noviembre de 2026 sin importación: la copia SQLite solo tenía pruebas (registro, al final).
 - **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02. Sigue `en_curso`.
 
-.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico (PERSONA y CUT-FINAL) y retirar Express, que la persona decidió el 15 de diciembre (RET-01 a RET-04, con RET-01 y RET-02 hechas), más abajo.
+.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico (PERSONA y CUT-FINAL) y retirar Express, que la persona decidió el 15 de diciembre (RET-01 a RET-04, con RET-01 a RET-03 hechas), más abajo.
 
 ### El último push (`c622210`)
 Fusiona la rama de tickets (de `5695bfb` a `cbedcd6`) con `48093ae`:
@@ -260,12 +260,11 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 | UX-06 | Carga y peso | UX-00 | verificado |
 | UX-07 | Cierre de la interfaz | UX-01 … UX-06 | verificado |
 | CUT-PREP | Preparar el corte sin cambiar el uso diario | — | verificado |
-| PERSONA | Pasos que solo hace la persona | CUT-PREP | en_curso |
 | RET-01 | El OCR, fuera de `server/` | CUT-PREP | verificado |
 | RET-02 | Las pruebas, sin Express | RET-01 | verificado |
-| RET-03 | Lo que saben los módulos de Express, en la documentación de .NET | RET-02 | pendiente |
+| RET-03 | Lo que saben los módulos de Express, en la documentación de .NET | RET-02 | verificado |
 | RET-04 | Quitar Express, el importador y el esquema SQLite | RET-03 | pendiente |
-| CUT-FINAL | Cambiar el arranque predeterminado a .NET y completar la validación del uso diario | PERSONA, RET-04 | en_curso |
+| CUT-FINAL | Cambiar el arranque predeterminado a .NET y completar la validación del uso diario | RET-04 | en_curso |
 | UX-08 | La identidad Etiqueta colgante en todas las pantallas | RET-04 | pendiente |
 
 ### FIX-01 · Los cuatro fallos graves
@@ -446,13 +445,8 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 - **El README**: los pasos del corte, para la persona, sin PowerShell obligatorio, y la vuelta atrás.
 - **En STATUS**: CUT-01 pasa a `en_curso`, nunca a `verificado`.
 
-### PERSONA · Lo que solo hace la persona
-1. **DATA-02**: importar la copia real con «Pasar los datos de SQLite a MySQL» del README y `docs/migration/DATA.md`, y revisar el informe. Si no hay copia SQLite que importar, decidir y dejar escrito cómo se cierra DATA-02. **Hecho el 25 de noviembre de 2026**: la copia solo tenía pruebas, así que DATA-02 se cierra sin importación y la instalación empieza vacía en MySQL.
-2. **La copia**: hacer una copia completa (`mysqldump`), restaurarla en una base de prueba y comparar con `CHECKSUM TABLE`. El 14 de diciembre de 2026, con su autorización, se restauró una copia consistente de la instalación en otra base de su MySQL 8.0.36, y las 14 tablas coincidieron (registro en STATUS). **Hecho**: el 15 de diciembre de 2026 la persona dio esa copia por buena para este paso.
-3. **Probar .NET**: arrancarlo sobre `cuentas_claras` con `npm run dev`, que desde el 14 de diciembre arranca .NET, y recorrer la app en el ordenador y en el móvil. El 14 de diciembre se probó en el ordenador sobre la copia restaurada: las mismas lecturas en los dos backends, el acceso y los resúmenes. Falta el recorrido en el móvil físico por la red de casa.
-4. **Las pruebas en su MySQL**: repetir las suites en su MySQL 8.0.36 con su usuario de pruebas.
-5. **Las capturas reales**: dárselas al banco y a `e2e/capturas-tickets.spec.ts` (`CUENTAS_CAPTURAS_DIR`), sin subirlas al repositorio.
-6. **Decirle al agente** que ya está, con la fecha y los resultados.
+### PERSONA · Quitada
+El 15 de diciembre de 2026 la persona decidió quitar del plan los pasos que solo hacía ella. Se hicieron DATA-02 (cerrada sin importación el 25 de noviembre, porque la copia SQLite solo tenía pruebas) y la copia comprobada (la restauración del 14 de diciembre, con las 14 tablas iguales). No se harán: el recorrido en el móvil físico por la red de casa, repetir las suites en su MySQL 8.0.36 ni dar capturas reales al banco. Por eso ninguna tarea depende de PERSONA, y el uso en el móvil físico queda sin comprobar por un agente.
 
 ### CUT-FINAL · Cambiar el uso diario a .NET
 Solo con la confirmación de la persona. Los cuatro primeros puntos se hicieron el 14 de diciembre de 2026, con su autorización (`01b6564`):
@@ -461,7 +455,7 @@ Solo con la confirmación de la persona. Los cuatro primeros puntos se hicieron 
 - **Los e2e** van solo contra .NET. Hecho (contra Express, hasta RET-02).
 - **Documentación**: la del uso diario (README, `docs/arquitectura.md`, `docs/pruebas.md` y `backend/AGENTS.md`). Hecho.
 - **Retirar** solo lo que ya no tenga ninguna dependencia. La persona decidió quitar Express entero: RET-01 a RET-04, abajo.
-- **STATUS**: CUT-01 pasa a `verificado` solo con la evidencia de la persona (el recorrido en el móvil físico) y con RET-04 hecha. Pendiente.
+- **STATUS**: CUT-01 pasa a `verificado` con RET-04 hecha y la confirmación de la persona. Sin el recorrido en el móvil físico, que la persona quitó del plan el 15 de diciembre (PERSONA, arriba). Pendiente.
 
 ### Retirar Express (RET-01 a RET-04)
 Decisiones de la persona, el 15 de diciembre de 2026:
@@ -1136,3 +1130,15 @@ Plantilla:
   - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome con CUENTAS_E2E_CHANNEL=chrome; .NET SDK 10.0.102): `npm run check` (tipos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1541/1541); `npm run build`; `npm run build:dotnet` (0 errores) y `npm run test:dotnet` (2294/2294); `npm run test:e2e` (98 correctas y 6 omitidas, como antes); `npx tsx tests/generateTicketRules.ts` y `npx tsx tests/generateTicketReadRules.ts` (0 casos cambiados).
   - **Sin comprobar**: nada de la persona; esta tarea no toca el uso diario.
   - **Siguiente**: RET-03.
+- **RET-03 · 15 de diciembre de 2026 · base `8d4c92e`**, en la rama claude/cuentas-claras-siguiente-tarea-be03bf:
+  - **Alcance**: solo documentación y su prueba. No cambia código, API, interfaz ni datos.
+  - **Un AGENTS.md por módulo de .NET**, con su CLAUDE.md, junto a sus casos de uso: `backend/src/CuentasClaras.Application/Auth/AGENTS.md`, `backend/src/CuentasClaras.Application/Finance/AGENTS.md`, `backend/src/CuentasClaras.Application/Health/AGENTS.md`, `backend/src/CuentasClaras.Application/Pantry/AGENTS.md` y `backend/src/CuentasClaras.Application/Tickets/AGENTS.md`. Siguen la plantilla de los módulos, con «API pública» (las carpetas del módulo en cada proyecto) en lugar de «API pública (index.ts)». Traen de los de Express lo que vale para .NET (rutas, errores, reglas, datos, trampas) y de `backend/AGENTS.md` la tabla de rutas y las pruebas de cada módulo, comprobado contra el código C#: los límites de TicketReadRequest, las rutas de ApiRouter, CreateWithDatabase y la unidad de trabajo.
+  - **`backend/AGENTS.md`** se queda con el host (128 → 95 líneas): composición, transporte, MySQL, lo común y un índice de los módulos.
+  - **`docs/arquitectura.md`** describe .NET: la vista general, una petición de principio a fin (AdjustItem), cómo se hablan los módulos (IPantryCatalog e IPantryPurchaseHistory), las transacciones, la composición, recetas y las reglas del código TypeScript. Las capas y los límites con sus razones siguen solo en `docs/migration/ARCHITECTURE.md`. Lo de Express queda en una sección «Express, hasta RET-04», porque `tests/architecture.test.ts` aún vigila sus reglas.
+  - **`tests/docs.test.ts`**: los módulos de .NET son zonas (su AGENTS.md y su CLAUDE.md, la plantilla y las 200 líneas), la tabla «Si vas a tocar… lee…» los nombra, y una prueba nueva exige que cada clase pública de `backend/src/CuentasClaras.Application/<Módulo>/` (36 hoy) aparezca en la tabla «Casos de uso y rutas» de su módulo.
+  - **Más documentación**: AGENTS.md (el mapa, que no nombraba `backend/`, la tabla y la plantilla), README, `docs/migration/ARCHITECTURE.md`, y `server/AGENTS.md` y los de sus módulos, que ahora dicen que son la vuelta atrás y enlazan los de .NET.
+  - **Números**: Vitest 1542/1542 en 59 archivos (1541 antes; +1, la prueba nueva de los casos de uso). .NET 2294/2294, sin cambios.
+  - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome): `npm run check` (tipos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1542/1542 en 59 archivos (1541 antes; +1, la prueba nueva de los casos de uso)); `npm run build:dotnet` y `npm run test:dotnet` (2294/2294); `npm run test:e2e` (98 pasan y 6 se saltan, como antes).
+  - **Sin comprobar**: nada de la persona; esta tarea no toca el uso diario.
+  - **Decisión de la persona**, el mismo día: quitar PERSONA del plan (el móvil físico, las suites en su MySQL y las capturas reales). CUT-FINAL ya solo depende de RET-04.
+  - **Siguiente**: RET-04.

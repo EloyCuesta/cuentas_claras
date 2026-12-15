@@ -1,6 +1,8 @@
 # server/ — El servidor
 
-> Lee antes: /AGENTS.md. Después, el AGENTS.md del módulo que vas a tocar y `docs/arquitectura.md`.
+> Lee antes: /AGENTS.md. Después, el AGENTS.md del módulo que vas a tocar y `docs/arquitectura.md` («Express, hasta RET-04»).
+>
+> Express es la vuelta atrás hasta RET-04. Lo que vale para el backend por defecto está en `backend/AGENTS.md` y en los AGENTS.md de sus módulos (`backend/src/CuentasClaras.Application/<Módulo>/`).
 
 Node.js con Express 5 y mysql2, ejecutado con tsx (sin compilar). Es la API REST (`/api`) sobre una base de datos MySQL de este equipo (MySQL Server 8.4, la base `cuentas_claras`).
 

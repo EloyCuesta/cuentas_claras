@@ -1,6 +1,6 @@
 # Estado y tareas de la migración
 
-Última actualización: 15 de diciembre de 2026 (el resumen, al día con el corte técnico del 14 de diciembre; solo documentación). El arranque predeterminado del repositorio usa .NET; la comprobación de uso diario en el móvil físico sigue pendiente. Los registros anteriores se conservan como evidencia histórica.
+Última actualización: 15 de diciembre de 2026 (el resumen, al día con el corte técnico del 14 de diciembre; solo documentación). El arranque predeterminado del repositorio usa .NET; la persona quitó del plan la comprobación en el móvil físico (15 de diciembre). Los registros anteriores se conservan como evidencia histórica.
 
 ## Estado comprobado
 
@@ -77,7 +77,7 @@ La fase MYSQL cambia el motor antes que el backend: Express pasa de SQLite a MyS
 | Copia SQLite real | No hay: el 25 de noviembre la persona confirmó que la copia de antes solo tenía pruebas | — |
 | Equivalencia de la importación real | No aplica: no hay datos reales que importar (DATA-02, cerrada sin importación) | — |
 | Recuperación completa de MySQL | Con mysqldump, comprobada en Linux con datos sintéticos (registro MYSQL-03) y en Windows con MySQL 8.4.13 (registro «Ensayo técnico del corte»: las 14 tablas iguales y los dos backends sobre la copia); Data Export de Workbench sin probar | Una copia de la instalación recuperada en otra base y comparada (`CHECKSUM TABLE` de las 14 tablas) |
-| Cambio del backend usado a diario | El código ya arranca .NET por defecto y conserva Express como vuelta atrás. El 15 de diciembre la persona dio por buena la copia del 14 y decidió quitar Express entero, con el importador y el esquema SQLite (RET-01 a RET-04 de [terminar-el-proyecto.md](../terminar-el-proyecto.md)); la vuelta atrás pasa a ser la etiqueta git `express-final`. No consta un recorrido desde el móvil físico sobre la instalación diaria | Confirmar ese recorrido y terminar RET-04 antes de marcar CUT-01 verificado |
+| Cambio del backend usado a diario | El código ya arranca .NET por defecto y conserva Express como vuelta atrás. El 15 de diciembre la persona dio por buena la copia del 14 y decidió quitar Express entero, con el importador y el esquema SQLite (RET-01 a RET-04 de [terminar-el-proyecto.md](../terminar-el-proyecto.md)); la vuelta atrás pasa a ser la etiqueta git `express-final`. No consta un recorrido desde el móvil físico: la persona lo quitó del plan el 15 de diciembre | Terminar RET-04 y la confirmación de la persona antes de marcar CUT-01 verificado |
 
 ## Verificaciones según el tipo de cambio
 
@@ -742,6 +742,15 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
 - Contratos: ningún archivo de `fixtures/migration/` cambia. Los casos del dominio de tickets y de readTicketRequest, que eran de Express, quedan fijos en `rules-tickets.json` y `rules-ticket-read.json` y los comprueba solo C#; los generadores los reproducen igual.
 - Comandos, en Windows con el MySQL 8.4.13 de ensayo: `npm run build:dotnet` (0 errores), `npm run test:dotnet` (2294/2294), `npm run check` (Vitest 1541/1541; antes 1640, por los 102 casos que ahora solo comprueba C#), `npm run build` y `npm run test:e2e` (98 correctas y 6 omitidas, como antes), con Chrome.
 - Sigue pendiente: RET-03, RET-04 y el recorrido de la persona en el móvil físico. CUT-01 sigue `en_curso`.
+
+### RET-03 — la documentación de los módulos, en .NET, 15 de diciembre de 2026 (no es un ID de la migración; CUT-01 en curso)
+
+- Base: main `8d4c92e`. Tarea de [terminar-el-proyecto.md](../terminar-el-proyecto.md), con su registro.
+- Cada módulo de .NET tiene su AGENTS.md en `backend/src/CuentasClaras.Application/<Módulo>/`, con lo que sabían los de Express y vale para .NET; `backend/AGENTS.md` se queda con el host, y [la arquitectura](../arquitectura.md) describe .NET. `tests/docs.test.ts` comprueba los módulos de .NET y que nombran sus 36 casos de uso.
+- Contratos, código y datos: sin cambios.
+- Comandos, en Windows con el MySQL 8.4.13 de ensayo: `npm run check` (Vitest 1542/1542 en 59 archivos (1541 antes; +1, la prueba nueva de los casos de uso)), `npm run test:dotnet` (2294/2294) y `npm run test:e2e` (98 pasan y 6 se saltan, como antes), con Chrome.
+- Decisión de la persona, el mismo día: quitar del plan los pasos de PERSONA que quedaban (el móvil físico, las suites en su MySQL 8.0.36 y las capturas reales). No se registra ningún recorrido en el móvil físico.
+- Sigue pendiente: RET-04. CUT-01 sigue `en_curso`.
 
 ### Plantilla para la siguiente tarea
 

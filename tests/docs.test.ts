@@ -19,9 +19,16 @@ const subfolders = (path: string) =>
 
 const MODULES = subfolders('server/modules')
 const FEATURES = subfolders('src/features')
+/**
+ * Los módulos de .NET: una carpeta por módulo en Application, con su AGENTS.md (RET-03). Common no es un módulo, y bin/ y
+ * obj/ son de la compilación (empiezan en minúscula).
+ */
+const DOTNET_APPLICATION = 'backend/src/CuentasClaras.Application'
+const DOTNET_MODULES = subfolders(DOTNET_APPLICATION).filter((name) => /^[A-Z]/.test(name) && name !== 'Common')
+const dotnetModule = (module: string) => `${DOTNET_APPLICATION}/${module}/`
 
 /** Zonas con su propio AGENTS.md: la raíz, las carpetas principales, cada módulo y cada feature. */
-const ZONES = ['', 'backend/', 'database/mysql/', 'server/', 'shared/', 'src/', 'e2e/', 'tools/sqlite/', 'tools/importer/', 'tools/banco-tickets/', 'ocr/', ...MODULES.map((m) => `server/modules/${m}/`), ...FEATURES.map((f) => `src/features/${f}/`)]
+const ZONES = ['', 'backend/', 'database/mysql/', 'server/', 'shared/', 'src/', 'e2e/', 'tools/sqlite/', 'tools/importer/', 'tools/banco-tickets/', 'ocr/', ...MODULES.map((m) => `server/modules/${m}/`), ...DOTNET_MODULES.map(dotnetModule), ...FEATURES.map((f) => `src/features/${f}/`)]
 
 const MODULE_SECTIONS = [
   'Qué hace',
@@ -35,6 +42,8 @@ const MODULE_SECTIONS = [
   'Trampas y decisiones',
   'Si cambias este módulo',
 ]
+/** La plantilla de un módulo .NET: la misma, pero su API pública son sus carpetas en cada proyecto, no un index.ts. */
+const DOTNET_MODULE_SECTIONS = MODULE_SECTIONS.map((title) => (title === 'API pública (index.ts)' ? 'API pública' : title))
 const FEATURE_SECTIONS = ['Qué ve la persona', 'Componentes', 'Estado y datos', 'Textos y accesibilidad', 'Pruebas', 'Trampas', 'Si cambias esta pantalla']
 
 /** Rutas que solo existen al usar o compilar la app (están en .gitignore): se pueden citar aunque no estén en un clon nuevo. */
@@ -171,6 +180,7 @@ describe('documentación para agentes', () => {
   it('cada zona, módulo y feature tiene su AGENTS.md y, al lado, un CLAUDE.md con @AGENTS.md', () => {
     expect(MODULES).toEqual(['auth', 'finance', 'health', 'pantry', 'tickets'])
     expect(FEATURES).toEqual(['auth', 'finance', 'pantry', 'tickets'])
+    expect(DOTNET_MODULES).toEqual(['Auth', 'Finance', 'Health', 'Pantry', 'Tickets'])
     const problems: string[] = []
     for (const zone of ZONES) {
       if (!exists(`${zone}AGENTS.md`)) problems.push(`falta ${zone}AGENTS.md`)
@@ -185,6 +195,10 @@ describe('documentación para agentes', () => {
     for (const module of MODULES) {
       const text = read(`server/modules/${module}/AGENTS.md`)
       for (const title of MODULE_SECTIONS) if (section(text, title) === null) problems.push(`server/modules/${module}/AGENTS.md: falta «## ${title}»`)
+    }
+    for (const module of DOTNET_MODULES) {
+      const text = read(`${dotnetModule(module)}AGENTS.md`)
+      for (const title of DOTNET_MODULE_SECTIONS) if (section(text, title) === null) problems.push(`${dotnetModule(module)}AGENTS.md: falta «## ${title}»`)
     }
     for (const feature of FEATURES) {
       const text = read(`src/features/${feature}/AGENTS.md`)
@@ -259,10 +273,29 @@ describe('documentación para agentes', () => {
     expect(problems, problems.join('\n')).toEqual([])
   })
 
+  it('cada caso de uso de .NET (una clase pública de Application/<Módulo>/) aparece en la tabla de su módulo', () => {
+    const problems: string[] = []
+    let found = 0
+    for (const module of DOTNET_MODULES) {
+      const folder = dotnetModule(module)
+      const table = section(read(`${folder}AGENTS.md`), 'Casos de uso y rutas') ?? ''
+      // Solo los archivos de la carpeta del módulo: los contratos (Contracts/) son de quien los usa.
+      const files = readdirSync(`${ROOT}${folder}`).filter((name) => name.endsWith('.cs'))
+      for (const file of files) {
+        for (const [, useCase] of read(`${folder}${file}`).matchAll(/^public sealed class (\w+)/gm)) {
+          found++
+          if (!new RegExp(`\\b${useCase}\\b`).test(table)) problems.push(`${folder}AGENTS.md: falta ${useCase} (${folder}${file})`)
+        }
+      }
+    }
+    expect(found, 'no encuentra los casos de uso de .NET').toBeGreaterThan(30)
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
   it('la tabla «Si vas a tocar… lee…» de la raíz nombra todos los módulos y features', () => {
     const table = section(read('AGENTS.md'), 'Si vas a tocar… lee…')
     expect(table, 'falta la sección «## Si vas a tocar… lee…» en AGENTS.md').not.toBeNull()
-    const missing = [...MODULES.map((m) => `server/modules/${m}/`), ...FEATURES.map((f) => `src/features/${f}/`)].filter((path) => !table!.includes(path))
+    const missing = [...MODULES.map((m) => `server/modules/${m}/`), ...DOTNET_MODULES.map(dotnetModule), ...FEATURES.map((f) => `src/features/${f}/`)].filter((path) => !table!.includes(path))
     expect(missing, `AGENTS.md no nombra: ${missing.join(', ')}`).toEqual([])
   })
 

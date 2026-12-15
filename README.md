@@ -269,7 +269,7 @@ Una vez a la semana, en un par de minutos, se mira lo que puede acabarse antes d
 Cómo está hecha por dentro, cómo se prueba y por qué es así:
 
 - [AGENTS.md](AGENTS.md): la guía de entrada (mapa del repositorio, reglas que no se rompen, comandos y qué leer antes de tocar cada parte). Cada carpeta importante tiene la suya.
-- [docs/arquitectura.md](docs/arquitectura.md): el servidor por módulos (hexagonal), el dominio compartido, la web por funcionalidades y la estructura del repositorio.
+- [docs/arquitectura.md](docs/arquitectura.md): la API .NET por módulos, cómo viaja una petición, las transacciones, el código TypeScript y la estructura del repositorio.
 - [docs/api.md](docs/api.md): las rutas, el formato de las respuestas y los códigos de error.
 - [docs/base-de-datos.md](docs/base-de-datos.md): las tablas, las decisiones del modelo y las migraciones.
 - [docs/pruebas.md](docs/pruebas.md): las comprobaciones (`npm run check`, `npm run test:e2e`) y qué prueba cada una.

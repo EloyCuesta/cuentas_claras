@@ -1,6 +1,8 @@
 # Módulo pantry — Despensa
 
 > Lee antes: /AGENTS.md y server/AGENTS.md. Depende de: nada (solo `server/common/` y `shared/pantry/`). Lo usan: tickets, a través de su PantryGateway (`server/app.ts` le pasa `pantry.api`).
+>
+> El módulo de Express, vuelta atrás hasta RET-04. El de .NET, el que se usa, está en `backend/src/CuentasClaras.Application/Pantry/AGENTS.md`.
 
 ## Qué hace
 Lo que se compra en casa, separado por persona: las personas, los productos (por compras o contando), las revisiones («Queda», «Queda poco», «Se acabó», «Lo he comprado»), el presupuesto, el día del repaso de la semana y «Marcar todo como comprado» con su «Deshacer».

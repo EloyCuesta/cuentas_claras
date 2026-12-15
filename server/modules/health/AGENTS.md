@@ -1,6 +1,8 @@
 # Módulo health — Estado del servidor
 
-> Lee antes: /AGENTS.md y server/AGENTS.md. Depende de: nada (solo `server/common/`). Lo usan: `server/app.ts`, Playwright (espera a que responda antes de las pruebas e2e) y quien comprueba a mano que el servidor funciona.
+> Lee antes: /AGENTS.md y server/AGENTS.md. Depende de: nada (solo `server/common/`). Lo usan: `server/app.ts` y quien comprueba a mano que el servidor funciona.
+>
+> El módulo de Express, vuelta atrás hasta RET-04. El de .NET, el que se usa, está en `backend/src/CuentasClaras.Application/Health/AGENTS.md`.
 
 ## Qué hace
 Responde si el servidor está en marcha y MySQL contesta a un ping, con la versión del esquema. Es el único módulo sin casos de uso: un router y nada más.

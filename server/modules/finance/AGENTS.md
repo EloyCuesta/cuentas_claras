@@ -1,6 +1,8 @@
 # Módulo finance — Cuentas
 
 > Lee antes: /AGENTS.md y server/AGENTS.md. Depende de: nada (solo `server/common/` y `shared/finance/`). Lo usan: solo `server/app.ts`, que monta su router detrás de `requireAdmin`.
+>
+> El módulo de Express, vuelta atrás hasta RET-04. El de .NET, el que se usa, está en `backend/src/CuentasClaras.Application/Finance/AGENTS.md`.
 
 ## Qué hace
 Ingresos y gastos (movimientos), categorías con presupuesto, pagos recurrentes con sus vencimientos, la copia de seguridad (restaurar), el paso único de los datos del navegador y los metadatos (fecha de la última copia).

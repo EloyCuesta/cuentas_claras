@@ -1,6 +1,8 @@
 # Módulo auth — Código de acceso
 
 > Lee antes: /AGENTS.md y server/AGENTS.md. Depende de: nada (solo `server/common/`). Lo usan: `server/app.ts` (su router y `requireAdmin`) y `server/index.ts` (`checkAccessCode`, antes de abrir la base de datos).
+>
+> El módulo de Express, vuelta atrás hasta RET-04. El de .NET, el que se usa, está en `backend/src/CuentasClaras.Application/Auth/AGENTS.md`.
 
 ## Qué hace
 Las cuentas solo se ven con un código que pone el dueño en `CUENTAS_CODIGO`. Quien lo escribe abre una sesión de 12 horas en ese navegador; sin el código, solo se usa la Despensa. Tras 5 códigos incorrectos desde un mismo dispositivo, los intentos se bloquean 15 minutos.

@@ -1,6 +1,8 @@
 # Módulo tickets — Tickets de la compra
 
 > Lee antes: /AGENTS.md, server/AGENTS.md y el AGENTS.md del módulo pantry, del que depende. Depende de: pantry, a través de su PantryGateway (`server/app.ts` le pasa `pantry.api`). Lo usan: solo `server/app.ts`.
+>
+> El módulo de Express, vuelta atrás hasta RET-04. El de .NET, el que se usa, está en `backend/src/CuentasClaras.Application/Tickets/AGENTS.md`.
 
 ## Qué hace
 Lee un ticket (captura, foto o texto pegado) con OCR en este equipo, propone qué producto es cada línea y si ya estaba guardado, y lo guarda una vez revisado. Además aprende lo que es cada nombre en cada tienda y da el historial de compras para el ritmo de la despensa.

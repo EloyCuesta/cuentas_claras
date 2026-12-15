@@ -2,7 +2,7 @@
 
 Estado: diseño por implementar. Consulta [STATUS.md](STATUS.md) para saber qué existe.
 
-La organización actual de Express ya es hexagonal modular y está descrita en [arquitectura actual](../arquitectura.md). Las capas, proyectos y tipos C# de este documento son destino; BASE-01 conserva los puertos y adaptadores TypeScript. El acceso a MySQL desde .NET es MySqlConnector 2.6.2 con SQL explícito (autorizado en DATA-01), como hace Express desde la fase MYSQL, porque AGENTS.md prohíbe los ORM y Pomelo.EntityFrameworkCore.MySql no tiene versión para EF Core 10.
+Cómo funciona hoy el host .NET (la petición de principio a fin, los módulos, las transacciones y la composición) está en [la arquitectura](../arquitectura.md), y lo de cada módulo, en su AGENTS.md; este documento guarda las decisiones y los límites que se fijaron al diseñarlo. El acceso a MySQL desde .NET es MySqlConnector 2.6.2 con SQL explícito (autorizado en DATA-01), como hace Express desde la fase MYSQL, porque AGENTS.md prohíbe los ORM y Pomelo.EntityFrameworkCore.MySql no tiene versión para EF Core 10.
 
 ## Producto y límites
 

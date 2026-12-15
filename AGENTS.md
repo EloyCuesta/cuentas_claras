@@ -18,8 +18,12 @@ Lo que queda (arreglar el último push de tickets, una interfaz más fácil y r�
 
 ## Mapa del repositorio
 ```
+backend/       la API: ASP.NET Core + MySQL, el backend por defecto (backend/AGENTS.md)
+  src/         Domain · Application · Infrastructure · Api; cada módulo (Auth · Finance · Health · Pantry · Tickets)
+               tiene su AGENTS.md en src/CuentasClaras.Application/<Módulo>/
+  tests/       las pruebas de .NET
 database/      el esquema de MySQL: migraciones .sql y su historial (database/mysql/AGENTS.md)
-server/        el servidor: Express + MySQL (server/AGENTS.md)
+server/        Express + MySQL, la vuelta atrás hasta RET-04 (server/AGENTS.md)
   common/      lo transversal: errores, HTTP, MySQL, puertos comunes, ayudantes de tests
   modules/     auth · finance · pantry · tickets · health, cada uno con su AGENTS.md
   data/        cuentas.db: los datos de antes de MySQL (fuera de git; no se lee)
@@ -40,7 +44,12 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 ## Si vas a tocar… lee…
 | Si vas a tocar… | Lee |
 | --- | --- |
-| `backend/` | su AGENTS.md, `docs/migration/STATUS.md` y `docs/migration/ARCHITECTURE.md`; los módulos Express equivalentes para conservar contratos |
+| `backend/` | su AGENTS.md, `docs/arquitectura.md`, `docs/migration/STATUS.md` y `docs/migration/ARCHITECTURE.md`; después, el AGENTS.md del módulo .NET (abajo) |
+| `backend/src/CuentasClaras.Application/Auth/` (y Auth en los demás proyectos) | su AGENTS.md, `backend/AGENTS.md`, `src/features/auth/AGENTS.md` y `docs/api.md` (acceso) |
+| `backend/src/CuentasClaras.Application/Finance/` (y Finance en los demás proyectos) | su AGENTS.md, `backend/AGENTS.md`, `shared/AGENTS.md` y `docs/base-de-datos.md` |
+| `backend/src/CuentasClaras.Application/Pantry/` (y Pantry en los demás proyectos) | su AGENTS.md, `backend/AGENTS.md` y el del módulo Tickets (usa los contratos de Pantry) |
+| `backend/src/CuentasClaras.Application/Tickets/` (y Tickets en los demás proyectos) | su AGENTS.md, `backend/AGENTS.md`, el del módulo Pantry (del que depende), `ocr/AGENTS.md` y `docs/decisiones.md` (OCR local) |
+| `backend/src/CuentasClaras.Application/Health/` (y Health en Infrastructure) | su AGENTS.md y `backend/AGENTS.md` |
 | `server/modules/auth/` | su AGENTS.md, `src/features/auth/AGENTS.md` y `docs/api.md` (acceso) |
 | `server/modules/finance/` | su AGENTS.md, `shared/AGENTS.md` y `docs/base-de-datos.md` |
 | `server/modules/pantry/` | su AGENTS.md y el de `server/modules/tickets/` (lo usa a través de PantryGateway) |
@@ -125,4 +134,4 @@ Las pruebas necesitan MySQL en marcha y las `CUENTAS_DB_*` de un usuario que pue
 | lo que hace la app para las personas | `README.md` |
 | un módulo o una feature nuevos | su AGENTS.md y su CLAUDE.md, la tabla «Si vas a tocar… lee…» y `tests/architecture.test.ts` |
 
-Plantilla del AGENTS.md de un módulo: Qué hace · Acceso · API pública (index.ts) · Casos de uso y rutas · Puertos · Reglas que no se rompen · Datos · Pruebas · Trampas y decisiones · Si cambias este módulo. Plantilla del de una feature: Qué ve la persona · Componentes · Estado y datos · Textos y accesibilidad · Pruebas · Trampas · Si cambias esta pantalla. Junto a cada AGENTS.md va un CLAUDE.md que solo contiene `@AGENTS.md`: así Claude Code lo carga solo. No lo borres por parecer duplicado.
+Plantilla del AGENTS.md de un módulo: Qué hace · Acceso · API pública (index.ts) · Casos de uso y rutas · Puertos · Reglas que no se rompen · Datos · Pruebas · Trampas y decisiones · Si cambias este módulo. En un módulo .NET (en `backend/src/CuentasClaras.Application/`, junto a sus casos de uso), la misma, con «API pública» (sus carpetas en cada proyecto) en lugar de «API pública (index.ts)». Plantilla del de una feature: Qué ve la persona · Componentes · Estado y datos · Textos y accesibilidad · Pruebas · Trampas · Si cambias esta pantalla. Junto a cada AGENTS.md va un CLAUDE.md que solo contiene `@AGENTS.md`: así Claude Code lo carga solo. No lo borres por parecer duplicado.
