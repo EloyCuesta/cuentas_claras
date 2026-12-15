@@ -45,7 +45,7 @@ function PersonRow({
   const changed = name.trim() !== person.name
 
   return (
-    <li className="person-row">
+    <li className="person-row label label--neutral">
       <form className="person-row__form" onSubmit={rename}>
         <label className="sr-only" htmlFor={inputId}>
           Nombre de {person.name}

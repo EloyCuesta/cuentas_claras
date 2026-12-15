@@ -36,7 +36,7 @@ export function BudgetSummary({
           {period.kind === 'anual' && <p className="section-sub">El presupuesto anual es el mensual multiplicado por doce.</p>}
           <ul className="budget-mini">
             {withBudget.map((line) => (
-              <li key={line.category.id}>
+              <li key={line.category.id} className="label label--neutral">
                 <span className="budget-mini__name">{line.category.name}</span>
                 <BudgetMeter line={line} unit={periodUnit(period)} />
               </li>

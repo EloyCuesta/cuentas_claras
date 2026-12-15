@@ -317,7 +317,8 @@ export function TicketReview({ draft, review, onChange, items, people, previews,
           const update = (change: Partial<typeof a>) => onChange({ ...review, adjustments: review.adjustments.map(x => x.id === a.id ? { ...x, ...change } : x) })
           const amount = readAmount(a.amountText)
           return <li key={a.id} className="ticket-row ticket-adjustment">
-            <div className="ticket-row__main ticket-adjustment__head">
+            <div className={`ticket-row__main ticket-adjustment__head label${a.needsReview ? ' label--pending' : ''}`}>
+              <span className="label__head" aria-hidden="true" />
               <span className="ticket-row__text"><strong>{a.label}</strong><span className="ticket-row__meta">{a.needsReview ? 'Para confirmar' : 'Confirmado'}</span></span>
               <span className="ticket-row__amount">{amount.ok && amount.cents !== null ? formatEuros(amount.cents) : 'sin importe'}</span>
             </div>

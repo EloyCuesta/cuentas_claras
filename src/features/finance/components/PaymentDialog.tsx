@@ -66,7 +66,8 @@ export function PaymentDialog({ movement, onClose }: { movement: Movement; onClo
     <Dialog title={isExpense ? 'Confirmar pago' : 'Confirmar cobro'} onClose={onClose} size="alert">
       <form className="dialog__form" onSubmit={(event) => void submit(event)} noValidate>
         <div className="dialog__body">
-          <p>
+          <p className="label label--pending">
+            <span className="label__head" aria-hidden="true" />
             <strong>{movement.concept}</strong>
             {movement.dueDate ? `, con vencimiento el ${formatDate(movement.dueDate)}.` : '.'}
           </p>

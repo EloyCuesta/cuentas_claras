@@ -112,8 +112,8 @@ export function SummaryPage({
       )}
 
       {view && pending.overdue.length > 0 && (
-        <p className="notice notice--error summary-overdue">
-          <Icon name="alert" />
+        <p className="label label--pending label--late summary-overdue">
+          <span className="label__head" aria-hidden="true" />
           <span>{pending.overdue.length === 1 ? '1 vencido' : `${pending.overdue.length} vencidos`}</span>
           <button type="button" className="link-btn" onClick={showOverdue}>
             Ver los vencidos

@@ -64,7 +64,7 @@ Los e2e usan estos nombres y atributos; no los cambies sin cambiar el test:
 - Capturas de la interfaz para comparar antes y después: `e2e/capturas-tickets.spec.ts` (solo con CUENTAS_CAPTURAS_DIR).
 
 ## Trampas
-- La revisión y sus productos usan el [ojal de estado](../../../docs/frontend.md#estilos). Al guardar se bloquea la segunda activación de inmediato, incluso antes de que se pinte el botón desactivado. Si falla el envío se puede reintentar.
+- La revisión (sus productos y los ajustes generales) y el detalle de un ticket guardado (sus líneas y ajustes) usan el [ojal de estado](../../../docs/frontend.md#estilos): hueco y rayado si la línea está pendiente o el ajuste por confirmar. Al guardar se bloquea la segunda activación de inmediato, incluso antes de que se pinte el botón desactivado. Si falla el envío se puede reintentar.
 - Cualquier edición de una línea la deja sin confirmar; las acciones («Usar…», «Confirmar», «Dejar pendiente») dicen ellas mismas cómo queda.
 - Las líneas con el mismo nombre normalizado van al mismo producto: si se asocian a productos distintos, no se puede guardar.
 - La imagen que se compara es la original; al servidor va una copia preparada, en franjas de como mucho 4096 px de alto. Las capturas que se solapan se unen en una: el `imageIndex` de una franja es el de la imagen unida, no el de la captura elegida.

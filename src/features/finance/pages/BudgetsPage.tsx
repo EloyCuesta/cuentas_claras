@@ -139,7 +139,7 @@ export function BudgetsPage({
 
       <ul className="budget-list">
         {lines.map((line) => (
-          <li key={line.category.id} className="sheet budget-item">
+          <li key={line.category.id} className="label label--neutral budget-item">
             <div className="budget-item__head">
               <h2 className="budget-item__name">{line.category.name}</h2>
               {editingId !== line.category.id && (

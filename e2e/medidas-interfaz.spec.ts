@@ -29,6 +29,8 @@ import { expect, test } from './test.ts'
 const DIR = process.env.CUENTAS_MEDIDAS_DIR
 /** Una espera en Node: la de la página (waitForTimeout) no avanza con el reloj fijo de page.clock. */
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+/** Las ventanas se asientan en 200 ms al abrirse (docs/frontend.md): la captura espera a que terminen (UX-08). */
+const settle = () => pause(400)
 
 test.skip(!DIR, 'Solo para medir la interfaz: con CUENTAS_MEDIDAS_DIR')
 // Que un paso que no llega falle pronto, en lugar de esperar todo el tiempo de la prueba.
@@ -167,6 +169,18 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
   step('invitado')
   // Peso al abrir como invitado (sin sesión), antes de iniciarla.
   report.invitado = await initialAssets(page, '/', page.getByRole('heading', { name: 'Despensa', level: 1 }))
+  // El acceso (desde UX-08): «Tengo el código» abre «Código de acceso», en claro y en oscuro.
+  for (const [scheme, theme] of [['light', 'claro'], ['dark', 'oscuro']] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    const dir = join(DIR!, `${info.project.name}-${theme}`)
+    mkdirSync(dir, { recursive: true })
+    await page.getByRole('button', { name: 'Tengo el código' }).click()
+    await expect(page.getByRole('dialog', { name: 'Código de acceso' })).toBeVisible()
+    await settle()
+    await page.screenshot({ path: join(dir, '12-dialogo-acceso.png') })
+    await page.keyboard.press('Escape')
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
 
   await signIn(page.request)
   // Ir a #ajustes desde la página ya abierta solo cambia el hash: hay que volver a cargarla para entrar con la sesión.
@@ -210,22 +224,54 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
     // Los diálogos: añadir movimiento, pagar, producto y ticket.
     await page.goto('/#resumen')
     await page.getByRole('button', { name: phone ? 'Añadir movimiento' : 'Añadir movimiento' }).first().click()
+    await settle()
     await page.screenshot({ path: join(dir, '8-dialogo-movimiento.png') })
     if (theme === 'claro') smallList['dialogo-movimiento'] = await smallTargets(page)
     await page.keyboard.press('Escape')
     const pay = page.getByRole('button', { name: /^Marcar pagado/ }).first()
     if (await pay.count()) {
       await pay.click()
+      await settle()
       await page.screenshot({ path: join(dir, '9-dialogo-pago.png') })
       await page.keyboard.press('Escape')
     }
     await page.goto('/#despensa')
     await page.getByRole('button', { name: 'Nuevo producto' }).click()
+    await settle()
     await page.screenshot({ path: join(dir, '10-dialogo-producto.png') })
     if (theme === 'claro') smallList['dialogo-producto'] = await smallTargets(page)
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Escanear ticket' }).click()
+    await settle()
     await page.screenshot({ path: join(dir, '11-dialogo-ticket.png') })
+    // Desde UX-08, también la revisión de un ticket pegado (sin guardarlo: lo guarda la medida de toques).
+    {
+      const scan = page.getByRole('dialog', { name: 'Escanear un ticket' })
+      await scan.getByRole('button', { name: 'O pega el texto del ticket' }).click()
+      await scan.getByLabel('Texto del ticket').fill(['LIDL SUPERMERCADOS S.A.U.', 'EUR', 'PATATA NUEVA 5 KG   4,95X   2   92,90 A',
+        'HUEVOS MEDIANOS M   2,84X   2   5,68 A', 'TOTAL 15,58', 'Lidl Pay 15,58', 'FECHA: 28/10/26', 'HORA: 19:24:38'].join('\n'))
+      await scan.getByRole('button', { name: 'Leer el texto' }).click()
+      await expect(page.getByRole('dialog', { name: 'Revisar el ticket' })).toBeVisible()
+      await settle()
+      await page.screenshot({ path: join(dir, '13-dialogo-revision.png') })
+    }
+    await page.keyboard.press('Escape')
+    // Los demás diálogos del inventario de UX-08: personas, lista de la compra y recurrente.
+    await page.getByRole('button', { name: 'Personas' }).click()
+    await expect(page.getByRole('dialog', { name: 'Personas de casa' })).toBeVisible()
+    await settle()
+    await page.screenshot({ path: join(dir, '14-dialogo-personas.png') })
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Lista de la compra' }).click()
+    await expect(page.getByRole('dialog', { name: 'Lista de la compra' })).toBeVisible()
+    await settle()
+    await page.screenshot({ path: join(dir, '15-dialogo-lista.png') })
+    await page.keyboard.press('Escape')
+    await page.goto('/#recurrentes')
+    await page.getByRole('button', { name: 'Nuevo recurrente' }).click()
+    await expect(page.getByRole('dialog', { name: 'Nuevo recurrente' })).toBeVisible()
+    await settle()
+    await page.screenshot({ path: join(dir, '16-dialogo-recurrente.png') })
     await page.keyboard.press('Escape')
   }
   await page.emulateMedia({ colorScheme: 'light' })
@@ -363,6 +409,20 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
     await c.tap(review.getByRole('button', { name: 'Guardar ticket' }))
     await expect(review).toBeHidden()
     tasks['escanear un ticket (texto pegado, una duda)'] = c.task
+  }
+  {
+    // Desde UX-08: el ticket recién guardado, abierto desde «Últimas compras» (plegado al final), en claro y en oscuro.
+    const recent = page.getByRole('region', { name: 'Últimas compras' })
+    if (!(await recent.isVisible())) await page.getByText(/^(Últimas compras, resumen|Resumen) y presupuesto$/).click()
+    for (const [scheme, theme] of [['light', 'claro'], ['dark', 'oscuro']] as const) {
+      await page.emulateMedia({ colorScheme: scheme })
+      await recent.getByRole('button').first().click()
+      await expect(page.getByRole('dialog', { name: / · / })).toBeVisible()
+      await settle()
+      await page.screenshot({ path: join(DIR!, `${info.project.name}-${theme}`, '17-dialogo-detalle-ticket.png') })
+      await page.keyboard.press('Escape')
+    }
+    await page.emulateMedia({ colorScheme: 'light' })
   }
   {
     // Ver el mes: al abrir ya se ve el Resumen del mes.

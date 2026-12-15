@@ -524,10 +524,12 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 /* 4. Componentes ------------------------------------------------------------ */
 
-/* La silueta se recorta por detrás del contenido para conservar el foco completo. */
+/* La silueta se recorta por detrás del contenido para conservar el foco completo
+ * (el número de una captura del ticket la usa entera: no recibe el foco). */
 .label,
 .btn--primary,
-.fab {
+.fab,
+.ticket-thumbs__number {
   --shape: polygon(0 var(--cut), var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
 
@@ -1638,6 +1640,32 @@ button, a, summary, .segmented__option, .ticket-pick {
   }
 }
 
+/* «N vencidos»: la etiqueta vencida, igual que las filas a las que lleva. Va antes del
+ * @media de dos columnas: si su display: flex fuera detrás, pisaría el display: none. */
+.summary-overdue {
+  --fill: var(--negative-soft);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--negative);
+  font-weight: 600;
+}
+
+/* Al pasar el ratón por «Ver los vencidos» sigue siendo la etiqueta vencida: sin esto, la regla
+ * del ratón de la sección 4 (.label:has(> button:hover), igual de específica y anterior) la volvería neutra. */
+.summary-overdue:has(> button:hover) {
+  --fill: var(--negative-soft);
+  --edge: var(--negative);
+}
+
+.summary-overdue > span:not(.label__head) {
+  flex: 1;
+}
+
+.summary-overdue .link-btn {
+  color: currentColor;
+}
+
 @media (min-width: 1100px) {
   .summary-grid {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -1647,18 +1675,6 @@ button, a, summary, .segmented__option, .ticket-pick {
   .summary-overdue {
     display: none;
   }
-}
-
-.summary-overdue {
-  align-items: center;
-}
-
-.summary-overdue > span {
-  flex: 1;
-}
-
-.summary-overdue .link-btn {
-  color: currentColor;
 }
 
 /* Detalle por categoría: las principales en negrita y sus subcategorías sangradas
@@ -1899,6 +1915,13 @@ button, a, summary, .segmented__option, .ticket-pick {
 .grid-table tr:not(.category-table__heading) > :last-child {
   border-left: 1px solid var(--rule);
   font-weight: 700;
+}
+
+/* Lo que incluye algo pendiente va a lápiz: gris y subrayado discontinuo, para no depender solo del color. */
+.grid-table .is-pending {
+  text-decoration: underline dashed var(--pencil);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 /* Cuenta con dos tiempos. La raya de Hoy solo pertenece al periodo en curso. */
@@ -2381,7 +2404,8 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 .bars__seg--pending,
 .legend__swatch--pending,
-.trend__col .trend__seg--pending {
+.trend__col .trend__seg--pending,
+.meter__pending {
   background-image: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 5px);
 }
 
@@ -2484,17 +2508,19 @@ button, a, summary, .segmented__option, .ticket-pick {
   background: var(--bar-paid);
 }
 
+/* Solo el color: el rayado de lo pendiente viene de la regla de las barras (más arriba) y un «background» lo borraría. */
 .meter__pending {
-  background: var(--bar-pending);
+  background-color: var(--bar-pending);
 }
 
 .meter--over .meter__paid {
   background: var(--negative);
 }
 
+/* Cada presupuesto es una regla: chaflán sin ojal (label--neutral), como los recurrentes. */
 .budget-mini {
   display: grid;
-  gap: 18px;
+  gap: 10px;
 }
 
 .budget-mini__name {
@@ -2514,10 +2540,12 @@ button, a, summary, .segmented__option, .ticket-pick {
   }
 }
 
+/* Cada categoría, con su presupuesto o sin él: chaflán sin ojal (label--neutral). El total del mes sigue en hoja. */
 .budget-item {
   display: grid;
   gap: 12px;
   align-content: start;
+  padding: 16px 16px 16px 1.75rem;
 }
 
 .budget-item__head {
@@ -3195,6 +3223,12 @@ button, a, summary, .segmented__option, .ticket-pick {
   gap: 4px;
 }
 
+/* Cada persona guardada es un nombre: chaflán sin ojal, como las categorías de Ajustes. La persona nueva, sin él. */
+.person-row.label {
+  --fill: var(--sheet-2);
+  padding: 6px 6px 6px 20px;
+}
+
 .person-row__form {
   display: flex;
   align-items: center;
@@ -3479,8 +3513,11 @@ button, a, summary, .segmented__option, .ticket-pick {
   background: var(--accent-soft);
 }
 
+/* Un ticket guardado: cada línea (y cada ajuste) con su ojal, lleno o, si está pendiente, hueco y rayado.
+ * Sin padding propio: lo pone .label, con el hueco de la cabeza. */
 .ticket-lines {
   display: grid;
+  gap: 8px;
 }
 
 .ticket-line {
@@ -3489,12 +3526,6 @@ button, a, summary, .segmented__option, .ticket-pick {
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.ticket-line:first-child {
-  border-top: 0;
 }
 
 .ticket-line__text {
@@ -3732,16 +3763,17 @@ button, a, summary, .segmented__option, .ticket-pick {
 .ticket-rows { list-style: none; margin: 0 0 8px; padding: 0; }
 .ticket-row + .ticket-row { margin-top: 8px; }
 .ticket-row__main { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-button.ticket-row__main {
+/* Las filas de producto (botones) y los ajustes generales llevan el ojal: mismo hueco para la cabeza. */
+.ticket-row__main.label {
   padding: 8px 12px 8px calc(var(--head) + .75rem);
-  cursor: pointer;
 }
+button.ticket-row__main { cursor: pointer; }
 button.ticket-row__main[aria-expanded='true'] { --edge: var(--accent); --fill: var(--accent-soft); }
 .ticket-row__text { display: grid; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ticket-row__meta { color: var(--ink-2); font-size: var(--step--1); }
 .ticket-row__amount { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
 .ticket-row--ignored .ticket-row__text strong { color: var(--ink-2); font-weight: 400; }
-.ticket-adjustment__actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px 8px; }
+.ticket-adjustment__actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 4px 8px; }
 .ticket-tip { margin: 0; }
 .ticket-thumbs { display: flex; gap: 12px; margin: 0; padding: 4px 0; list-style: none; overflow-x: auto; }
 .ticket-thumbs__item { position: relative; flex: none; display: grid; gap: 4px; justify-items: center; width: 104px; }
@@ -3749,7 +3781,8 @@ button.ticket-row__main[aria-expanded='true'] { --edge: var(--accent); --fill: v
 .ticket-thumbs__frame { display: grid; place-items: center; width: 104px; height: 150px; overflow: hidden; border: 1px solid var(--rule); border-radius: var(--radius-s); }
 .ticket-thumbs__frame img { width: 104px; height: 150px; max-width: none; object-fit: cover; object-position: top; }
 .ticket-thumbs__frame img.ticket-thumbs__img--sideways { width: 150px; height: 104px; }
-.ticket-thumbs__number { position: absolute; top: 4px; left: 4px; min-width: 24px; padding: 0 6px; border-radius: var(--radius-s); background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; z-index: 1; }
+/* El número es el nombre de la captura: cuelga con el chaflán de la etiqueta (--shape, sección 4). */
+.ticket-thumbs__number { --cut: .375rem; position: absolute; top: 4px; left: 4px; min-width: 26px; padding: 0 6px 0 9px; border-radius: 0 var(--radius-s) var(--radius-s) 0; clip-path: var(--shape); background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; z-index: 1; }
 .ticket-thumbs__actions { display: flex; gap: 4px; }
 
 /* 10. Pantallas táctiles -------------------------------------------------------

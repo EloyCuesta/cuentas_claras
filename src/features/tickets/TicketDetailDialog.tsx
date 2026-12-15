@@ -106,7 +106,8 @@ export function TicketDetailDialog({
             </p>
             <ul className="ticket-lines">
               {ticket.lines.map((line) => (
-                <li key={line.id} className="ticket-line">
+                <li key={line.id} className={`ticket-line label${line.reviewStatus === 'pending' ? ' label--pending' : ''}`}>
+                  <span className="label__head" aria-hidden="true" />
                   <div className="ticket-line__text">
                     <span className="ticket-line__name">{line.rawName}</span>
                     <span className="muted small">
@@ -142,8 +143,11 @@ export function TicketDetailDialog({
                 </li>
               ))}
             </ul>
-            {(ticket.adjustments ?? []).length > 0 && <section aria-label="Ajustes generales"><h3>Ajustes generales</h3><ul>
-              {ticket.adjustments!.map(a => <li key={a.id}>{a.label}: {a.amountCents === null ? 'importe pendiente' : formatEuros(a.amountCents)}{a.needsReview ? ' · pendiente' : ''}</li>)}
+            {(ticket.adjustments ?? []).length > 0 && <section aria-label="Ajustes generales"><h3>Ajustes generales</h3><ul className="ticket-lines">
+              {ticket.adjustments!.map(a => <li key={a.id} className={`ticket-line label${a.needsReview ? ' label--pending' : ''}`}>
+                <span className="label__head" aria-hidden="true" />
+                <span className="ticket-line__text">{a.label}: {a.amountCents === null ? 'importe pendiente' : formatEuros(a.amountCents)}{a.needsReview ? ' · pendiente' : ''}</span>
+              </li>)}
             </ul></section>}
             {(ticket.issues ?? []).length > 0 && <details><summary>Advertencias al guardar</summary><ul>{ticket.issues!.map(i => <li key={i}>{i}</li>)}</ul></details>}
           </>

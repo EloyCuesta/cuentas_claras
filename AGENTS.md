@@ -14,7 +14,7 @@ Una app web para una sola persona: ingresos, gastos y próximos pagos, y la desp
 La app usa .NET sobre MySQL. Express, el importador y el esquema SQLite se quitaron en RET-04; la vuelta atrás es la etiqueta git express-final. Para el contexto y la verificación del corte, lee [la entrada de migración](docs/migration/README.md) y [STATUS.md](docs/migration/STATUS.md), y después arquitectura, datos y módulos según la tarea. Elige la primera tarea pendiente con dependencias verificadas y contrasta siempre el diseño con el código de esta rama. Registra resultados reales y validaciones pendientes; no confundas el destino propuesto con una implementación disponible. Las reglas actuales de este archivo siguen vigentes.
 
 ## Terminar el proyecto
-Lo que queda (arreglar el último push de tickets, una interfaz más fácil y rápida y preparar el corte a .NET), con la revisión, lo que autoriza la persona, las tareas y el prompt, está en [docs/terminar-el-proyecto.md](docs/terminar-el-proyecto.md). Sus excepciones a las reglas de «Interfaz» valen solo para esas tareas.
+El plan para terminar (arreglar el último push de tickets, una interfaz más fácil y rápida, el corte a .NET y la identidad en todas las pantallas), con la revisión, lo que autoriza la persona, las tareas y el prompt, está en [docs/terminar-el-proyecto.md](docs/terminar-el-proyecto.md). Sus excepciones a las reglas de «Interfaz» valen solo para esas tareas.
 
 ## Mapa del repositorio
 ```

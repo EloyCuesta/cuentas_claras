@@ -18,7 +18,7 @@ En la revisión, todo estaba `verificado` salvo dos tareas ([STATUS.md](migratio
 - **DATA-02**: la persona importa su copia real con el importador y revisa el informe. Un agente no la cierra con datos sintéticos. Se cerró el 25 de noviembre de 2026 sin importación: la copia SQLite solo tenía pruebas (registro, al final).
 - **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02. Verificada el 15 de diciembre de 2026.
 
-.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`). El 15 de diciembre se quitó Express (RET-01 a RET-04) y la persona dio por bueno el uso diario en .NET sin el recorrido en el móvil físico, que había quitado del plan (PERSONA). La vuelta atrás es la etiqueta git `express-final`. No queda nada del corte por hacer; la tarea pendiente es UX-08.
+.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`). El 15 de diciembre se quitó Express (RET-01 a RET-04) y la persona dio por bueno el uso diario en .NET sin el recorrido en el móvil físico, que había quitado del plan (PERSONA). La vuelta atrás es la etiqueta git `express-final`. No queda nada del corte por hacer. La última tarea del plan, la identidad en todas las pantallas (UX-08), se verificó el mismo día: no quedan tareas pendientes.
 
 ### El último push (`c622210`)
 Fusiona la rama de tickets (de `5695bfb` a `cbedcd6`) con `48093ae`:
@@ -265,7 +265,7 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 | RET-03 | Lo que saben los módulos de Express, en la documentación de .NET | RET-02 | verificado |
 | RET-04 | Quitar Express, el importador y el esquema SQLite | RET-03 | verificado |
 | CUT-FINAL | Cambiar el arranque predeterminado a .NET y completar la validación del uso diario | RET-04 | verificado |
-| UX-08 | La identidad Etiqueta colgante en todas las pantallas | RET-04 | pendiente |
+| UX-08 | La identidad Etiqueta colgante en todas las pantallas | RET-04 | verificado |
 
 ### FIX-01 · Los cuatro fallos graves
 - **La fecha**:
@@ -494,6 +494,7 @@ La persona quiere la Etiqueta colgante (`docs/frontend.md`, «Estilos») en toda
 - **Después, aplicarla** sin rehacerla: la diseña y la aplica el agente disenador-producto-ui, y la revisa el verificador-calidad.
 - **Textos, roles y `data-testid`**: solo si hace falta, con los e2e y el AGENTS.md de la feature en el mismo cambio.
 - **Capturas** antes y después en escritorio y Pixel 7, claro y oscuro, fuera de git.
+- Hecha el 15 de diciembre de 2026 (registro «UX-08»). Dónde va la etiqueta y dónde no, en `docs/frontend.md` («Estilos»).
 
 ## Prompt principal reutilizable
 
@@ -504,7 +505,7 @@ Actúa como ingeniero de software sénior y trabaja directamente en Cuentas Clar
 
 TAREA: la primera tarea pendiente de docs/terminar-el-proyecto.md cuyas dependencias estén verificadas.
 
-Objetivo: terminar el proyecto. Primero, arreglar lo que dejó el último push de tickets. Después, que la interfaz sea más fácil y más rápida de usar (menos toques, nada de esperas innecesarias, bien en el móvil). Por último, el corte a .NET, que ya está hecho: el arranque usa .NET desde el 14 de diciembre, Express se retiró (RET-01 a RET-04) y la persona dio por bueno el uso diario el 15 de diciembre. Queda la identidad en todas las pantallas (UX-08).
+Objetivo: terminar el proyecto. Primero, arreglar lo que dejó el último push de tickets. Después, que la interfaz sea más fácil y más rápida de usar (menos toques, nada de esperas innecesarias, bien en el móvil). Por último, el corte a .NET, que ya está hecho: el arranque usa .NET desde el 14 de diciembre, Express se retiró (RET-01 a RET-04) y la persona dio por bueno el uso diario el 15 de diciembre. La identidad en todas las pantallas (UX-08) también está hecha: no quedan tareas de este plan.
 
 Lee primero AGENTS.md y docs/terminar-el-proyecto.md (la revisión, lo que autoriza la persona y la tarea). Después lee docs/frontend.md, los AGENTS.md de las zonas que vas a tocar y sus tests. Si tocas tickets, lee también tools/banco-tickets/AGENTS.md; si tocas el corte, docs/migration/STATUS.md y DATA.md. Contrasta cada hallazgo con el código actual antes de cambiarlo: la revisión se hizo leyendo el código, sin ejecutarlo.
 
@@ -1169,3 +1170,45 @@ Plantilla:
   - **Sin comprobar**: el uso en el móvil físico por la red de casa, `npm run dev` con la base `cuentas_claras` de la persona (ningún agente la toca) y las suites en su MySQL 8.0.36.
   - **Comandos** (Windows, MySQL 8.4.13 de ensayo): `npm run check` antes y después de los cambios, igual las dos veces: tipos correctos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1371/1371 en 43 archivos (con `tests/docs.test.ts`: rutas, enlaces y estados de STATUS). No se ejecutaron los e2e: no cambia nada que prueben.
   - **Siguiente**: UX-08.
+- **UX-08 · 15 de diciembre de 2026 · base `f353cee`** (CUT-FINAL), sin commit:
+  - **Inventario** (en el código y en las capturas de antes): ya llevaban la etiqueta los vencimientos del Resumen, el índice del Año, Movimientos, Recurrentes, la Despensa, las categorías de Ajustes, «Más usadas» y la revisión de un ticket. No la llevaban el aviso «N vencidos», los presupuestos del Resumen y del Año, la página Presupuestos, el diálogo de pago, «Personas de casa», el acceso, el escaneo (elegir y leyendo), el detalle de un ticket guardado y los ajustes generales de la revisión.
+  - **Plan y diseño**: el agente disenador-producto-ui propuso el plan pantalla por pantalla antes de editar y lo aplicó. El criterio: el ojal, solo donde el texto dice el estado; el chaflán sin ojal, en nombres y reglas; nada en gráficos, tablas, formularios ni el acceso. Quedan escritos en `docs/frontend.md` («Dónde va la etiqueta»).
+  - **Decisiones**:
+    - en el pago, sin texto nuevo: el movimiento lleva el ojal de pendiente, nunca el rojo, porque su texto no dice «vencido»;
+    - los ajustes del ticket, sí;
+    - un fondo aparte para las categorías sin presupuesto, no;
+    - una transición del ojal, no: la skill animate la descarta, porque el cambio casi nunca se ve en el momento y el ojal cambia al instante con su texto.
+  - **Qué cambia por pantalla**:
+    - **Resumen**: el aviso «N vencidos» del móvil es la etiqueta vencida (ojal rojo hueco, sin el icono, que ya era decorativo) y sigue oculto desde 1100 px. Cada presupuesto del bloque «Presupuestos» lleva el chaflán sin ojal.
+    - **Año**: lo mismo en «Presupuesto anual». En «Mes a mes por categoría», las celdas con algo pendiente, además de en gris, van subrayadas a lápiz y en discontinuo, para no depender solo del color.
+    - **Presupuestos**: cada categoría es una etiqueta sin ojal, no una hoja; el total del mes sigue en hoja. La parte pendiente de la barra lleva el rayado del ojal en todas las barras de presupuesto, no solo un tono más claro.
+    - **Diálogo de pago**: el movimiento que se paga lleva el ojal de pendiente.
+    - **Personas de casa**: cada persona guardada es una etiqueta sin ojal; la persona nueva, no.
+    - **Escanear un ticket**: el número de cada miniatura cuelga con el chaflán.
+    - **Ticket guardado**: cada línea y cada ajuste llevan su ojal, lleno o hueco si está pendiente.
+    - **Revisión**: los ajustes generales llevan su ojal («Para confirmar» o «Confirmado»).
+  - **Sin cambiar**: textos, roles, nombres accesibles, `data-testid` y las clases que usan los e2e; la API, los datos y las dependencias. Desaparecen dos clases que no usa ninguna prueba: notice notice--error del aviso y sheet de cada presupuesto. Sin etiqueta: el acceso, el paso «leyendo», los gráficos, las tablas y los demás diálogos, que son formularios o preguntas.
+  - **Arreglo tras la verificación**: al pasar el ratón por «Ver los vencidos» (escritorio de menos de 1100 px), la regla de la sección 4 `.label:has(> button:hover)` volvía neutro el aviso. Lo corrige `.summary-overdue:has(> button:hover)` en `src/styles.css`, comprobado en Chrome con el CSS compilado en claro y en oscuro: el fondo y el borde siguen rojos.
+  - **Capturas** (fuera de git): .medidas-interfaz/ux08-antes y .medidas-interfaz/ux08-despues, en escritorio y Pixel 7, claro y oscuro, con `e2e/medidas-interfaz.spec.ts` y `e2e/capturas-tickets.spec.ts`.
+    - La primera ahora captura también el acceso, la revisión de un texto pegado, «Personas de casa», la lista de la compra, el recurrente nuevo y el detalle de un ticket guardado.
+    - Antes de cada captura de un diálogo espera 400 ms a que se asiente; antes algunas salían a medio abrir.
+    - Sigue saltándose sin CUENTAS_MEDIDAS_DIR.
+  - **Medidas**:
+    - en el móvil, Resumen pasa de 5260 a 5333 px y Año de 3744 a 3821 px (los presupuestos, con el relleno de la etiqueta), y Presupuestos baja de 2042 a 1952 px;
+    - en el escritorio, Resumen pasa de 3064 a 3148 px, Año de 2582 a 2722 px y Presupuestos baja de 1050 a 1000 px;
+    - Movimientos, Recurrentes, Despensa y Ajustes no cambian;
+    - la revisión del ticket mide igual (5,1 pantallas sin resolver en el móvil, línea dudosa de 243 px), y los objetivos de menos de 44 px y las peticiones son los mismos;
+    - el CSS pasa de 53,6 a 54,1 kB.
+  - **Verificación independiente** (verificador-calidad, sin editar):
+    - repitió `npm run check` y los e2e de finanzas, despensa, tickets y medidas en móvil y escritorio (92 pasan y 2 se saltan);
+    - comprobó la cascada y las capturas en los cuatro modos;
+    - no encontró nada que bloquee;
+    - hallazgos: el del ratón (corregido arriba), el resto en `AGENTS.md` («preparar el corte a .NET», corregido), el pago de un vencido con el ojal gris mientras la lista lo marca en rojo (decisión documentada) y el campo de una persona guardada, algo más metido que el de la nueva (buscado).
+  - **Números**: Vitest 1371/1371 en 43 archivos, .NET 2294/2294 (0 avisos) y e2e 98 pasan y 6 se saltan, igual que antes.
+  - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome): `npm run check`, `npm run build`, `npm run build:dotnet`, `npm run test:dotnet` y `npm run test:e2e` (también después del arreglo del ratón), y las capturas con CUENTAS_MEDIDAS_DIR y CUENTAS_CAPTURAS_DIR.
+  - **Sin el especialista de tickets**: la lectura no cambia (solo clases y estilos de la revisión y del detalle), así que no se ejecutaron `npm run generar:tickets` ni `npm run medir:tickets`.
+  - **Sin comprobar**:
+    - a la vista, los ajustes generales y una línea pendiente en el detalle: el ticket de las capturas no tiene ajustes y en el detalle sale todo confirmado. Los e2e de tickets pasan, también el de las 3 pantallas con el ticket «mediano», que sí tiene ajustes;
+    - el alto contraste de Windows (forced-colors), un recorrido de teclado a mano, el contraste medido con una herramienta (a mano: el borde del campo sobre una persona guardada, unos 3,9:1) y un móvil físico.
+  - **Para la persona**: si quiere que el pago de un vencido lleve el ojal rojo, hace falta un texto nuevo en el diálogo (por ejemplo, «Venció hace 8 días», como en la lista).
+  - **Siguiente**: ninguna tarea del plan. Los cambios están sin commit: CUT-FINAL y UX-08 pueden ir en dos commits.
