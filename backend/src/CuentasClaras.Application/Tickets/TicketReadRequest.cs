@@ -13,7 +13,7 @@ public sealed record TicketReadSource(string? Text, IReadOnlyList<byte[]> Images
 /// <summary>Una petición de lectura ya validada, con la fecha de hoy del navegador si era válida.</summary>
 public sealed record TicketReadInput(TicketReadSource Source, string? Today);
 
-/// <summary>Tipo y tamaño de una imagen PNG o JPEG, leídos de su cabecera sin decodificarla (server/common/imageInfo.ts).</summary>
+/// <summary>Tipo y tamaño de una imagen PNG o JPEG, leídos de su cabecera sin decodificarla (ocr/imageInfo.ts).</summary>
 public sealed record ImageInfo(string Type, long Width, long Height)
 {
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

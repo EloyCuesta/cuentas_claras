@@ -1,5 +1,5 @@
 import { createInflate, deflateSync, inflateSync } from 'node:zlib'
-import { IMAGE_LIMITS } from '../../../../common/imageInfo.ts'
+import { IMAGE_LIMITS } from './imageInfo.ts'
 
 /**
  * PNG en gris, sin dependencias (node:zlib): decodificar una franja, recortar
@@ -14,7 +14,7 @@ import { IMAGE_LIMITS } from '../../../../common/imageInfo.ts'
  * descomprime más de lo que dice esa cabecera. Cualquier cosa rara da null.
  *
  * El lector usa decodePngRows: solo las filas de la banda que relee, y la
- * descompresión por partes, en el hilo de zlib (no bloquea Express). Una franja
+ * descompresión por partes, en el hilo de zlib (no bloquea el proceso). Una franja
  * puede tener hasta 8000 × 4096 píxeles en color (131 MB descomprimida): así no
  * se guarda nunca entera. decodePngGray, la imagen entera de una vez, queda para
  * las pruebas.

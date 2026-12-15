@@ -17,7 +17,7 @@ import { SetLineItem } from './application/SetLineItem.ts'
  */
 
 export type { PantryGateway, TicketReader } from './application/ports.ts'
-export { createTesseractReader } from './adapters/tesseract/TesseractTicketReader.ts'
+export { createTesseractReader } from '../../../ocr/index.ts'
 
 export interface TicketsModule {
   /** /api/despensa/tickets…, /tickets/leer y /actividad (públicas, como la despensa). */

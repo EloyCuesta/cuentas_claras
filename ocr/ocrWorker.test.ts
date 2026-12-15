@@ -10,9 +10,9 @@ import { createTesseractReader } from './TesseractTicketReader.ts'
  * una petición JSON por línea en stdin y una respuesta por línea en stdout. Usa el ticket INVENTADO de fixtures/tickets/.
  */
 
-const ROOT = fileURLToPath(new URL('../../../../../', import.meta.url))
+const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const WORKER = fileURLToPath(new URL('./ocrWorker.ts', import.meta.url))
-const PNG = readFileSync(new URL('../../../../../fixtures/tickets/ticket-lidl-ejemplo.png', import.meta.url))
+const PNG = readFileSync(new URL('../fixtures/tickets/ticket-lidl-ejemplo.png', import.meta.url))
 
 function startWorker() {
   const child = spawn(process.execPath, ['--import', 'tsx', WORKER], { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -39,7 +39,7 @@ function startWorker() {
 }
 
 describe('worker del OCR para .NET', () => {
-  it('responde por stdin/stdout lo mismo que el lector de Express, explica los errores y termina al cerrar stdin', { timeout: 120_000 }, async () => {
+  it('responde por stdin/stdout lo mismo que el lector, explica los errores y termina al cerrar stdin', { timeout: 120_000 }, async () => {
     const worker = startWorker()
     const direct = createTesseractReader()
     try {

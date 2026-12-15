@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
     worker: { format: 'es' },
     preview: { proxy: apiProxy },
     test: {
-      include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'shared/**/*.test.ts', 'tests/**/*.test.ts', 'tools/**/*.test.ts'],
+      include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'ocr/**/*.test.ts', 'shared/**/*.test.ts', 'tests/**/*.test.ts', 'tools/**/*.test.ts'],
       environment: 'node',
       // IndexedDB en memoria para probar el almacenamiento del navegador sin navegador.
       setupFiles: ['./src/test/setup.ts'],

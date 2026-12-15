@@ -2,7 +2,7 @@ import { isValidISODate } from '#shared/common/dates.ts'
 import type { ISODate } from '#shared/common/types.ts'
 import type { TicketSegment } from '#shared/tickets/types.ts'
 import { AppError } from '../../../../common/errors.ts'
-import { IMAGE_LIMITS, imageInfo } from '../../../../common/imageInfo.ts'
+import { IMAGE_LIMITS, imageInfo } from '../../../../../ocr/index.ts'
 import type { TicketSourceInput } from '../../application/ReadTicket.ts'
 
 /**

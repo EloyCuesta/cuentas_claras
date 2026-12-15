@@ -12,9 +12,9 @@ export interface ImageInfo {
 
 /**
  * Lo más grande que se lee de una imagen de ticket. Lo comprueba la petición
- * (`server/modules/tickets/adapters/http/readTicketRequest.ts`) con esta
- * cabecera, y otra vez el decodificador PNG de la tercera lectura
- * (`server/modules/tickets/adapters/tesseract/pngImage.ts`). Una franja mide
+ * con esta cabecera (en .NET, `backend/src/CuentasClaras.Application/Tickets/TicketReadRequest.cs`,
+ * con los mismos números; en Express, readTicketRequest.ts), y otra vez el
+ * decodificador PNG de la tercera lectura (`ocr/pngImage.ts`). Una franja mide
  * como mucho `maxSegmentHeight` de alto.
  */
 export const IMAGE_LIMITS = { maxWidth: 8000, maxHeight: 40_000, maxPixels: 40_000_000, maxSegmentHeight: 4096 } as const

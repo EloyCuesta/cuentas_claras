@@ -3,7 +3,7 @@ import type { TicketSegment } from '#shared/tickets/types.ts'
 import { createTesseractReader } from './TesseractTicketReader.ts'
 
 /**
- * El OCR de los tickets para el backend .NET (TIC-02): el mismo lector que usa Express (TesseractTicketReader, con el
+ * El OCR de los tickets para el backend .NET (TIC-02): el lector de esta carpeta (TesseractTicketReader, con el
  * modelo de español de node_modules), en un proceso aparte que solo reconoce imágenes. No abre la base de datos ni la red.
  *
  * Protocolo: una petición por línea en stdin y una respuesta por línea en stdout, en JSON y UTF-8 (NDJSON).

@@ -75,7 +75,7 @@ Los scripts de servidor leen `.env` si existe. Las variables ya definidas en el 
 
 La web envía `/api` a `http://127.0.0.1:3201` por defecto. Si cambias el puerto de la API, define también `CUENTAS_API_URL` para Vite.
 
-El backend .NET lee las mismas `CUENTAS_*` y, para leer tickets con imágenes, lanza el OCR de Express en un proceso Node aparte (necesita Node y `npm install`). Lo busca en `server/modules/tickets/adapters/tesseract/ocrWorker.ts`, desde la carpeta donde se arranca; `CUENTAS_OCR_WORKER` cambia esa ruta.
+El backend .NET lee las mismas `CUENTAS_*` y, para leer tickets con imágenes, lanza el OCR (la carpeta `ocr/`) en un proceso Node aparte (necesita Node y `npm install`). Lo busca en `ocr/ocrWorker.ts`, desde la carpeta donde se arranca; `CUENTAS_OCR_WORKER` cambia esa ruta.
 
 ### Cambiar de backend y volver atrás
 

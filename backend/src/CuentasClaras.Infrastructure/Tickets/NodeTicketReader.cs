@@ -8,12 +8,12 @@ using CuentasClaras.Domain.Tickets;
 namespace CuentasClaras.Infrastructure.Tickets;
 
 /// <summary>
-/// Dónde está el worker del OCR (server/modules/tickets/adapters/tesseract/ocrWorker.ts) y cómo se lanza: <c>node --import tsx</c>
+/// Dónde está el worker del OCR (ocr/ocrWorker.ts, ver ocr/AGENTS.md) y cómo se lanza: <c>node --import tsx</c>
 /// desde la carpeta del package.json, para que encuentre tsx y el modelo de español de node_modules.
 /// </summary>
 public sealed record OcrWorkerSettings(string Node, string Script, string WorkingDirectory, TimeSpan Timeout)
 {
-    public const string DefaultScript = "server/modules/tickets/adapters/tesseract/ocrWorker.ts";
+    public const string DefaultScript = "ocr/ocrWorker.ts";
 
     /// <summary>
     /// CUENTAS_OCR_WORKER (relativa a la carpeta actual), o el worker del repositorio: se busca subiendo desde la carpeta actual

@@ -66,7 +66,7 @@ Validación: [server/modules/pantry/pantry.test.ts](../../server/modules/pantry/
 
 ## Tickets: lectura, revisión y efectos de compra
 
-Fuentes: [lectura](../../server/modules/tickets/application/ReadTicket.ts), [guardado](../../server/modules/tickets/application/SaveTicket.ts), [reglas de compra](../../server/modules/tickets/domain/ticketPurchase.ts), [OCR](../../server/modules/tickets/adapters/tesseract/TesseractTicketReader.ts), [rutas](../../server/modules/tickets/adapters/http/routes.ts), [validación de lectura](../../server/modules/tickets/adapters/http/readTicketRequest.ts), [repositorio](../../server/modules/tickets/adapters/mysql/MysqlTicketRepository.ts), [reglas compartidas](../../shared/tickets) y [fixtures](../../fixtures/tickets).
+Fuentes: [lectura](../../server/modules/tickets/application/ReadTicket.ts), [guardado](../../server/modules/tickets/application/SaveTicket.ts), [reglas de compra](../../server/modules/tickets/domain/ticketPurchase.ts), [OCR](../../ocr/TesseractTicketReader.ts), [rutas](../../server/modules/tickets/adapters/http/routes.ts), [validación de lectura](../../server/modules/tickets/adapters/http/readTicketRequest.ts), [repositorio](../../server/modules/tickets/adapters/mysql/MysqlTicketRepository.ts), [reglas compartidas](../../shared/tickets) y [fixtures](../../fixtures/tickets).
 
 En esta rama el guardado lo coordina SaveTicket con las reglas de ticketPurchase y ticketArithmetic; no existe el archivo savePlan de la referencia documental anterior. El portado debe partir de estos casos de uso y sus pruebas. La procedencia de los fixtures existentes se explica en [pruebas](../pruebas.md): algunos usan transcripciones aportadas por el dueño; los nuevos casos de BASE-01 son sintéticos.
 

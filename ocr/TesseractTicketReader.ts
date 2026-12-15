@@ -3,8 +3,7 @@ import { dirname, join } from 'node:path'
 import { createWorker, OEM, PSM, type Line, type Word, type Worker } from 'tesseract.js'
 import type { OcrLine, TicketSegment } from '#shared/tickets/types.ts'
 import { endsProducts, isLidlHeader } from '#shared/tickets/ticketParse.ts'
-import { imageInfo, type ImageInfo } from '../../../../common/imageInfo.ts'
-import type { TicketReader } from '../../application/ports.ts'
+import { imageInfo, type ImageInfo } from './imageInfo.ts'
 import { amountBand, type Band } from './amountColumn.ts'
 import { decodePngRows, encodeGrayPng, scaleRegion } from './pngImage.ts'
 
@@ -241,8 +240,18 @@ async function readAll(worker: Worker, images: readonly Uint8Array[], segments: 
   return passes.map((pass) => pass.result)
 }
 
-/** Lector real (Tesseract). Las imágenes deben ser PNG o JPEG ya validados (ver validateTicketImage). */
-export function createTesseractReader({ idleMs = IDLE_MS }: { idleMs?: number } = {}): TicketReader {
+/**
+ * Lo que da el lector: una lista de líneas por imagen (o franja), en orden. Es el puerto TicketReader del módulo tickets
+ * de Express, escrito aquí para que ocr/ no dependa del servidor.
+ */
+export interface OcrReader {
+  /** Las imágenes ya vienen validadas (PNG o JPEG, dentro de IMAGE_LIMITS). */
+  read(images: readonly Uint8Array[], segments?: readonly Omit<TicketSegment, 'image'>[]): Promise<OcrLine[][]>
+  close(): Promise<void>
+}
+
+/** Lector real (Tesseract). Las imágenes deben ser PNG o JPEG ya validados (con imageInfo e IMAGE_LIMITS). */
+export function createTesseractReader({ idleMs = IDLE_MS }: { idleMs?: number } = {}): OcrReader {
   let worker: Promise<Worker> | null = null
   let queue: Promise<unknown> = Promise.resolve()
   let idleTimer: NodeJS.Timeout | null = null

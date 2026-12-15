@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * Vigila las reglas de dependencia de docs/arquitectura.md leyendo los imports
- * de cada archivo .ts y .tsx de server/, shared/, src/ y tools/. Si falla, el
+ * de cada archivo .ts y .tsx de server/, ocr/, shared/, src/ y tools/. Si falla, el
  * mensaje dice qué archivo, qué import y qué regla se rompe. También que los
  * puertos de persistencia son async (MySQL) y que better-sqlite3 solo lo usa
  * tools/, como dependencia de desarrollo.
@@ -143,11 +143,12 @@ const SERVER_RULES: Rule[] = [
     if (!own || own.layer !== 'adapters' || imp.target === null) return null
     const allowed =
       imp.target.startsWith('shared/') ||
+      imp.target === 'ocr/index.ts' ||
       (imp.target.startsWith('server/common/') && !imp.target.startsWith('server/common/testing/')) ||
       imp.target.startsWith(`server/modules/${own.module}/domain/`) ||
       imp.target.startsWith(`server/modules/${own.module}/application/`) ||
       imp.target.startsWith(`server/modules/${own.module}/adapters/${adapterTech(file)}/`)
-    return allowed ? null : 'un adaptador importa su application/ y su domain/, shared/, common/ y librerías; ni otros módulos ni otros adaptadores'
+    return allowed ? null : 'un adaptador importa su application/ y su domain/, shared/, common/, ocr/index.ts y librerías; ni otros módulos ni otros adaptadores'
   },
   // index.ts de un módulo: todo su módulo, common/, shared/ y librerías; de otro módulo, solo su index.ts.
   (file, imp) => {
@@ -160,8 +161,9 @@ const SERVER_RULES: Rule[] = [
     const allowed =
       imp.target.startsWith(`server/modules/${own.module}/`) ||
       imp.target.startsWith('shared/') ||
+      imp.target === 'ocr/index.ts' ||
       (imp.target.startsWith('server/common/') && !imp.target.startsWith('server/common/testing/'))
-    return allowed ? null : 'el index.ts de un módulo importa su módulo, common/, shared/ y, de otros módulos, su index.ts'
+    return allowed ? null : 'el index.ts de un módulo importa su módulo, common/, shared/, ocr/index.ts y, de otros módulos, su index.ts'
   },
   // Cualquier archivo de un módulo: de otro módulo, nada (lo conecta app.ts).
   (file, imp) => {
@@ -187,6 +189,16 @@ const SERVER_RULES: Rule[] = [
     if (imp.specifier === 'better-sqlite3') return 'el servidor no usa SQLite: better-sqlite3 solo está en tools/ (el importador y sus pruebas)'
     return imp.target?.startsWith('tools/') ? 'el servidor no importa tools/: las herramientas usan el servidor, no al revés' : null
   },
+  // ocr/: el OCR de los tickets. Su carpeta, shared/ y librerías: ni el servidor, ni tools/, ni la web.
+  (file, imp) => {
+    if (!file.startsWith('ocr/') || imp.target === null) return null
+    return imp.target.startsWith('ocr/') || imp.target.startsWith('shared/') ? null : 'ocr/ solo importa su carpeta, shared/ y librerías'
+  },
+  // Desde fuera, ocr/ se usa por su index.ts (ocrWorker.ts no se importa: lo lanza .NET como proceso).
+  (file, imp) => {
+    if (file.startsWith('ocr/') || !imp.target?.startsWith('ocr/')) return null
+    return imp.target === 'ocr/index.ts' ? null : 'de ocr/ solo se importa su index.ts'
+  },
   // tools/sqlite/: las migraciones de SQLite de antes; librerías, shared/ (las categorías iniciales) y sí misma.
   (file, imp) => {
     if (!file.startsWith('tools/sqlite/') || imp.target === null) return null
@@ -202,16 +214,16 @@ const SERVER_RULES: Rule[] = [
       (imp.target.startsWith('server/common/') && !imp.target.startsWith('server/common/testing/'))
     return allowed ? null : 'el importador importa su carpeta, tools/sqlite/, server/common/ y shared/: ni los módulos ni app.ts (carga las tablas tal cual, sin casos de uso)'
   },
-  // tools/banco-tickets/: el banco de medida de los tickets. El lector real (index.ts del módulo tickets), shared/ y,
+  // tools/banco-tickets/: el banco de medida de los tickets. El lector real (ocr/index.ts), shared/ y,
   // desde su página del navegador, la preparación de imágenes de la web: lo mismo que usa la app, nada más.
   (file, imp) => {
     if (!file.startsWith('tools/banco-tickets/') || imp.target === null) return null
     const allowed =
       imp.target.startsWith('tools/banco-tickets/') ||
       imp.target.startsWith('shared/') ||
-      imp.target === 'server/modules/tickets/index.ts' ||
+      imp.target === 'ocr/index.ts' ||
       (file.startsWith('tools/banco-tickets/pagina/') && imp.target === 'src/features/tickets/ticketImages.ts')
-    return allowed ? null : 'el banco de tickets importa su carpeta, shared/, el index.ts del módulo tickets y, desde su página, ticketImages.ts de la web'
+    return allowed ? null : 'el banco de tickets importa su carpeta, shared/, ocr/index.ts y, desde su página, ticketImages.ts de la web'
   },
   // app.ts e index.ts: la raíz de composición solo conoce el index.ts de cada módulo y common/.
   (file, imp) => {
@@ -223,7 +235,7 @@ const SERVER_RULES: Rule[] = [
     return allowed ? null : 'app.ts e index.ts solo importan el index.ts de cada módulo y common/'
   },
   // La web no importa nada del servidor.
-  (file, imp) => (file.startsWith('src/') && imp.target?.startsWith('server/') ? 'src/ no importa nada de server/' : null),
+  (file, imp) => (file.startsWith('src/') && (imp.target?.startsWith('server/') || imp.target?.startsWith('ocr/')) ? 'src/ no importa nada de server/ ni de ocr/' : null),
 ]
 
 /** Feature de un archivo de la web: src/features/<feature>/… */
@@ -316,6 +328,7 @@ function codeViolations(files: string[]): string[] {
 }
 
 const serverFiles = sourceFiles('server')
+const ocrFiles = sourceFiles('ocr')
 const sharedFiles = sourceFiles('shared')
 const webFiles = sourceFiles('src')
 const toolFiles = sourceFiles('tools')
@@ -357,9 +370,11 @@ describe('arquitectura', () => {
     for (const feature of features) expect(webFiles, `falta src/features/${feature}/index.ts`).toContain(`src/features/${feature}/index.ts`)
   })
 
-  it('el servidor, shared/ y tools/ cumplen las reglas de dependencia', () => {
+  it('el servidor, ocr/, shared/ y tools/ cumplen las reglas de dependencia', () => {
     expect(toolFiles.length).toBeGreaterThan(5)
-    const found = violations([...serverFiles, ...sharedFiles, ...webFiles, ...toolFiles], SERVER_RULES)
+    expect(ocrFiles).toContain('ocr/index.ts')
+    expect(ocrFiles).toContain('ocr/ocrWorker.ts')
+    const found = violations([...serverFiles, ...ocrFiles, ...sharedFiles, ...webFiles, ...toolFiles], SERVER_RULES)
     expect(found, found.join('\n')).toEqual([])
   })
 
@@ -368,6 +383,7 @@ describe('arquitectura', () => {
     // Aquí no se salta nada: ni los tests ni sus ayudantes, ni las pruebas en navegador ni la configuración.
     const outside = [
       ...serverFiles,
+      ...ocrFiles,
       ...sharedFiles,
       ...webFiles,
       ...sourceFiles('e2e'),
@@ -393,7 +409,10 @@ describe('arquitectura', () => {
     expect(Object.keys(pkg.devDependencies)).not.toContain('tsx')
     expect(pkg.scripts['server:express']).toMatch(/^tsx /)
     // NodeTicketReader lanza el worker del OCR con «node --import tsx».
-    expect(readFileSync(`${ROOT}backend/src/CuentasClaras.Infrastructure/Tickets/NodeTicketReader.cs`, 'utf8')).toContain('"tsx"')
+    const nodeReader = readFileSync(`${ROOT}backend/src/CuentasClaras.Infrastructure/Tickets/NodeTicketReader.cs`, 'utf8')
+    expect(nodeReader).toContain('"tsx"')
+    // Y busca el worker en ocr/, fuera de server/ (RET-01).
+    expect(nodeReader).toContain('DefaultScript = "ocr/ocrWorker.ts"')
   })
 
   it('arranca .NET por defecto y conserva Express como vuelta atrás explícita', () => {

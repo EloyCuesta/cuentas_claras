@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { basename, extname, join } from 'node:path'
 import { parseTicket, type ParsedTicket } from '#shared/tickets/ticketParse.ts'
 import type { OcrLine } from '#shared/tickets/types.ts'
-import { createTesseractReader } from '../../server/modules/tickets/index.ts'
+import { createTesseractReader } from '../../ocr/index.ts'
 import { compareTicket } from './comparar.ts'
 import { summary, table, type CaseRow } from './informe.ts'
 import { abrirNavegador } from './navegador.ts'

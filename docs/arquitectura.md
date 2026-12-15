@@ -31,7 +31,7 @@ Cada módulo de `server/modules/` tiene:
 - **`index.ts`**: su API pública. Crea sus adaptadores, monta sus casos de uso y devuelve `{ router, …, reset }`. Es lo único que se importa desde fuera del módulo.
 - **domain/** (solo si hace falta): reglas puras que solo usa el servidor, como la política de acceso (auth) o la huella de un ticket (tickets). Las reglas que también usa la web están en `shared/`.
 - **application/**: un archivo por caso de uso (`AdjustItem.ts`), las lecturas juntas (`queries.ts`) y los puertos (`ports.ts`), que son interfaces de lo que el módulo necesita de fuera. Aquí están las comprobaciones, los mensajes de error y las transacciones.
-- **adapters/**: la entrada (http/, routers de Express que traducen HTTP ⇄ caso de uso y nada más) y las salidas (mysql/, tesseract/, crypto/, memory/, que implementan los puertos).
+- **adapters/**: la entrada (http/, routers de Express que traducen HTTP ⇄ caso de uso y nada más) y las salidas (mysql/, crypto/, memory/, que implementan los puertos). El lector de tickets de Express es el de `ocr/`, fuera de los módulos desde RET-01.
 
 ### Reglas de dependencia
 
@@ -40,13 +40,14 @@ Cada módulo de `server/modules/` tiene:
 | `shared/` | solo `shared/` | servidor, web, Express, MySQL, Tesseract, React ni `node:*`, ni usar `Buffer` o `process` |
 | `modules/*/domain` | `shared/` y su propio `domain` | todo lo demás |
 | `modules/*/application` | su `domain`, su `application`, `shared/`, `server/common/errors.ts` y `server/common/ports.ts` | adaptadores, `server/common/http`, `server/common/mysql`, Express, mysql2, tesseract.js y `node:*` (ni `Buffer` ni `process`) |
-| `modules/*/adapters/<tecnología>` | su `application`, su `domain`, su propia carpeta, `shared/`, `server/common/` y librerías | otros módulos y otros adaptadores |
-| `modules/*/index.ts` | todo su módulo, `server/common/`, `shared/` y librerías | de otro módulo, más que su `index.ts` |
+| `modules/*/adapters/<tecnología>` | su `application`, su `domain`, su propia carpeta, `shared/`, `server/common/`, `ocr/index.ts` y librerías | otros módulos y otros adaptadores |
+| `modules/*/index.ts` | todo su módulo, `server/common/`, `shared/`, `ocr/index.ts` y librerías | de otro módulo, más que su `index.ts` |
 | `server/common/` | `server/common/`, `shared/` y librerías | módulos y `server/app.ts` |
 | todo `server/` | lo de arriba | `tools/` y better-sqlite3: el servidor no depende de SQLite |
 | `tools/sqlite/` | librerías (better-sqlite3), `shared/` y su propia carpeta | lo demás, también `server/` |
 | `tools/importer/` | su carpeta, `tools/sqlite/`, `server/common/`, `shared/` y librerías | los módulos y `server/app.ts`: carga las tablas tal cual, sin casos de uso |
-| `tools/banco-tickets/` | su carpeta, `shared/`, `server/modules/tickets/index.ts` (el lector real) y librerías; su página, además, `src/features/tickets/ticketImages.ts` | lo demás del servidor y de la web: mide el mismo camino que la app |
+| `ocr/` | su carpeta, `shared/` y librerías (tesseract.js, `node:*`) | `server/`, `tools/` y la web; desde fuera solo se importa `ocr/index.ts` |
+| `tools/banco-tickets/` | su carpeta, `shared/`, `ocr/index.ts` (el lector real) y librerías; su página, además, `src/features/tickets/ticketImages.ts` | lo demás del servidor y de la web: mide el mismo camino que la app |
 | `server/app.ts` · `server/index.ts` | el `index.ts` de cada módulo y `server/common/` | el interior de los módulos |
 | `src/` | lo de la web y `shared/` | nada de `server/` |
 
@@ -110,9 +111,10 @@ Un módulo no importa el interior de otro. Si tickets necesita la despensa, decl
 ```
 server/
 ├── index.ts · app.ts              arranque y raíz de composición
-├── common/                        errores, HTTP, MySQL, puertos comunes, imageInfo y ayudantes de tests
+├── common/                        errores, HTTP, MySQL, puertos comunes y ayudantes de tests
 ├── modules/{auth,finance,pantry,tickets,health}/
 └── data/                          cuentas.db de antes de MySQL (fuera de git)
+ocr/                               el OCR de los tickets (lo lanza .NET como proceso Node)
 database/mysql/                    schema_migrations.sql y migrations/005…
 tools/sqlite/                      las migraciones 001…005 de SQLite (las lee el importador)
 tools/importer/                    el importador de una copia de cuentas.db a MySQL

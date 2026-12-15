@@ -10,7 +10,7 @@ Node.js con Express 5 y mysql2, ejecutado con tsx (sin compilar). Es la API REST
 | --- | --- |
 | `server/index.ts` | Arranque: variables de entorno, comprueba el código antes de conectar con MySQL, prepara la base (migraciones), puerto y cierre ordenado (lector OCR y después las conexiones). |
 | `server/app.ts` | Raíz de composición: crea los módulos y los monta en orden (públicos → `requireAdmin` → finanzas). |
-| `server/common/` | Lo transversal, sin reglas de negocio: `server/common/errors.ts` (AppError), `server/common/ports.ts` (Clock, IdGenerator, UnitOfWork y LockName), `system.ts` (el reloj y los ids de verdad), `modules.ts`, `imageInfo.ts`, `server/common/http/` (sobre, errores y lectura de peticiones), `server/common/mysql/` (configuración, conexión, migraciones, errores y transacciones) y `server/common/testing/` (ayudantes de los tests). |
+| `server/common/` | Lo transversal, sin reglas de negocio: `server/common/errors.ts` (AppError), `server/common/ports.ts` (Clock, IdGenerator, UnitOfWork y LockName), `system.ts` (el reloj y los ids de verdad), `modules.ts`, `server/common/http/` (sobre, errores y lectura de peticiones), `server/common/mysql/` (configuración, conexión, migraciones, errores y transacciones) y `server/common/testing/` (ayudantes de los tests). |
 | `server/modules/` | Un módulo por área: `auth`, `finance`, `pantry`, `tickets` y `health`, cada uno con su AGENTS.md. |
 | `server/data/` | `cuentas.db`, fuera de git: los datos de antes de MySQL, si los había. El servidor ya no lo abre; el importador (`tools/`) lee una copia. No se lee, no se abre en los tests y no se toca. |
 

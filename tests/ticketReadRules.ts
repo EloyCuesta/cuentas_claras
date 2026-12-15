@@ -1,4 +1,4 @@
-import { imageInfo } from '../server/common/imageInfo.ts'
+import { imageInfo } from '../ocr/index.ts'
 import { readTicketRequest } from '../server/modules/tickets/adapters/http/readTicketRequest.ts'
 import { corpusJson } from './ticketRules.ts'
 
@@ -18,7 +18,7 @@ const bodyOf = (input: Input): unknown => (typeof input.bodyJson === 'string' ? 
 const OPERATIONS: Record<string, (input: Input) => unknown> = {
   // Buffer.from(texto, 'base64'): los bytes en hexadecimal.
   decodeBase64: (i) => Buffer.from(i.text as string, 'base64').toString('hex'),
-  // server/common/imageInfo.ts con unos bytes en hexadecimal.
+  // ocr/imageInfo.ts con unos bytes en hexadecimal.
   imageInfo: (i) => imageInfo(Buffer.from(i.hex as string, 'hex')),
   // server/modules/tickets/adapters/http/readTicketRequest.ts después de readBody (un objeto). Cada Buffer pasa a
   // Uint8Array (sin copiar), para que corpusJson lo guarde como { length, sha256 } y no con su toJSON.

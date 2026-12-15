@@ -522,12 +522,12 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
   - TicketReadRequest: la validación y los límites de readTicketRequest con sus mensajes y su orden (texto, franjas o imágenes; 6 imágenes o 24 franjas; 8 MB, 20 MB y 40 Mpx), NodeBase64 (el decodificador de Node) e ImageInfo (cabecera PNG/JPEG).
   - Vistas JSON del borrador con el orden y los campos de Express (`backend/src/CuentasClaras.Application/Tickets/TicketViews.cs`); lo que TypeScript deja undefined no se escribe.
   - Infrastructure: MySqlTicketStore (lo aprendido, los resúmenes, los candidatos y el ticket entero, con el SQL de Express), Sha256Hasher (UTF-8 con U+FFFD) y NodeTicketReader.
-  - El OCR (decisión 4 del plan, en `docs/decisiones.md`): `server/modules/tickets/adapters/tesseract/ocrWorker.ts`, una entrada fina sobre el TesseractTicketReader de Express, lanzada con `node --import tsx` desde la raíz; NDJSON por stdin/stdout, una petición cada vez, 3 minutos como máximo, reinicio si muere y cierre con el host. `CUENTAS_OCR_WORKER` cambia la ruta.
+  - El OCR (decisión 4 del plan, en `docs/decisiones.md`): server/modules/tickets/adapters/tesseract/ocrWorker.ts (desde RET-01, `ocr/ocrWorker.ts`), una entrada fina sobre el TesseractTicketReader de Express, lanzada con `node --import tsx` desde la raíz; NDJSON por stdin/stdout, una petición cada vez, 3 minutos como máximo, reinicio si muere y cierre con el host. `CUENTAS_OCR_WORKER` cambia la ruta.
 - Pruebas nuevas:
   - Corpus `fixtures/migration/rules-ticket-read.json` (90 casos: el base64 de Node con sus rarezas, cabeceras PNG/JPEG y el cuerpo de la lectura): TypeScript 91/91 y C# 181/181.
   - `TicketReadHttpTests` (6, MySql): el primer paso de `http-tickets.json` con la respuesta exacta de Express; el ticket de ejemplo con su OCR guardado (sugerencias, comprobación, huella de la imagen, sin guardar nada); validación con los mensajes de Express; límites de 8 MB, 20 MB y píxeles, JPEG y data URL; franjas (como Express, pueden solaparse si el desplazamiento crece); y duplicados.
   - `OcrWorkerTests` (4, categoría Ocr): el worker real lee los dos tickets inventados como el OCR real de `tickets.test.ts`, una imagen ilegible falla sin tumbar el proceso, y sin el worker la causa sale en la consola.
-  - `server/modules/tickets/adapters/tesseract/ocrWorker.test.ts` (Vitest): el worker responde lo mismo que el lector de Express (con una franja), explica los errores y termina al cerrar stdin.
+  - server/modules/tickets/adapters/tesseract/ocrWorker.test.ts (Vitest; desde RET-01, `ocr/ocrWorker.test.ts`): el worker responde lo mismo que el lector de Express (con una franja), explica los errores y termina al cerrar stdin.
   - `HttpTests`: en el límite de 30 MB, `/api/despensa/tickets/leer` responde ya 400 (la ruta existe) en lugar de 404.
   - E2E: sin cambios. Leer un ticket en la web también lo guarda: `e2e/tickets.spec.ts` pasa a .NET con TIC-03 y TIC-04.
 - Comandos, en Windows con el usuario limitado (3307):
@@ -651,7 +651,7 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
   - Solo se descarta si es igual a un número del nombre o empieza por uno de dos cifras o más.
   - La descartada impide votar, y si dice otra cifra que el importe elegido, añade «Las lecturas del importe no coinciden».
 - Corpus: de 535 a 538 casos (`lidl-plus-sin-coma-nombre-corto`, `-voto` e `-igual`). No cambia ninguno de los anteriores: el diff solo añade. Generado con Node 24.13.0. `tests/migrationTicketRules.test.ts` y TicketRulesCorpusTests esperan 538.
-- El OCR de .NET usa el worker Node (`server/modules/tickets/adapters/tesseract/ocrWorker.ts`), así que también le llegan los límites nuevos del PNG de la tercera lectura.
+- El OCR de .NET usa el worker Node (server/modules/tickets/adapters/tesseract/ocrWorker.ts; desde RET-01, `ocr/ocrWorker.ts`), así que también le llegan los límites nuevos del PNG de la tercera lectura.
 - Comandos, en Windows con el MySQL 8.4.13 de ensayo:
   - `npm run build:dotnet`: 0 avisos y 0 errores;
   - `npm run test:dotnet`: 2272/2272;
@@ -726,6 +726,14 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
 - Sobre la copia restaurada: paridad de seis lecturas entre ambos backends, denegación sin sesión, acceso y resúmenes de mes y año en .NET. Se verificaron también los dos arranques desde Vite y su salud.
 - En la base de ensayo: compilación .NET sin avisos ni errores, 2294 pruebas .NET correctas y 96 pruebas de navegador correctas, con 6 omitidas (capturas y medidas opcionales). El navegador cubrió escritorio y móvil simulado, con OCR de tickets de ensayo.
 - Pendiente: recorrido en el móvil físico en la red de casa y capturas privadas si la persona las aporta. No se declara verificado CUT-01 ni se registra el inicio del uso habitual por la persona.
+
+### RET-01 — el OCR, fuera de server/, 15 de diciembre de 2026 (no es un ID de la migración; CUT-01 en curso)
+
+- Base: main `2878e70`. Tarea de [terminar-el-proyecto.md](../terminar-el-proyecto.md), con su registro.
+- El worker del OCR que lanza .NET, el lector Tesseract, la columna de importes, el PNG e imageInfo pasan a `ocr/` (`ocr/AGENTS.md`). `OcrWorkerSettings.DefaultScript` pasa a `ocr/ocrWorker.ts`; `CUENTAS_OCR_WORKER` sigue cambiando la ruta. Express, el banco y el corpus de la lectura lo usan por `ocr/index.ts`.
+- Contratos: ninguno cambia. El corpus `fixtures/migration/rules-ticket-read.json` no se regenera: sus casos de imageInfo dan lo mismo desde `ocr/imageInfo.ts` (`tests/migrationTicketReadRules.test.ts` y TicketReadCorpusTests pasan).
+- Comandos, en Windows con el MySQL 8.4.13 de ensayo: `npm run build:dotnet` (0 errores), `npm run test:dotnet` (2294/2294, con OcrWorkerTests lanzando `ocr/ocrWorker.ts`), `npm run check` (Vitest 1640/1640), `npm run test:e2e` (98 y 6 omitidas) y `npm run test:e2e:express` (92 y 6 omitidas), con Chrome. El banco sintético da lo mismo que antes del cambio: 625 de 696 limpias y 0 cifras mal sin marcar.
+- Sigue pendiente: RET-02 a RET-04 y el recorrido de la persona en el móvil físico. CUT-01 sigue `en_curso`.
 
 ### Plantilla para la siguiente tarea
 

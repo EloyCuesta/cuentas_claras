@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { imageInfo } from '../../../../common/imageInfo.ts'
+import { imageInfo } from './imageInfo.ts'
 import { decodePngGray, decodePngRows, encodeGrayPng, scaleRegion, type Gray } from './pngImage.ts'
 
 const gradient = (width: number, height: number): Gray => {
@@ -44,7 +44,7 @@ describe('PNG en gris para la tercera lectura del lector', () => {
   })
 
   it('lee una captura real de un navegador (color, filtros de fila) con sus tonos', () => {
-    const png = readFileSync(new URL('../../../../../fixtures/tickets/banco/mediano-captura-1.png', import.meta.url))
+    const png = readFileSync(new URL('../fixtures/tickets/banco/mediano-captura-1.png', import.meta.url))
     const gray = decodePngGray(png)!
     expect(gray).toMatchObject({ width: 1080, height: 2400 })
     // La barra de estado es blanca, y la hora, oscura.
@@ -54,7 +54,7 @@ describe('PNG en gris para la tercera lectura del lector', () => {
 
   it('no lee lo que no es un PNG de 8 bits', () => {
     expect(decodePngGray(new Uint8Array([1, 2, 3]))).toBeNull()
-    expect(decodePngGray(readFileSync(new URL('../../../../../fixtures/tickets/ticket-lidl-ejemplo.png', import.meta.url)).subarray(0, 40))).toBeNull()
+    expect(decodePngGray(readFileSync(new URL('../fixtures/tickets/ticket-lidl-ejemplo.png', import.meta.url)).subarray(0, 40))).toBeNull()
   })
 
   it('un PNG malformado da null, sin lanzar', () => {
@@ -95,7 +95,7 @@ describe('PNG en gris para la tercera lectura del lector', () => {
   })
 
   it('decodePngRows: solo las filas pedidas, iguales que las de la imagen entera, y null si el PNG no sirve', async () => {
-    const real = readFileSync(new URL('../../../../../fixtures/tickets/banco/mediano-captura-1.png', import.meta.url))
+    const real = readFileSync(new URL('../fixtures/tickets/banco/mediano-captura-1.png', import.meta.url))
     const whole = decodePngGray(real)!
     const band = await decodePngRows(real, 600, 900)
     expect(band).toMatchObject({ width: 1080, height: 300 })

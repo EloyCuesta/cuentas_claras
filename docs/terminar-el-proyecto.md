@@ -18,7 +18,7 @@ En la revisión, todo estaba `verificado` salvo dos tareas ([STATUS.md](migratio
 - **DATA-02**: la persona importa su copia real con el importador y revisa el informe. Un agente no la cierra con datos sintéticos. Se cerró el 25 de noviembre de 2026 sin importación: la copia SQLite solo tenía pruebas (registro, al final).
 - **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02. Sigue `en_curso`.
 
-.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico (PERSONA y CUT-FINAL) y retirar Express, que la persona decidió el 15 de diciembre (RET-01 a RET-04), más abajo.
+.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico (PERSONA y CUT-FINAL) y retirar Express, que la persona decidió el 15 de diciembre (RET-01 a RET-04, con RET-01 hecha), más abajo.
 
 ### El último push (`c622210`)
 Fusiona la rama de tickets (de `5695bfb` a `cbedcd6`) con `48093ae`:
@@ -57,7 +57,7 @@ Las 4 omitidas son `e2e/capturas-tickets.spec.ts`, dos pruebas por proyecto. Nec
    - Con «LECHE 1L», una lectura «149» que discrepaba se descarta y tampoco frena la votación.
    - Ganan las dos relecturas de la banda («1,43»), que son el mismo recorte y se equivocan igual, y la línea sale «leída sin dudas».
    - Solo lo detectaría el total del ticket.
-4. **El decodificador PNG del servidor no tiene límites** (`server/modules/tickets/adapters/tesseract/pngImage.ts`).
+4. **El decodificador PNG del servidor no tiene límites** (server/modules/tickets/adapters/tesseract/pngImage.ts).
    - `inflateSync` va sin `maxOutputLength`: una subida de 8 MB puede expandirse a varios GB en el hilo principal de Express.
    - La ruta de lectura de tickets es pública: no pide el código.
    - Un IHDR corto lanza una excepción en vez de devolver `null`.
@@ -261,7 +261,7 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 | UX-07 | Cierre de la interfaz | UX-01 … UX-06 | verificado |
 | CUT-PREP | Preparar el corte sin cambiar el uso diario | — | verificado |
 | PERSONA | Pasos que solo hace la persona | CUT-PREP | en_curso |
-| RET-01 | El OCR, fuera de `server/` | CUT-PREP | pendiente |
+| RET-01 | El OCR, fuera de `server/` | CUT-PREP | verificado |
 | RET-02 | Las pruebas, sin Express | RET-01 | pendiente |
 | RET-03 | Lo que saben los módulos de Express, en la documentación de .NET | RET-02 | pendiente |
 | RET-04 | Quitar Express, el importador y el esquema SQLite | RET-03 | pendiente |
@@ -476,7 +476,7 @@ Lo que se permite en estas tareas, además de lo de «Qué autoriza la persona»
 
 Las tareas:
 - **RET-01 · El OCR, fuera de `server/`**:
-  - el worker (`server/modules/tickets/adapters/tesseract/ocrWorker.ts`), el lector Tesseract, el PNG, la columna de importes y `server/common/imageInfo.ts` pasan a una carpeta propia en la raíz (ocr/), con sus pruebas, su AGENTS.md y su CLAUDE.md;
+  - el worker (server/modules/tickets/adapters/tesseract/ocrWorker.ts), el lector Tesseract, el PNG, la columna de importes y server/common/imageInfo.ts pasan a una carpeta propia en la raíz (ocr/), con sus pruebas, su AGENTS.md y su CLAUDE.md;
   - .NET (`OcrWorkerSettings.DefaultScript` en `backend/src/CuentasClaras.Infrastructure/Tickets/NodeTicketReader.cs`), el banco (`tools/banco-tickets/medir.ts`) y Express, mientras exista, lo usan desde ahí;
   - lo que lee no cambia: el banco sintético da lo mismo que antes, y `npm run test:dotnet` y `npm run test:e2e` pasan.
 - **RET-02 · Las pruebas, sin Express**:
@@ -577,14 +577,14 @@ Plantilla:
     - **La fecha**: el resumen de la revisión y el aviso «Vencimiento previsto» solo formatean una fecha válida. `src/ui/Dialog.tsx` envuelve el contenido de cada ventana en DialogBoundary: si algo falla al pintarla, queda el aviso y el resto de la app sigue. Se comprobó quitando el arreglo de la fecha: la Despensa siguió a la vista y la ventana enseñó el aviso.
     - **Girar**: `drawRotated` y `rotatedSourceRect` (`src/features/tickets/ticketImages.ts`) giran al dibujar la copia de análisis y cada franja, sin lienzos del tamaño de la foto. Los lienzos se liberan (0 × 0) en un `finally`. Sin giro, el dibujo es el mismo de antes.
     - **Las cifras sin coma**: se descarta una cifra solo si es igual a un número del nombre, o si empieza por uno de dos cifras o más. La descartada no deja votar, y si dice otra cifra que el importe marca «Las lecturas del importe no coinciden». Va en `shared/tickets/ticketParse.ts` y `backend/src/CuentasClaras.Domain/Tickets/TicketParser.cs`, con tres casos nuevos en el corpus.
-    - **El PNG** (`server/modules/tickets/adapters/tesseract/pngImage.ts`):
+    - **El PNG** (server/modules/tickets/adapters/tesseract/pngImage.ts):
       - el primer bloque tiene que ser un IHDR de 13 bytes, y uno solo;
-      - límites compartidos con la petición (IMAGE_LIMITS en `server/common/imageInfo.ts`);
+      - límites compartidos con la petición (IMAGE_LIMITS en server/common/imageInfo.ts);
       - `maxOutputLength = alto × (ancho × canales + 1)` y exactamente esos bytes;
       - bloques dentro del archivo y filtros 0-4.
 
       Cualquier otra cosa da null.
-  - **Archivos principales**: los cuatro de arriba, `src/features/tickets/TicketReview.tsx` y `tests/generateTicketRules.ts`. Los tests: `shared/tickets/ticketSafety.test.ts` (4e y 4f), `server/modules/tickets/adapters/tesseract/pngImage.test.ts`, `src/features/tickets/ticketImages.test.ts`, `e2e/tickets.spec.ts` y `e2e/app.spec.ts`.
+  - **Archivos principales**: los cuatro de arriba, `src/features/tickets/TicketReview.tsx` y `tests/generateTicketRules.ts`. Los tests: `shared/tickets/ticketSafety.test.ts` (4e y 4f), server/modules/tickets/adapters/tesseract/pngImage.test.ts, `src/features/tickets/ticketImages.test.ts`, `e2e/tickets.spec.ts` y `e2e/app.spec.ts`.
   - **Textos**: ninguno de los de antes cambia. Nuevos, solo cuando algo falla al pintar una ventana: «Algo ha fallado al mostrar esta ventana. Ciérrala y vuelve a intentarlo: lo que ya estaba guardado no se ha perdido.» (`role="alert"`) y el botón «Cerrar esta ventana». No se hicieron capturas porque ninguna pantalla cambia en su estado normal.
   - **Pruebas que antes fallaban** (ejecutadas contra el código de partida):
     - 4e y 4f: «LECHE ENTERA 1L» salía limpia con 1,43 aunque el texto decía «149»;
@@ -1110,6 +1110,18 @@ Plantilla:
   - **La copia**: la restauración del 14 de diciembre cierra el paso 2 de PERSONA.
   - **Express**: se quita entero, con el importador, el esquema SQLite y better-sqlite3, sin esperar al móvil. La vuelta atrás es la etiqueta git `express-final`. Se planifica en RET-01 a RET-04.
   - **La identidad**: en todas las pantallas (UX-08), después de quitar Express.
-  - **Lo que se vio antes de planificar** (solo lectura): .NET lanza el OCR desde `server/modules/tickets/adapters/tesseract/ocrWorker.ts`; usan código de `server/` los ayudantes de MySQL de los e2e, el generador del corpus de tickets, el banco y el importador. Vitest lista 519 pruebas (1640 al ejecutarse, con las de los corpus); 167 de las listadas son de `server/`, y 20 del importador y del esquema SQLite.
+  - **Lo que se vio antes de planificar** (solo lectura): .NET lanza el OCR desde server/modules/tickets/adapters/tesseract/ocrWorker.ts; usan código de `server/` los ayudantes de MySQL de los e2e, el generador del corpus de tickets, el banco y el importador. Vitest lista 519 pruebas (1640 al ejecutarse, con las de los corpus); 167 de las listadas son de `server/`, y 20 del importador y del esquema SQLite.
   - **Comandos**: `npm run check` (Vitest 1640/1640), en Windows con el MySQL 8.4.13 de ensayo.
   - **Siguiente**: RET-01.
+
+- **RET-01 · 15 de diciembre de 2026 · base `2878e70`**, en la rama claude/nueva-sesion-terminal-af5633:
+  - **Alcance**: el OCR sale de `server/` a `ocr/`, con su AGENTS.md y su CLAUDE.md. No cambia lo que lee, ni la API, ni nada de lo que ve la persona.
+  - **Qué se mueve** (con git mv, sin cambiar el código del lector): el worker, el lector Tesseract, la columna de importes, el PNG y imageInfo, con sus tres archivos de pruebas. `ocr/index.ts` da `createTesseractReader`, `imageInfo` e IMAGE_LIMITS. El lector devuelve OcrReader, el mismo contrato que el puerto TicketReader de Express, escrito en `ocr/` para no depender del servidor.
+  - **Quién lo usa desde ahí**: .NET (`OcrWorkerSettings.DefaultScript` es `ocr/ocrWorker.ts`), el banco (`tools/banco-tickets/medir.ts`), el corpus de la lectura (`tests/ticketReadRules.ts`) y Express (el index.ts del módulo tickets y readTicketRequest.ts, por `ocr/index.ts`).
+  - **Reglas nuevas** (`tests/architecture.test.ts`): ocr/ solo importa su carpeta, `shared/` y librerías; desde fuera, solo `ocr/index.ts`; la web no lo importa; y NodeTicketReader busca el worker en `ocr/ocrWorker.ts`. `tests/docs.test.ts` comprueba `ocr/AGENTS.md`. TypeScript lo comprueba `tsconfig.ocr.json`, y Vitest, `ocr/**/*.test.ts`.
+  - **Hallazgo**: el OCR real de las imágenes de `fixtures/tickets/` sigue en `server/modules/tickets/tickets.test.ts`, porque prueba también la API de Express. RET-04 tiene que traerlo a `ocr/` antes de borrar `server/` (anotado en `ocr/AGENTS.md`).
+  - **Documentación**: AGENTS.md (el mapa y «Si vas a tocar…»), los AGENTS.md de `server/`, del módulo tickets y del banco, README, `docs/arquitectura.md`, `docs/decisiones.md`, `docs/glosario.md`, `docs/pruebas.md` y `docs/migration/`. En los registros, las rutas antiguas van sin comillas invertidas.
+  - **Números**: Vitest 1640/1640 en 59 archivos antes y después (las pruebas cambian de carpeta, no de número). .NET 2294/2294. El banco sintético, igual antes (una copia limpia de `2878e70`) y después, con las imágenes generadas en este equipo: 625 de 696 líneas limpias (90 %), 0 cifras mal sin marcar, 0 productos perdidos y 0 de sobra en los 18 casos; solo cambian los segundos.
+  - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome con CUENTAS_E2E_CHANNEL=chrome, porque el Chromium de Playwright no está instalado en esta copia; .NET SDK 10.0.102): `npm run check` (tipos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1640/1640); `npm run build`; `npm run build:dotnet` (0 errores) y `npm run test:dotnet` (2294/2294, con las de la categoría Ocr, que lanzan el worker desde `ocr/`); `npm run test:e2e` (98 correctas y 6 omitidas) y `npm run test:e2e:express` (92 correctas y 6 omitidas); `npm run generar:tickets` y `npm run medir:tickets -- --solo-sinteticos`. Las imágenes del banco que regenera `generar:tickets` se devolvieron a git.
+  - **Sin comprobar**: `npm run dev` a mano con los datos de la persona (no se toca su base); el OCR con la instalación de la persona lo verá en su recorrido del móvil (PERSONA).
+  - **Siguiente**: RET-02.

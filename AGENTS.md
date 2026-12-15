@@ -23,6 +23,7 @@ server/        el servidor: Express + MySQL (server/AGENTS.md)
   common/      lo transversal: errores, HTTP, MySQL, puertos comunes, ayudantes de tests
   modules/     auth · finance · pantry · tickets · health, cada uno con su AGENTS.md
   data/        cuentas.db: los datos de antes de MySQL (fuera de git; no se lee)
+ocr/           el OCR de los tickets: lo lanza .NET como proceso Node (ocr/AGENTS.md)
 tools/         fuera del servidor: el esquema SQLite de antes (tools/sqlite/AGENTS.md)
   importer/    el importador de una copia de cuentas.db a MySQL (tools/importer/AGENTS.md)
   banco-tickets/  el banco de medida de la lectura de tickets (tools/banco-tickets/AGENTS.md)
@@ -45,10 +46,11 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 | `server/modules/pantry/` | su AGENTS.md y el de `server/modules/tickets/` (lo usa a través de PantryGateway) |
 | `server/modules/tickets/` | su AGENTS.md, el de `server/modules/pantry/` (del que depende) y `docs/decisiones.md` (OCR local) |
 | `server/modules/health/` | su AGENTS.md |
+| `ocr/` | su AGENTS.md, `backend/AGENTS.md` (cómo lo lanza .NET) y `tools/banco-tickets/AGENTS.md` (cómo se mide) |
 | `server/common/` o `server/app.ts` | `server/AGENTS.md` y `docs/arquitectura.md` |
 | `tools/sqlite/` | `tools/sqlite/AGENTS.md` y `docs/migration/DATA.md` |
 | `tools/importer/` | su AGENTS.md, `tools/sqlite/AGENTS.md`, `database/mysql/AGENTS.md` y `docs/migration/DATA.md` |
-| `tools/banco-tickets/` | su AGENTS.md, `docs/pruebas.md` (el banco) y los AGENTS.md de `src/features/tickets/` y `server/modules/tickets/` |
+| `tools/banco-tickets/` | su AGENTS.md, `docs/pruebas.md` (el banco) y los AGENTS.md de `src/features/tickets/` y `ocr/` |
 | `database/mysql/` o `server/common/mysql/` | `database/mysql/AGENTS.md`, `docs/base-de-datos.md` y `docs/migration/DATA.md` |
 | `shared/` | `shared/AGENTS.md`: el cambio afecta a la web y al servidor |
 | `src/features/auth/` | su AGENTS.md y `src/AGENTS.md` |
