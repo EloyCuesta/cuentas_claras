@@ -27,7 +27,7 @@ Ninguno. `index.ts` le pasa al router `ping` (`MysqlDatabase.ping`, en `server/c
 Solo lee: `SELECT 1`, sin tocar ninguna tabla.
 
 ## Pruebas
-«GET /api/health responde con el estado, sin revelar datos», en `server/app.test.ts`, y el arranque de verdad con ping a MySQL, en `server/index.test.ts`. Las e2e lo usan para saber cuándo ha arrancado el servidor de pruebas (`playwright.config.ts`).
+«GET /api/health responde con el estado, sin revelar datos», en `server/app.test.ts`, y el arranque de verdad con ping a MySQL, en `server/index.test.ts`. Las e2e de Express lo usaban para saber cuándo había arrancado su servidor de pruebas (hasta RET-02); las de .NET lo usan con su host (`playwright.dotnet.config.ts`).
 
 ## Trampas y decisiones
 - Si cambias la forma de la respuesta, Playwright solo mira que responda 200, pero `server/app.test.ts` compara el cuerpo entero.

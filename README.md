@@ -141,11 +141,10 @@ Guarda las copias fuera del equipo de vez en cuando: si el disco falla, se van c
 
 ## Pruebas
 
-`npm run check` y `npm run test:e2e` prueban contra MySQL de verdad, nunca con tus datos: Vitest crea y borra bases `cuentas_test_…`, y las pruebas en navegador usan `cuentas_claras_e2e` (la crean si falta). Usan el servidor, el usuario y la contraseña de `CUENTAS_DB_*` (de `.env` o del entorno). Dale a ese usuario permiso sobre esas bases, en Workbench como root:
+`npm run check` y `npm run test:e2e` prueban contra MySQL de verdad, nunca con tus datos: Vitest crea y borra bases `cuentas_test_…`, y las pruebas en navegador usan `cuentas_test_e2e_dotnet` (la crean al empezar y la borran al terminar). Usan el servidor, el usuario y la contraseña de `CUENTAS_DB_*` (de `.env` o del entorno). Dale a ese usuario permiso sobre esas bases, en Workbench como root:
 
 ```sql
 GRANT ALL PRIVILEGES ON `cuentas\_test\_%`.* TO 'cuentas'@'localhost';
-GRANT ALL PRIVILEGES ON cuentas_claras_e2e.* TO 'cuentas'@'localhost';
 ```
 
 Si MySQL no está en marcha o falta el usuario, las pruebas fallan con un mensaje que dice qué revisar. El detalle está en [docs/pruebas.md](docs/pruebas.md).

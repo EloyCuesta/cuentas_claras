@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -389,7 +389,6 @@ describe('arquitectura', () => {
       ...sourceFiles('e2e'),
       ...sourceFiles('tests'),
       'vite.config.ts',
-      'playwright.config.ts',
       'playwright.dotnet.config.ts',
     ]
     const found = outside.filter((file) => importsOf(file).some(isSqlite))
@@ -415,6 +414,13 @@ describe('arquitectura', () => {
     expect(nodeReader).toContain('DefaultScript = "ocr/ocrWorker.ts"')
   })
 
+  it('las pruebas en navegador y las de tests/ no importan nada de server/ (RET-02)', () => {
+    const files = [...sourceFiles('e2e'), ...sourceFiles('tests'), 'playwright.dotnet.config.ts']
+    const found = files.filter((file) => importsOf(file).some((imp) => imp.target?.startsWith('server/')))
+    expect(found, `importan server/: ${found.join(', ')}`).toEqual([])
+    expect(existsSync(`${ROOT}playwright.config.ts`), 'la configuración de Playwright de Express ya no existe').toBe(false)
+  })
+
   it('arranca .NET por defecto y conserva Express como vuelta atrás explícita', () => {
     const pkg = JSON.parse(readFileSync(`${ROOT}package.json`, 'utf8')) as Record<'scripts', Record<string, string>>
     const { scripts } = pkg
@@ -422,7 +428,7 @@ describe('arquitectura', () => {
     expect(scripts['dev:server']).toBe('npm run dev:dotnet:api')
     expect(scripts.server).toBe('npm run server:dotnet')
     expect(scripts['test:e2e']).toContain('npm run test:e2e:dotnet')
-    expect(scripts['test:e2e:express']).toBe('playwright test')
+    expect(scripts['test:e2e:express']).toBeUndefined()
     expect(scripts['dev:express']).toContain('npm:dev:express:api')
     expect(scripts['dev:express']).toContain('npm:dev:express:web')
     expect(scripts['server:express']).toContain('server/index.ts')

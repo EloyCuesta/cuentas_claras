@@ -40,8 +40,7 @@
     "dev:express:web": "vite --mode express",
     "server:express": "tsx --env-file-if-exists=.env server/index.ts",
     "build:web:express": "tsc -b && vite build --mode express",
-    "preview:express": "vite preview --mode express",
-    "test:e2e:express": "playwright test"
+    "preview:express": "vite preview --mode express"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",

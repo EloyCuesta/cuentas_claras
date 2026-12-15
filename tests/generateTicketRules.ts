@@ -3,7 +3,7 @@ import { linesFromText, parseTicket, type ParsedTicketLine } from '../shared/tic
 import { nameKey } from '../shared/tickets/ticketText.ts'
 import { validateTicketSave } from '../shared/tickets/ticketValidation.ts'
 import type { OcrLine, TicketSaveLine } from '../shared/tickets/types.ts'
-import { corpusJson, runTicketRule, TICKET_OPERATIONS } from './ticketRules.ts'
+import { corpusJson, FIXED_TICKET_OPERATIONS, runTicketRule, TICKET_OPERATIONS } from './ticketRules.ts'
 
 /**
  * Genera fixtures/migration/rules-tickets.json: las entradas de las reglas de tickets y lo que
@@ -13,11 +13,16 @@ import { corpusJson, runTicketRule, TICKET_OPERATIONS } from './ticketRules.ts'
  *   npx tsx tests/generateTicketRules.ts --escribir  # lo reescribe
  *
  * Las pruebas (tests/migrationTicketRules.test.ts y la de C#) nunca lo regeneran. Cambiar una
- * regla de shared/tickets o de server/modules/tickets/domain obliga a regenerarlo, revisar el
- * diff y portar el cambio a C# (backend/src/CuentasClaras.Domain/Tickets/).
+ * regla de shared/tickets obliga a regenerarlo, revisar el diff y portar el cambio a C#
+ * (backend/src/CuentasClaras.Domain/Tickets/).
+ *
+ * Los casos de FIXED_TICKET_OPERATIONS (el dominio de tickets de Express) quedan fijos desde RET-02:
+ * su resultado se copia del corpus guardado, y su entrada tiene que seguir siendo la misma. Una
+ * regla de esas se cambia en C# y a mano en el corpus.
  */
 
 const FILE = new URL('../fixtures/migration/rules-tickets.json', import.meta.url)
+const SAVED = new Map((JSON.parse(readFileSync(FILE, 'utf8')) as { cases: Case[] }).cases.map((c) => [c.id, c]))
 const fixture = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'))
 
 interface Case { id: string; description: string; operation: string; input: unknown; expected: unknown }
@@ -27,7 +32,16 @@ const cases: Case[] = []
 function add(id: string, description: string, operation: string, input: unknown = {}) {
   if (cases.some((c) => c.id === id)) throw new Error(`Id repetido: ${id}`)
   const clean = corpusJson(input)
-  cases.push({ id, description, operation, input: clean, expected: runTicketRule(operation, structuredClone(clean)) })
+  cases.push({ id, description, operation, input: clean, expected: FIXED_TICKET_OPERATIONS.includes(operation) ? fixedExpected(id, operation, clean) : runTicketRule(operation, structuredClone(clean)) })
+}
+
+/** El resultado guardado de un caso fijo, si su operación y su entrada no han cambiado. */
+function fixedExpected(id: string, operation: string, input: unknown): unknown {
+  const saved = SAVED.get(id)
+  if (!saved || saved.operation !== operation || JSON.stringify(saved.input) !== JSON.stringify(input)) {
+    throw new Error(`${id}: ${operation} queda fija desde RET-02; un caso nuevo o cambiado se escribe a mano en el corpus y se comprueba en C#`)
+  }
+  return saved.expected
 }
 
 // ---------------------------------------------------------------------------
@@ -666,7 +680,7 @@ add('linea-sin-cuerpo', 'validateLineUpdate sin cuerpo', 'validateLineUpdate', {
 add('linea-json-undefined', 'validateLineUpdate: itemId ausente frente a null', 'validateLineUpdate', { bodyJson: '{"itemId":null,"itemId":"x"}' })
 
 // ---------------------------------------------------------------------------
-// server/modules/tickets/domain
+// El dominio de tickets de Express (server/modules/tickets/domain): fijos desde RET-02
 
 const purchaseLine = (overrides: Partial<TicketSaveLine> = {}): TicketSaveLine => ({ ...line({ rawName: 'PAN', reviewStatus: 'verified', confirmed: false }), ...overrides })
 for (const [id, unit, lines] of [
@@ -705,7 +719,7 @@ for (const [id, store, storeName] of [['lidl', 'lidl', 'Lidl Torrelavega'], ['ot
   add(`tienda-${id}`, 'aliasStoreOf: Lidl o el nombre normalizado de otra tienda', 'aliasStoreOf', { store, storeName })
 }
 
-// Las tres huellas golden de server/modules/tickets/tickets.test.ts («las huellas no cambian…»)
+// Las tres huellas golden de los tickets guardados («las huellas no cambian…» de Express)
 const GOLDEN = {
   pasted: 'a8737b2f4204b7b1b9c9b81440ae55228438a252a379693401a3cdfdc19a71e4',
   images: '74707bc9bd62595e3ac455802d512b5aa806bf0bc49a863157e635ad2b397a5e',

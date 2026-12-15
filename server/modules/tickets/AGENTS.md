@@ -80,4 +80,4 @@ Las reglas de `domain/` (compra, identidad y huellas, historial) están portadas
 - Rutas o mensajes: `docs/api.md`, la web (`src/features/tickets/` y el `api.ts` de `src/features/pantry/`) y `e2e/tickets.spec.ts`.
 - Lo que usa de la despensa: PantryGateway y la API pública de pantry, a la vez.
 - La huella: no la cambies; si no queda más remedio, hace falta una migración que recalcule las guardadas.
-- Una regla de `domain/`: regenera y revisa el corpus de reglas de tickets y porta el cambio a `backend/src/CuentasClaras.Domain/Tickets/` (`docs/pruebas.md`).
+- Una regla de `domain/`: desde RET-02 su corpus queda fijo y lo comprueba solo C#; el cambio va en `backend/src/CuentasClaras.Domain/Tickets/` y, a mano, en el corpus de reglas de tickets (`docs/pruebas.md`).

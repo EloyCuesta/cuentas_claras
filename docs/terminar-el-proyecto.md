@@ -18,7 +18,7 @@ En la revisión, todo estaba `verificado` salvo dos tareas ([STATUS.md](migratio
 - **DATA-02**: la persona importa su copia real con el importador y revisa el informe. Un agente no la cierra con datos sintéticos. Se cerró el 25 de noviembre de 2026 sin importación: la copia SQLite solo tenía pruebas (registro, al final).
 - **CUT-01**: el cambio del uso diario a .NET y la retirada de lo obsoleto. `tests/docs.test.ts` no deja marcarla `verificado` sin DATA-02. Sigue `en_curso`.
 
-.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico (PERSONA y CUT-FINAL) y retirar Express, que la persona decidió el 15 de diciembre (RET-01 a RET-04, con RET-01 hecha), más abajo.
+.NET atiende las 39 rutas. Desde el 14 de diciembre de 2026, con autorización de la persona, el repositorio arranca .NET por defecto (`npm run dev`, `npm run server` y `npm run test:e2e`), y Express queda como vuelta atrás (`npm run dev:express`, `npm run server:express` y `npm run test:e2e:express`). Falta validar el uso diario en el móvil físico (PERSONA y CUT-FINAL) y retirar Express, que la persona decidió el 15 de diciembre (RET-01 a RET-04, con RET-01 y RET-02 hechas), más abajo.
 
 ### El último push (`c622210`)
 Fusiona la rama de tickets (de `5695bfb` a `cbedcd6`) con `48093ae`:
@@ -262,7 +262,7 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 | CUT-PREP | Preparar el corte sin cambiar el uso diario | — | verificado |
 | PERSONA | Pasos que solo hace la persona | CUT-PREP | en_curso |
 | RET-01 | El OCR, fuera de `server/` | CUT-PREP | verificado |
-| RET-02 | Las pruebas, sin Express | RET-01 | pendiente |
+| RET-02 | Las pruebas, sin Express | RET-01 | verificado |
 | RET-03 | Lo que saben los módulos de Express, en la documentación de .NET | RET-02 | pendiente |
 | RET-04 | Quitar Express, el importador y el esquema SQLite | RET-03 | pendiente |
 | CUT-FINAL | Cambiar el arranque predeterminado a .NET y completar la validación del uso diario | PERSONA, RET-04 | en_curso |
@@ -458,7 +458,7 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
 Solo con la confirmación de la persona. Los cuatro primeros puntos se hicieron el 14 de diciembre de 2026, con su autorización (`01b6564`):
 - **Por defecto a .NET**: `npm run dev`, el proxy de Vite y `__CUENTAS_BACKEND__`. Hecho.
 - **La vuelta atrás**: Express queda como `dev:express` mientras la persona lo quiera. Hecho, hasta RET-04; después, la etiqueta git `express-final`.
-- **Los e2e** van por defecto contra .NET. Hecho; contra Express, `npm run test:e2e:express` hasta RET-02.
+- **Los e2e** van solo contra .NET. Hecho (contra Express, hasta RET-02).
 - **Documentación**: la del uso diario (README, `docs/arquitectura.md`, `docs/pruebas.md` y `backend/AGENTS.md`). Hecho.
 - **Retirar** solo lo que ya no tenga ninguna dependencia. La persona decidió quitar Express entero: RET-01 a RET-04, abajo.
 - **STATUS**: CUT-01 pasa a `verificado` solo con la evidencia de la persona (el recorrido en el móvil físico) y con RET-04 hecha. Pendiente.
@@ -480,7 +480,7 @@ Las tareas:
   - .NET (`OcrWorkerSettings.DefaultScript` en `backend/src/CuentasClaras.Infrastructure/Tickets/NodeTicketReader.cs`), el banco (`tools/banco-tickets/medir.ts`) y Express, mientras exista, lo usan desde ahí;
   - lo que lee no cambia: el banco sintético da lo mismo que antes, y `npm run test:dotnet` y `npm run test:e2e` pasan.
 - **RET-02 · Las pruebas, sin Express**:
-  - los e2e, solo contra .NET: se quitan `playwright.config.ts`, `e2e/prepareDatabase.ts`, el reinicio por POST /api/test/reset y `test:e2e:express`, y los ayudantes de MySQL de `e2e/dotnet/` dejan de importar `server/common/mysql/`;
+  - los e2e, solo contra .NET: se quitan playwright.config.ts, e2e/prepareDatabase.ts, el reinicio por POST /api/test/reset y test:e2e:express, y los ayudantes de MySQL de `e2e/dotnet/` dejan de importar `server/common/mysql/`;
   - el corpus de reglas (`fixtures/migration/rules-tickets.json` y los demás): lo que solo tenía el servidor de Express (el dominio de tickets del servidor y la lectura de la petición) queda fijo y lo comprueba C#. Lo de `shared/` se sigue generando y comprobando en TypeScript y en C#.
 - **RET-03 · Lo que saben los módulos de Express, en la documentación de .NET**:
   - lo que los AGENTS.md de `server/` y de `server/modules/` dicen y vale para .NET (casos de uso y rutas, reglas, trampas) pasa a `backend/`, a su AGENTS.md o a uno por módulo;
@@ -531,7 +531,7 @@ Mantén el aspecto de docs/frontend.md («Estilos»), claro y oscuro con las var
 Método: implementa la tarea completa, no te quedes en recomendaciones. Si cambias una regla de shared/tickets/, cámbiala igual en C#, añade su caso en ticketSafety y regenera el corpus con tests/generateTicketRules.ts. Para la interfaz, haz capturas antes y después en escritorio y Pixel 7, claro y oscuro, con una base de pruebas y ejemplo/copia-de-ejemplo.json, guardadas fuera de git. Mide lo que la tarea pide (toques, peticiones, tamaños, tiempos) y compáralo con UX-00.
 
 Comprobaciones, con MySQL en marcha y bases de prueba:
-- Siempre: npm run check, npm run build, npm run test:e2e (contra .NET) y, mientras exista (hasta RET-02), npm run test:e2e:express.
+- Siempre: npm run check, npm run build y npm run test:e2e (contra .NET).
 - Si tocas backend/ o el corpus: npm run build:dotnet y npm run test:dotnet.
 - Si tocas la lectura de tickets: npm run generar:tickets y npm run medir:tickets -- --solo-sinteticos, y ninguna cifra mal sin marcar.
 
@@ -549,7 +549,7 @@ Continúa terminando Cuentas Claras. Lee AGENTS.md y docs/terminar-el-proyecto.m
 ## Revisar una entrega ya hecha
 
 ```text
-Revisa la última tarea registrada en docs/terminar-el-proyecto.md sin cambiar código salvo que encuentres un fallo. Comprueba que cumple su aceptación y las reglas de AGENTS.md con las excepciones de ese archivo. Comprueba también que los textos cambiados están en los e2e y en el AGENTS.md de la feature, que no hay dependencias nuevas ni contratos de la API cambiados y que el número de tests no baja. Ejecuta npm run check, npm run test:e2e (contra .NET) y, mientras exista, npm run test:e2e:express. Da una lista de hallazgos con ruta y gravedad, y no marques nada como verificado sin haberlo ejecutado.
+Revisa la última tarea registrada en docs/terminar-el-proyecto.md sin cambiar código salvo que encuentres un fallo. Comprueba que cumple su aceptación y las reglas de AGENTS.md con las excepciones de ese archivo. Comprueba también que los textos cambiados están en los e2e y en el AGENTS.md de la feature, que no hay dependencias nuevas ni contratos de la API cambiados y que el número de tests no baja. Ejecuta npm run check y npm run test:e2e (contra .NET). Da una lista de hallazgos con ruta y gravedad, y no marques nada como verificado sin haberlo ejecutado.
 ```
 
 ## Registro
@@ -1125,3 +1125,14 @@ Plantilla:
   - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome con CUENTAS_E2E_CHANNEL=chrome, porque el Chromium de Playwright no está instalado en esta copia; .NET SDK 10.0.102): `npm run check` (tipos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1640/1640); `npm run build`; `npm run build:dotnet` (0 errores) y `npm run test:dotnet` (2294/2294, con las de la categoría Ocr, que lanzan el worker desde `ocr/`); `npm run test:e2e` (98 correctas y 6 omitidas) y `npm run test:e2e:express` (92 correctas y 6 omitidas); `npm run generar:tickets` y `npm run medir:tickets -- --solo-sinteticos`. Las imágenes del banco que regenera `generar:tickets` se devolvieron a git.
   - **Sin comprobar**: `npm run dev` a mano con los datos de la persona (no se toca su base); el OCR con la instalación de la persona lo verá en su recorrido del móvil (PERSONA).
   - **Siguiente**: RET-02.
+- **RET-02 · 15 de diciembre de 2026 · base `c7240fd`**, en la rama claude/cuentas-claras-siguiente-tarea-be03bf:
+  - **Alcance**: las pruebas dejan de depender de Express. No cambia la API, ni lo que ve la persona, ni las reglas de datos; Express sigue arrancando con `npm run dev:express` hasta RET-04.
+  - **Los e2e, solo contra .NET**: se quitan playwright.config.ts, e2e/prepareDatabase.ts y `test:e2e:express`. `resetDatabase` (`e2e/auth.ts`) vacía siempre la base del ensayo con SQL directo; ya no llama a POST /api/test/reset, y sobran `againstDotnet()` y CUENTAS_E2E_BACKEND. `e2e/dotnet/database.ts` lee las `CUENTAS_DB_*` por su cuenta, sin `server/common/mysql/`. La ruta de reinicio sigue en Express (y en su contrato `http-testing.json`, que .NET usa para sus categorías) hasta que RET-04 borre `server/`.
+  - **Antes de quitarlas**: la configuración de Express listaba 98 e2e (5 archivos × escritorio y móvil); la de .NET lista 104, los mismos 5 archivos en app-escritorio y app-movil más el acceso y `e2e/dotnet/app/`. Ninguna se pierde.
+  - **El corpus**: los 51 casos del dominio de tickets de Express en `fixtures/migration/rules-tickets.json` (compra, identidad y huellas, historial) y los 51 de readTicketRequest en `fixtures/migration/rules-ticket-read.json` quedan fijos: TypeScript ya no los ejecuta y los comprueba C# (TicketRulesCorpusTests y TicketReadCorpusTests, que ya cubrían todas sus operaciones). Los generadores copian su resultado del corpus guardado y fallan si cambia su entrada; con el código de ahora reproducen los dos corpus sin ningún cambio. Lo de `shared/` y `ocr/` se sigue generando y comprobando en TypeScript y en C#.
+  - **Regla nueva** (`tests/architecture.test.ts`): `e2e/`, `tests/` y `playwright.dotnet.config.ts` no importan nada de `server/`, y playwright.config.ts no existe.
+  - **Documentación**: AGENTS.md (la tabla y los comandos), `e2e/AGENTS.md`, los AGENTS.md de las features, de `shared/` y de los módulos health y tickets de `server/`, README (ya no hace falta el permiso sobre cuentas_claras_e2e), `docs/pruebas.md`, `docs/decisiones.md`, los dos verificador-calidad y este plan (sin `test:e2e:express`). En los registros, las rutas quitadas van sin comillas invertidas.
+  - **Números**: Vitest 1640 → 1541 en 59 archivos: salen los 102 casos que ahora solo comprueba C# y entran 3 comprobaciones (los casos fijos de cada corpus y la regla de arquitectura). .NET 2294/2294, sin cambios.
+  - **Comandos** (Windows; MySQL 8.4.13 de ensayo; Chrome con CUENTAS_E2E_CHANNEL=chrome; .NET SDK 10.0.102): `npm run check` (tipos, oxlint con el aviso de siempre en TicketScanDialog y Vitest 1541/1541); `npm run build`; `npm run build:dotnet` (0 errores) y `npm run test:dotnet` (2294/2294); `npm run test:e2e` (98 correctas y 6 omitidas, como antes); `npx tsx tests/generateTicketRules.ts` y `npx tsx tests/generateTicketReadRules.ts` (0 casos cambiados).
+  - **Sin comprobar**: nada de la persona; esta tarea no toca el uso diario.
+  - **Siguiente**: RET-03.

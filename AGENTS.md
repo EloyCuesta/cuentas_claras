@@ -59,7 +59,7 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 | `src/features/tickets/` | su AGENTS.md, el de `src/features/pantry/` (implementa TicketActions) y `server/modules/tickets/AGENTS.md` |
 | `src/ui/`, `src/api/` o la raíz de `src/` | `src/AGENTS.md` y `docs/frontend.md` |
 | `src/styles.css` | `docs/frontend.md` (estilos) y `docs/convenciones.md` (CSS) |
-| `e2e/` o `playwright.config.ts` | `e2e/AGENTS.md` y `docs/pruebas.md` |
+| `e2e/` o `playwright.dotnet.config.ts` | `e2e/AGENTS.md` y `docs/pruebas.md` |
 | un test (`*.test.ts`) | `docs/pruebas.md` |
 | `docs/`, un AGENTS.md o `.claude/` | la sección «Mantener la documentación», abajo |
 
@@ -96,7 +96,7 @@ npm run build                    # tipos y la web en dist/
 npm run test:e2e                 # navegador (CUENTAS_E2E_CHANNEL=chrome si no hay Chromium)
 npm run importar:sqlite -- <copia de cuentas.db>   # pasar los datos de antes a una base MySQL vacía (lo hace la persona)
 npm run generar:tickets && npm run medir:tickets    # el banco de medida de la lectura de tickets (tools/banco-tickets/)
-npx playwright test e2e/tickets.spec.ts --project=escritorio
+npx playwright test --config playwright.dotnet.config.ts e2e/tickets.spec.ts --project=app-escritorio
 ```
 Las pruebas necesitan MySQL en marcha y las `CUENTAS_DB_*` de un usuario que pueda crear y borrar `cuentas_test_%` (README, «Pruebas»). Para probar el servidor a mano sin tocar tus datos, usa `CUENTAS_DB_NAME` con una base de pruebas (`server/AGENTS.md`).
 
@@ -121,7 +121,7 @@ Las pruebas necesitan MySQL en marcha y las `CUENTAS_DB_*` de un usuario que pue
 | un término | `docs/glosario.md` |
 | una decisión de diseño | `docs/decisiones.md` |
 | cómo se prueba | `docs/pruebas.md` |
-| una regla de `shared/tickets/` o de `server/modules/tickets/domain/` | el corpus `fixtures/migration/rules-tickets.json` (con `tests/generateTicketRules.ts`) y su versión en C# (`shared/AGENTS.md`) |
+| una regla de `shared/tickets/` | el corpus `fixtures/migration/rules-tickets.json` (con `tests/generateTicketRules.ts`) y su versión en C# (`shared/AGENTS.md`); las del dominio de tickets de Express quedan fijas desde RET-02 y se cambian en C# |
 | lo que hace la app para las personas | `README.md` |
 | un módulo o una feature nuevos | su AGENTS.md y su CLAUDE.md, la tabla «Si vas a tocar… lee…» y `tests/architecture.test.ts` |
 

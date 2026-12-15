@@ -48,7 +48,7 @@ Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos y A
 - `browserMigration/IndexedDbFinanceRepository.test.ts` y `browserMigration/browserDataMigration.test.ts`, con IndexedDB en memoria (`src/test/setup.ts`).
 - `confirmedWrite.test.ts`: escritura fallida frente a guardado con la relectura fallida, y que el cambio entra en pantalla sin esperar a la relectura.
 - Los cálculos, en `shared/finance/`.
-- En el navegador, `e2e/app.spec.ts`: solo esas, `npx playwright test e2e/app.spec.ts --project=escritorio`.
+- En el navegador, `e2e/app.spec.ts`: solo esas, `npx playwright test --config playwright.dotnet.config.ts e2e/app.spec.ts --project=app-escritorio`.
 
 ## Trampas
 - Cambiar «Gasto | Ingreso» con el ratón o el dedo devuelve el foco al importe si lo tenía (MovementDialog); con el teclado, el foco se queda en los radios.

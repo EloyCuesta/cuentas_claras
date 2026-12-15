@@ -2,7 +2,7 @@ import { expect, type APIRequestContext } from '@playwright/test'
 import { resetDotnetDatabase } from './dotnet/database.ts'
 
 /**
- * Código de acceso del servidor de pruebas (playwright.config.ts lo pasa en
+ * Código de acceso del host .NET de la app completa (playwright.dotnet.config.ts lo pasa en
  * CUENTAS_CODIGO). Es solo para las pruebas: no tiene nada que ver con el .env personal.
  */
 export const E2E_CODE = 'codigo-e2e-cuentas'
@@ -18,16 +18,10 @@ export async function signIn(request: APIRequestContext): Promise<void> {
 }
 
 /**
- * Vacía la base de datos de pruebas (finanzas y despensa) e inicia sesión en `request`. Contra Express, con
- * POST /api/test/reset, que exige sesión. Contra .NET, que no tiene esa ruta, con SQL directo sobre la base de su
- * ensayo (e2e/dotnet/database.ts), fuera de la API.
+ * Vacía la base de datos de pruebas (finanzas, despensa y tickets) e inicia sesión en `request`. El host .NET no tiene
+ * ruta de reinicio: se vacía con SQL directo sobre la base del ensayo (e2e/dotnet/database.ts), fuera de la API.
  */
 export async function resetDatabase(request: APIRequestContext): Promise<void> {
   await signIn(request)
-  if (process.env.CUENTAS_E2E_BACKEND === 'dotnet') {
-    await resetDotnetDatabase()
-    return
-  }
-  const reset = await request.post('/api/test/reset')
-  expect(reset.ok()).toBe(true)
+  await resetDotnetDatabase()
 }

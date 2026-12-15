@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { runTicketRule, TICKET_OPERATIONS } from './ticketRules.ts'
+import { FIXED_TICKET_OPERATIONS, runTicketRule, TICKET_OPERATIONS } from './ticketRules.ts'
 
 /**
  * TIC-01: las reglas puras de los tickets siguen dando lo que fija el corpus
@@ -8,6 +8,9 @@ import { runTicketRule, TICKET_OPERATIONS } from './ticketRules.ts'
  * backend/tests/CuentasClaras.Tests/TicketRulesCorpusTests.cs. Esta prueba no lo
  * regenera: si una regla cambia a propósito, se regenera con tests/generateTicketRules.ts,
  * se revisa el diff y se porta el cambio a C# (docs/pruebas.md).
+ *
+ * Desde RET-02, los casos del dominio de tickets de Express (FIXED_TICKET_OPERATIONS) quedan fijos:
+ * aquí solo se comprueba que siguen en el corpus; los ejecuta C#.
  */
 
 interface TicketRuleCase { id: string; description: string; operation: string; input: unknown; expected: unknown }
@@ -19,7 +22,7 @@ const corpus = JSON.parse(readFileSync(new URL('../fixtures/migration/rules-tick
   cases: TicketRuleCase[]
 }
 
-/** Las huellas de «las huellas no cambian…» (server/modules/tickets/tickets.test.ts). */
+/** Las huellas golden de los tickets guardados (las fijaba «las huellas no cambian…» de Express). */
 const GOLDEN: Record<string, string> = {
   'huella-golden-texto': 'a8737b2f4204b7b1b9c9b81440ae55228438a252a379693401a3cdfdc19a71e4',
   'huella-golden-imagenes': '74707bc9bd62595e3ac455802d512b5aa806bf0bc49a863157e635ad2b397a5e',
@@ -42,7 +45,13 @@ describe('reglas de tickets portables (TIC-01)', () => {
     }
   })
 
-  it.each(corpus.cases)('$id: $description', (test) => {
+  it('conserva fijos los 51 casos del dominio de tickets de Express, que comprueba C#', () => {
+    const fixed = corpus.cases.filter((test) => FIXED_TICKET_OPERATIONS.includes(test.operation))
+    expect(fixed).toHaveLength(51)
+    expect([...new Set(fixed.map((test) => test.operation))].sort()).toEqual(FIXED_TICKET_OPERATIONS)
+  })
+
+  it.each(corpus.cases.filter((test) => !FIXED_TICKET_OPERATIONS.includes(test.operation)))('$id: $description', (test) => {
     expect(runTicketRule(test.operation, structuredClone(test.input))).toStrictEqual(test.expected)
   })
 })

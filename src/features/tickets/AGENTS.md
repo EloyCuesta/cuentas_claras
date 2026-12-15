@@ -60,7 +60,7 @@ Los e2e usan estos nombres y atributos; no los cambies sin cambiar el test:
 - `ticketReviewState.test.ts`, `ticketImages.test.ts`, `ticketPlan.test.ts` y `ticketImageAnalysis.test.ts` (Vitest).
 - La preparación de verdad, en Chrome y con el OCR real: el banco de medida (`tools/banco-tickets/`, `npm run medir:tickets`).
 - La lectura del texto, en `shared/tickets/`.
-- En el navegador, `e2e/tickets.spec.ts` (con el OCR real del servidor de pruebas): `npx playwright test e2e/tickets.spec.ts --project=escritorio`. Las dos pruebas con el ticket sintético «mediano» (imagen completa y 4 capturas) comprueban en el móvil que el estado y «Guardar ticket» se ven sin desplazarse, que una línea dudosa ocupa como mucho un tercio de pantalla y que, resuelta, la revisión cabe en 3 pantallas.
+- En el navegador, `e2e/tickets.spec.ts` (con el OCR real del servidor de pruebas): `npx playwright test --config playwright.dotnet.config.ts e2e/tickets.spec.ts --project=app-escritorio`. Las dos pruebas con el ticket sintético «mediano» (imagen completa y 4 capturas) comprueban en el móvil que el estado y «Guardar ticket» se ven sin desplazarse, que una línea dudosa ocupa como mucho un tercio de pantalla y que, resuelta, la revisión cabe en 3 pantallas.
 - Capturas de la interfaz para comparar antes y después: `e2e/capturas-tickets.spec.ts` (solo con CUENTAS_CAPTURAS_DIR).
 
 ## Trampas

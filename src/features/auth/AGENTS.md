@@ -25,7 +25,7 @@ Los e2e buscan por estos textos; no los cambies sin cambiar el test:
 - en Ajustes, el botón «Cerrar sesión», y el aviso «La sesión ha terminado. Escribe el código otra vez para ver tus cuentas.».
 
 ## Pruebas
-Sin tests unitarios propios: se prueba en el navegador (`e2e/despensa.spec.ts`: entrar, cerrar sesión, sesión caducada) y en el servidor (`server/modules/auth/auth.test.ts`). Solo esas e2e: `npx playwright test e2e/despensa.spec.ts --project=escritorio`.
+Sin tests unitarios propios: se prueba en el navegador (`e2e/despensa.spec.ts`: entrar, cerrar sesión, sesión caducada) y en el servidor (`server/modules/auth/auth.test.ts`). Solo esas e2e: `npx playwright test --config playwright.dotnet.config.ts e2e/despensa.spec.ts --project=app-escritorio`.
 
 ## Trampas
 - AuthProvider lleva una «generación»: una respuesta que llega tarde de /auth/me no puede devolver el modo administrador después de cerrar sesión o de un 401.

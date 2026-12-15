@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { corpusJson } from './ticketRules.ts'
-import { runTicketReadRule, TICKET_READ_OPERATIONS } from './ticketReadRules.ts'
+import { FIXED_TICKET_READ_OPERATIONS, runTicketReadRule, TICKET_READ_OPERATIONS } from './ticketReadRules.ts'
 
 /**
  * Genera fixtures/migration/rules-ticket-read.json (TIC-02): cuerpos de POST /api/despensa/tickets/leer y lo que hace Express
@@ -12,9 +12,13 @@ import { runTicketReadRule, TICKET_READ_OPERATIONS } from './ticketReadRules.ts'
  *
  * Las pruebas (tests/migrationTicketReadRules.test.ts y la de C#) nunca lo regeneran. Los límites de 8 y 20 MB no caben en
  * un corpus: los prueba backend/tests/CuentasClaras.Tests/TicketReadHttpTests.cs con los mismos mensajes.
+ *
+ * Los casos de readTicketRequest (el adaptador HTTP de Express) quedan fijos desde RET-02: su resultado se copia del
+ * corpus guardado, y su entrada tiene que seguir siendo la misma. Esa regla se cambia en C# y a mano en el corpus.
  */
 
 const FILE = new URL('../fixtures/migration/rules-ticket-read.json', import.meta.url)
+const SAVED = new Map((JSON.parse(readFileSync(FILE, 'utf8')) as { cases: Case[] }).cases.map((c) => [c.id, c]))
 
 interface Case { id: string; description: string; operation: string; input: unknown; expected: unknown }
 const cases: Case[] = []
@@ -22,7 +26,16 @@ const cases: Case[] = []
 function add(id: string, description: string, operation: string, input: unknown = {}) {
   if (cases.some((c) => c.id === id)) throw new Error(`Id repetido: ${id}`)
   const clean = corpusJson(input)
-  cases.push({ id, description, operation, input: clean, expected: runTicketReadRule(operation, structuredClone(clean)) })
+  cases.push({ id, description, operation, input: clean, expected: FIXED_TICKET_READ_OPERATIONS.includes(operation) ? fixedExpected(id, operation, clean) : runTicketReadRule(operation, structuredClone(clean)) })
+}
+
+/** El resultado guardado de un caso fijo, si su operación y su entrada no han cambiado. */
+function fixedExpected(id: string, operation: string, input: unknown): unknown {
+  const saved = SAVED.get(id)
+  if (!saved || saved.operation !== operation || JSON.stringify(saved.input) !== JSON.stringify(input)) {
+    throw new Error(`${id}: ${operation} queda fija desde RET-02; un caso nuevo o cambiado se escribe a mano en el corpus y se comprueba en C#`)
+  }
+  return saved.expected
 }
 
 const body = (value: unknown) => ({ body: value })

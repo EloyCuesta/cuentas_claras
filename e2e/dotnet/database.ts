@@ -1,5 +1,4 @@
 import mysql from 'mysql2/promise'
-import { readDatabaseConfig, type DatabaseConfig } from '../../server/common/mysql/config.ts'
 import { DEFAULT_CATEGORIES } from '../../shared/finance/categories.ts'
 
 /**
@@ -9,10 +8,27 @@ import { DEFAULT_CATEGORIES } from '../../shared/finance/categories.ts'
  */
 export const DOTNET_E2E_DATABASE = 'cuentas_test_e2e_dotnet'
 
+interface DatabaseConfig {
+  host: string
+  port: number
+  user: string
+  password: string
+  database: string
+}
+
+/**
+ * El servidor, el usuario y la contraseña de CUENTAS_DB_* (del entorno o de .env, que carga playwright.dotnet.config.ts),
+ * con los mismos valores por defecto que el host .NET; la base es siempre la del ensayo, nunca CUENTAS_DB_NAME.
+ */
 function config(): DatabaseConfig {
-  const result = readDatabaseConfig({ ...process.env, CUENTAS_DB_NAME: DOTNET_E2E_DATABASE })
-  if (!result.ok) throw new Error(`[e2e .NET] ${result.message}`)
-  return result.config
+  const text = (name: string) => process.env[name]?.trim() || undefined
+  const portText = text('CUENTAS_DB_PORT')
+  const port = portText === undefined ? 3306 : Number(portText)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('[e2e .NET] CUENTAS_DB_PORT debe ser un número de puerto entre 1 y 65535.')
+  const user = text('CUENTAS_DB_USER')
+  if (!user) throw new Error('[e2e .NET] Falta CUENTAS_DB_USER: el usuario de MySQL de las pruebas (README, «Pruebas»).')
+  // La contraseña no se recorta: puede empezar o terminar con espacios.
+  return { host: text('CUENTAS_DB_HOST') ?? '127.0.0.1', port, user, password: process.env.CUENTAS_DB_PASSWORD ?? '', database: DOTNET_E2E_DATABASE }
 }
 
 async function withServer<T>(work: (connection: mysql.Connection) => Promise<T>): Promise<T> {
@@ -47,7 +63,7 @@ const TABLES = [
 ] as const
 
 /**
- * Lo mismo que POST /api/test/reset de Express: la base como recién creada (las categorías iniciales y nada más), en
+ * Lo que hacía POST /api/test/reset de Express: la base como recién creada (las categorías iniciales y nada más), en
  * una transacción con los bloqueos de finanzas y de tickets. Comprueba antes que la conexión está en la base del ensayo.
  */
 export async function resetDotnetDatabase(): Promise<void> {
