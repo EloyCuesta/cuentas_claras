@@ -28,7 +28,7 @@ CUENTAS_E2E_CHANNEL=chrome npm run test:e2e   # con el Chrome instalado, si no s
 | Corpus | `tests/migration*.test.ts` | Que TypeScript sigue dando lo que fijan los corpus de `fixtures/migration/` (abajo, «Los corpus»). |
 | API .NET | `backend/tests/CuentasClaras.Tests/` | Las reglas portadas, la API por HTTP en un puerto libre, MySQL (migraciones, esquema, transacciones con dos conexiones), el arranque y la arquitectura (abajo, «La API .NET»). |
 | Web | `src/features/**/*.test.ts` | El estado de la revisión de tickets, la preparación de imágenes y la migración del navegador (con IndexedDB en memoria). |
-| Arquitectura y documentación | `tests/architecture.test.ts` y `tests/docs.test.ts` | Las reglas de dependencia del código TypeScript y que la documentación para agentes esté completa y al día. |
+| Arquitectura, documentación y colores | `tests/architecture.test.ts`, `tests/docs.test.ts`, `tests/contraste.test.ts` y `tests/hover.test.ts` | Las reglas de dependencia del código TypeScript, que la documentación para agentes esté completa y al día, el contraste de los colores de `src/styles.css` en claro y en oscuro (4,5:1 el texto, 3:1 contornos y gráficos, y la acción sin pintar datos) y que todo `:hover` vaya solo con ratón. |
 | Navegador | `e2e/*.spec.ts` (Playwright) | La app entera, en escritorio y en móvil (`docs/frontend.md`). |
 
 Un test va junto al código que prueba, con el mismo nombre y `.test.ts`; los de .NET, en su proyecto de pruebas, uno por tema. Los tests quedan fuera de las reglas de arquitectura y pueden importar lo que necesiten.

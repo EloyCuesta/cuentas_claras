@@ -256,6 +256,12 @@ Lo contrario también se cuida:
 
 **La web, para un solo backend.** Sin el modo express de Vite, la web pide siempre los resúmenes a la API (FIN-04): ya no los calcula en el navegador.
 
+## De la interfaz (diciembre de 2026)
+
+**Color «Ticket» (16 de diciembre de 2026).** La persona pidió cambiar el color de toda la app sin tocar la forma de la Etiqueta colgante: «el color actualmente es pésimo». El agente de diseño propuso tres paletas y la persona eligió la recomendada. Su idea es la de un ticket: lo impreso en negro sobre blanco, lo que haces tú en azul de bolígrafo y Hoy en amarillo subrayador. Es la que mejor deja leer las cifras. Además, el azul se distingue del rojo con cualquier tipo de visión del color, cosa que no ocurría con el rosa del modo oscuro, que se confundía con lo vencido. La acción deja de pintar datos: antes el ciruela servía a la vez para los botones y para las barras de lo pagado, y todo parecía pulsable. Se descartaron Manila (verde botella sobre papel de envío, porque el verde y el rojo se distinguen peor con daltonismo) y Pizarra (tinta y lima, porque la acción compartía tinta con «Real» y resultaba fría). El precio de la elegida es que el azul es el color convencional de enlaces y bancos, así que la identidad descansa más en la forma. `tests/contraste.test.ts` vigila el contraste.
+
+**Respuesta al pulsar «Tinta».** Antes, `brightness(.86)` volvía de golpe y dependía del color: no hacía nada sobre negro, apagaba las acciones claras del modo oscuro y le quitaba la sombra al botón flotante. Además, la escala .988 no se notaba en los botones pequeños y el resaltado de pasar por encima se quedaba pegado en el móvil. Ahora el fondo se tiñe hacia el color del texto y vuelve con una transición que se puede interrumpir. El «ocupado» de la acción principal es su ojal girando, así el botón no se ensancha. Se descartaron mover solo el ojal sin escala (B) y cambiar solo el color (C, poco físico en un toque rápido).
+
 ## Pendiente
 
 **Retirar la migración de los datos del navegador** (IndexedDB → la base de datos del servidor), en un PR aparte, cuando se confirme que ningún navegador (el móvil, por ejemplo) tiene datos antiguos sin pasar. Se ganaría:

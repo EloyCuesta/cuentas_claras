@@ -294,6 +294,116 @@ test('si se pierde la respuesta del guardado, reintentar no duplica el movimient
   await expect(ledgerValue(page, 'Gastos pagados')).toHaveText('8,00 €')
 })
 
+test('mientras guarda, la acción principal no cambia de ancho', async ({ page }) => {
+  await page.goto('/')
+  // El servidor tarda en contestar: el botón se queda «ocupado» hasta que se suelta la petición.
+  let soltar: () => void = () => {}
+  const respuesta = new Promise<void>((resolve) => { soltar = resolve })
+  await page.route('**/api/movements/*', async (route) => {
+    if (route.request().method() === 'PUT') await respuesta
+    await route.fallback()
+  })
+  await openNewMovement(page)
+  const dialog = page.getByRole('dialog', { name: 'Nuevo movimiento' })
+  await dialog.getByLabel('Importe').fill('3,20')
+  await dialog.getByLabel('Concepto').fill('Pan')
+  await dialog.getByLabel('Categoría').selectOption({ label: 'Alimentación › Supermercado' })
+  const guardar = dialog.getByRole('button', { name: 'Guardar gasto' })
+  // El ancho de maqueta (sin la escala de la pulsación): el que movería a los botones de al lado.
+  const ancho = () => guardar.evaluate((element) => (element as HTMLElement).offsetWidth)
+  const antes = await ancho()
+  await guardar.click()
+  await expect(guardar).toHaveAttribute('aria-busy', 'true')
+  const durante = await ancho()
+  expect(Math.abs(durante - antes), `ancho antes ${antes} y mientras guarda ${durante}`).toBeLessThanOrEqual(0.5)
+  soltar()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('Gasto guardado')).toBeVisible()
+})
+
+/** Espera a que acaben las transiciones de un elemento (las animaciones infinitas no cuentan). */
+async function sinTransiciones(boton: Locator) {
+  await boton.evaluate((element) => Promise.all(element.getAnimations({ subtree: true })
+    .filter((animacion) => animacion.effect?.getTiming().iterations !== Infinity)
+    .map((animacion) => animacion.finished)))
+}
+
+/** Pone el puntero encima de un botón y devuelve lo que se lee en reposo (ya sin transiciones) y mientras se mantiene pulsado. */
+async function pulsarYMantener<T>(page: Page, boton: Locator, leer: (element: HTMLElement) => T): Promise<{ reposo: T; pulsado: T }> {
+  const caja = await boton.boundingBox()
+  if (!caja) throw new Error('No se ve el botón')
+  await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await sinTransiciones(boton)
+  const reposo = await boton.evaluate(leer)
+  await page.mouse.down()
+  const pulsado = await boton.evaluate(leer)
+  await page.mouse.up()
+  return { reposo, pulsado }
+}
+
+test('con movimiento reducido, pulsar no mueve los botones', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const anadir = page.getByRole('button', { name: 'Añadir movimiento' })
+  const { reposo, pulsado } = await pulsarYMantener(page, anadir, (element) => {
+    const calculado = getComputedStyle(element)
+    return { transform: calculado.transform, transicion: calculado.transitionDuration, tinte: calculado.getPropertyValue('--action') }
+  })
+  // Está pulsado de verdad: cambia el tinte (solo eso).
+  expect(pulsado.tinte, 'el tinte al pulsar').not.toBe(reposo.tinte)
+  expect(pulsado.transform).toBe('none')
+  expect(pulsado.transicion.split(',').every((duracion) => parseFloat(duracion) === 0), pulsado.transicion).toBe(true)
+})
+
+test('al pulsar, la acción principal se tiñe hacia el color de su texto', async ({ page }) => {
+  await page.goto('/')
+  const tinte = (element: HTMLElement) => getComputedStyle(element).getPropertyValue('--action')
+  // «Añadir movimiento» (el botón flotante en el móvil) y una acción principal de un diálogo.
+  const anadir = await pulsarYMantener(page, page.getByRole('button', { name: 'Añadir movimiento' }), tinte)
+  expect(anadir.pulsado, 'el tinte de «Añadir movimiento»').not.toBe(anadir.reposo)
+  await expect(page.getByRole('dialog', { name: 'Nuevo movimiento' })).toBeVisible()
+  const guardar = await pulsarYMantener(page, page.getByRole('dialog').getByRole('button', { name: 'Guardar gasto' }), tinte)
+  expect(guardar.pulsado, 'el tinte de «Guardar gasto»').not.toBe(guardar.reposo)
+})
+
+test('al pasar el ratón, la acción principal no pinta fondo fuera de su silueta', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Sin ratón no hay «pasar por encima»')
+  await page.goto('/')
+  const anadir = page.getByRole('button', { name: 'Añadir movimiento' })
+  await anadir.hover()
+  await sinTransiciones(anadir)
+  // La silueta con chaflán la dibuja ::before; el botón no puede tener fondo propio o asoma por las esquinas.
+  expect(await anadir.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+})
+
+test('un chip de «Más usadas» ya elegido conserva el contraste al pulsarlo', async ({ page }) => {
+  await page.goto('/')
+  await addExpense(page, { amount: '3,10', concept: 'Mercadona', category: 'Alimentación › Supermercado' })
+  await openNewMovement(page)
+  const dialog = page.getByRole('dialog', { name: 'Nuevo movimiento' })
+  await dialog.getByLabel('Concepto').fill('Merc')
+  const chip = dialog.getByRole('group', { name: 'Más usadas' }).getByRole('button', { name: 'Supermercado' })
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
+  const { pulsado } = await pulsarYMantener(page, chip, (element) => {
+    // Texto contra el relleno de la etiqueta (::after), pasados a sRGB con un lienzo.
+    const lienzo = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    if (!lienzo) throw new Error('Sin lienzo')
+    const rgb = (color: string) => {
+      lienzo.clearRect(0, 0, 1, 1)
+      lienzo.fillStyle = color
+      lienzo.fillRect(0, 0, 1, 1)
+      return [...lienzo.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((v) => v / 255)
+    }
+    const luz = (color: string) => {
+      const [r, g, b] = rgb(color).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const [a, b] = [luz(getComputedStyle(element).color), luz(getComputedStyle(element, '::after').backgroundColor)].sort((x, y) => y - x)
+    return (a + 0.05) / (b + 0.05)
+  })
+  expect(pulsado, 'contraste del texto del chip pulsado').toBeGreaterThanOrEqual(4.5)
+})
+
 /** Las categorías guardadas en el servidor (no lo que pinta la página). */
 async function storedCategories(page: Page): Promise<FinanceData['categories']> {
   const response = await page.request.get('/api/data')
