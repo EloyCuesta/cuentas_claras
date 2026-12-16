@@ -294,6 +294,50 @@ test('si se pierde la respuesta del guardado, reintentar no duplica el movimient
   await expect(ledgerValue(page, 'Gastos pagados')).toHaveText('8,00 €')
 })
 
+test('mientras guarda, la acción principal no cambia de ancho', async ({ page }) => {
+  await page.goto('/')
+  // El servidor tarda en contestar: el botón se queda «ocupado» hasta que se suelta la petición.
+  let soltar: () => void = () => {}
+  const respuesta = new Promise<void>((resolve) => { soltar = resolve })
+  await page.route('**/api/movements/*', async (route) => {
+    if (route.request().method() === 'PUT') await respuesta
+    await route.fallback()
+  })
+  await openNewMovement(page)
+  const dialog = page.getByRole('dialog', { name: 'Nuevo movimiento' })
+  await dialog.getByLabel('Importe').fill('3,20')
+  await dialog.getByLabel('Concepto').fill('Pan')
+  await dialog.getByLabel('Categoría').selectOption({ label: 'Alimentación › Supermercado' })
+  const guardar = dialog.getByRole('button', { name: 'Guardar gasto' })
+  // El ancho de maqueta (sin la escala de la pulsación): el que movería a los botones de al lado.
+  const ancho = () => guardar.evaluate((element) => (element as HTMLElement).offsetWidth)
+  const antes = await ancho()
+  await guardar.click()
+  await expect(guardar).toHaveAttribute('aria-busy', 'true')
+  const durante = await ancho()
+  expect(Math.abs(durante - antes), `ancho antes ${antes} y mientras guarda ${durante}`).toBeLessThanOrEqual(0.5)
+  soltar()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('Gasto guardado')).toBeVisible()
+})
+
+test('con movimiento reducido, pulsar no mueve los botones', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const anadir = page.getByRole('button', { name: 'Añadir movimiento' })
+  const caja = await anadir.boundingBox()
+  if (!caja) throw new Error('No se ve «Añadir movimiento»')
+  await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await page.mouse.down()
+  const estilo = await anadir.evaluate((element) => {
+    const calculado = getComputedStyle(element)
+    return { transform: calculado.transform, transicion: calculado.transitionDuration }
+  })
+  await page.mouse.up()
+  expect(estilo.transform).toBe('none')
+  expect(estilo.transicion.split(',').every((duracion) => parseFloat(duracion) === 0), estilo.transicion).toBe(true)
+})
+
 /** Las categorías guardadas en el servidor (no lo que pinta la página). */
 async function storedCategories(page: Page): Promise<FinanceData['categories']> {
   const response = await page.request.get('/api/data')

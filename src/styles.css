@@ -128,6 +128,20 @@
   }
 }
 
+/* El fondo de la acción principal (--action) y el relleno de la etiqueta (--fill) son colores registrados: así el
+ * tinte de la pulsación vuelve con una transición en lugar de saltar. */
+@property --action {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --fill {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
 /* 2. Base ------------------------------------------------------------------ */
 
 *,
@@ -249,8 +263,58 @@ button, a, summary, .segmented__option, .ticket-pick {
   -webkit-tap-highlight-color: transparent;
 }
 
-:is(button:enabled, a, summary, .segmented__option, .ticket-pick):active {
+/* Respuesta al pulsar «Tinta» (docs/frontend.md, «Estilos»). Los botones, la barra y las etiquetas pulsables se
+ * tiñen al instante hacia el color de su texto (--tint; en la acción principal, --action; en la etiqueta, --fill)
+ * y se hunden (--press); al soltar vuelven en 160 ms. Lo demás que se pulsa se oscurece un poco, como antes. */
+:is(button:enabled, a, summary, .segmented__option, .ticket-pick):not(.btn, .fab, .nav__link, .label):active {
   filter: brightness(.86);
+}
+
+.btn,
+.fab {
+  --press: .97;
+}
+
+.btn--small,
+.nav__link {
+  --press: .95;
+}
+
+.nav__link {
+  --tint: color-mix(in oklab, var(--ink) 8%, transparent);
+}
+
+:is(button, a).label {
+  --press: .985;
+}
+
+/* Con el dedo, pulsar basta; con el ratón, además hay que seguir encima: si sale del botón, vuelve a reposo. */
+@media not ((hover: hover) and (pointer: fine)) {
+  :is(.btn, .nav__link):active {
+    background-color: var(--tint);
+  }
+
+  :is(.btn--primary, .fab):active {
+    --action: color-mix(in oklab, var(--accent), var(--on-accent) 14%);
+  }
+
+  :is(button, a).label:active {
+    --fill: color-mix(in oklab, var(--sheet), var(--ink) 8%);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.btn, .nav__link):active:is(:hover, :focus-visible) {
+    background-color: var(--tint);
+  }
+
+  :is(.btn--primary, .fab):active:is(:hover, :focus-visible) {
+    --action: color-mix(in oklab, var(--accent), var(--on-accent) 14%);
+  }
+
+  :is(button, a).label:active:is(:hover, :focus-visible) {
+    --fill: color-mix(in oklab, var(--sheet), var(--ink) 8%);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -258,9 +322,22 @@ button, a, summary, .segmented__option, .ticket-pick {
     transition: transform 100ms var(--ease-out);
   }
 
+  :where(.btn, .fab, .nav__link, button.label, a.label) {
+    transition: transform 160ms var(--ease-out), background-color 140ms var(--ease-out), --action 140ms var(--ease-out),
+      --fill 140ms var(--ease-out);
+  }
+
+  /* Con el teclado no se mueve: el anillo de foco se queda donde está. */
   :is(button:enabled, .btn[href], .nav__link, .period-switch__link, summary, .segmented__option, .ticket-pick):active:not(:focus-visible) {
     transition-duration: 0s;
-    transform: translateY(1px) scale(.988);
+    transform: translateY(1px) scale(var(--press, .988));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  :is(button:enabled, .btn[href], .nav__link, .period-switch__link, summary, .segmented__option, .ticket-pick):active:not(:hover, :focus-visible) {
+    transition-duration: 160ms;
+    transform: none;
   }
 }
 
@@ -458,9 +535,11 @@ button, a, summary, .segmented__option, .ticket-pick {
     font-weight: 600;
   }
 
-  .nav__link:hover {
-    background: var(--sheet-2);
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .nav__link:hover {
+      background: var(--sheet-2);
+      color: var(--ink);
+    }
   }
 
   .nav__link--within:not([aria-current]) {
@@ -664,10 +743,8 @@ button, a, summary, .segmented__option, .ticket-pick {
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-}
-
-.btn:hover {
-  background: var(--sheet-2);
+  /* Al pulsar, el fondo se tiñe hacia el color del texto (sección 2) */
+  --tint: color-mix(in oklab, var(--sheet), var(--ink) 10%);
 }
 
 .btn:disabled {
@@ -675,9 +752,10 @@ button, a, summary, .segmented__option, .ticket-pick {
   cursor: not-allowed;
 }
 
-/* Guardando: el botón sigue con su texto y gira un círculo al lado. */
+/* Guardando: el botón sigue con su texto y, si tarda más de 150 ms, gira un círculo al lado (en la acción
+ * principal, el ojal: así no cambia de ancho). Con movimiento reducido, el círculo queda quieto y punteado. */
 .btn[aria-busy='true'] {
-  opacity: 0.8;
+  opacity: 1;
   cursor: progress;
 }
 
@@ -688,7 +766,8 @@ button, a, summary, .segmented__option, .ticket-pick {
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: btn-busy 0.8s linear infinite;
+  opacity: 0;
+  animation: btn-busy 0.8s linear infinite, btn-busy-show 1ms linear 150ms forwards;
 }
 
 @keyframes btn-busy {
@@ -697,10 +776,17 @@ button, a, summary, .segmented__option, .ticket-pick {
   }
 }
 
+@keyframes btn-busy-show {
+  to {
+    opacity: 1;
+  }
+}
+
 .btn.btn--primary,
 .fab {
   --cut: .7rem;
   --action: var(--accent);
+  --tint: transparent;
   border: none;
   padding-inline: 2rem 1rem;
   background: transparent;
@@ -709,44 +795,68 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 .btn--primary::before,
 .fab::before {
-  background: radial-gradient(circle at 1rem 50%, var(--on-accent) .22rem, transparent .26rem), var(--action);
+  background: var(--action);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .btn--primary:enabled:hover,
-  .fab:hover {
-    --action: var(--accent-hover);
+/* El punto claro de la acción principal: un ojal propio, que gira mientras guarda. */
+.btn--primary::after,
+.fab::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: .78rem;
+  width: .44rem;
+  height: .44rem;
+  margin-top: -.22rem;
+  border-radius: 50%;
+  background: var(--on-accent);
+  pointer-events: none;
+}
+
+.btn.btn--primary[aria-busy='true']::after {
+  left: .55rem;
+  width: .9rem;
+  height: .9rem;
+  margin-top: -.45rem;
+  border: 2px solid var(--on-accent);
+  border-right-color: transparent;
+  background: transparent;
+  opacity: 1;
+  animation: btn-busy 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn[aria-busy='true']::after {
+    opacity: 1;
+    border-style: dotted;
+    border-right-color: currentColor;
+  }
+
+  .btn.btn--primary[aria-busy='true']::after {
+    border-style: dashed;
+    border-right-color: var(--on-accent);
   }
 }
 
 .btn--ghost {
+  --tint: color-mix(in oklab, var(--accent) 14%, transparent);
   border-color: transparent;
   background: transparent;
   color: var(--accent);
 }
 
-.btn--ghost:hover {
-  background: var(--accent-soft);
-}
-
 .btn--danger {
+  --tint: color-mix(in oklab, var(--sheet), var(--negative) 16%);
   border-color: var(--negative);
   color: var(--negative);
 }
 
-.btn--danger:hover {
-  background: var(--negative-soft);
-}
-
 .btn--danger-solid {
+  --tint: color-mix(in oklab, var(--negative), var(--on-negative) 14%);
   border-color: var(--negative);
   background: var(--negative);
   color: var(--on-negative);
-}
-
-.btn--danger-solid:hover {
-  background: var(--negative);
-  filter: brightness(0.92);
 }
 
 .btn--small {
@@ -756,13 +866,10 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .btn--pay {
+  --tint: color-mix(in oklab, var(--sheet), var(--accent) 16%);
   border-color: var(--accent);
   color: var(--accent);
   white-space: nowrap;
-}
-
-.btn--pay:hover {
-  background: var(--accent-soft);
 }
 
 .icon-btn {
@@ -778,19 +885,45 @@ button, a, summary, .segmented__option, .ticket-pick {
   cursor: pointer;
 }
 
-.icon-btn:hover {
-  background: var(--sheet-2);
-  color: var(--ink);
-}
-
 .icon-btn--bordered {
   border: 1.5px solid var(--rule-strong);
   background: var(--sheet);
 }
 
-.icon-btn--danger:hover {
-  background: var(--negative-soft);
-  color: var(--negative);
+/* Pasar por encima solo existe con ratón: en el móvil, tras tocar, el botón no se queda resaltado. */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    background: var(--sheet-2);
+  }
+
+  .btn--primary:enabled:hover,
+  .fab:hover {
+    --action: var(--accent-hover);
+  }
+
+  .btn--ghost:hover,
+  .btn--pay:hover {
+    background: var(--accent-soft);
+  }
+
+  .btn--danger:hover {
+    background: var(--negative-soft);
+  }
+
+  .btn--danger-solid:hover {
+    background: var(--negative);
+    filter: brightness(0.92);
+  }
+
+  .icon-btn:hover {
+    background: var(--sheet-2);
+    color: var(--ink);
+  }
+
+  .icon-btn--danger:hover {
+    background: var(--negative-soft);
+    color: var(--negative);
+  }
 }
 
 .link-btn {
@@ -1604,8 +1737,10 @@ button, a, summary, .segmented__option, .ticket-pick {
   text-decoration: none;
 }
 
-.period-switch__link:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .period-switch__link:hover {
+    color: var(--ink);
+  }
 }
 
 .period-switch__link[aria-current='page'] {
