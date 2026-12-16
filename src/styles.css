@@ -2676,6 +2676,33 @@ button, a, summary, .segmented__option, .ticket-pick {
   font-weight: 750;
 }
 
+.purchase-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 12px;
+}
+
+.purchase-photo { max-width: 100%; }
+.purchase-impact { border-block: 1px dashed var(--rule-strong); padding-block: 10px; overflow-wrap: anywhere; }
+.purchase-total, .purchases .budget__numbers strong { font-size: var(--step-3); font-variant-numeric: tabular-nums; }
+.purchases .budget__numbers .muted { white-space: nowrap; }
+.purchases .budget__status { font-size: var(--step-1); }
+.purchases .page-header > select { max-width: 100%; }
+
+@media (max-width: 480px) {
+  .purchases > .page-header { column-gap: 8px; }
+  .purchases > .page-header .btn { padding-inline: 12px; }
+  .purchases .sheet { padding: 14px; }
+  .purchases .month-picker {
+    display: grid;
+    width: 100%;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .purchases .month-picker .select { min-width: 0; padding-inline: 6px; }
+  .purchases .month-picker .btn { grid-column: 1 / -1; }
+  .purchases .budget__numbers strong { font-size: var(--step-2); }
+}
+
 .budget-total {
   display: grid;
   gap: 6px;

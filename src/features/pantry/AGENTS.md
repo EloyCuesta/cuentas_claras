@@ -3,7 +3,9 @@
 > Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/`, `shared/pantry/` y la feature tickets (sus diálogos y TicketActions, por su index.ts). Lo usan: `src/App.tsx` (con el código) y `src/GuestApp.tsx` (invitado), que montan PantryProvider: es la misma página para los dos. En el servidor son los módulos pantry y tickets.
 
 ## Qué ve la persona
-La Despensa, en este orden (UX-05):
+Sin sesión se abre directamente la Despensa. Con sesión sigue disponible en `#despensa` desde «Despensa compartida» en Compras. El escáner de esta página solo guarda en el inventario compartido.
+
+La Despensa conserva este orden (UX-05)
 - arriba, «Escanear ticket», «Lista de la compra (n)» y «Nuevo producto», y el aviso del repaso de la semana;
 - el selector de persona («Todo», «Compartido» o cada persona), que se recuerda en el navegador, y «Personas» (en el móvil, solo el icono);
 - «Para revisar»: los 3 primeros y «Ver las n»;

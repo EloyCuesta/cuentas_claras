@@ -106,7 +106,31 @@ public static class FinanceRequests
             r.String("updatedAt", 40));
         if (movement.Status == "realizado" && movement.PaidDate is null) throw r.Fail("está realizado pero no tiene fecha de pago o cobro.");
         if (movement.Status == "pendiente" && movement.DueDate is null) throw r.Fail("está pendiente pero no tiene fecha prevista.");
-        return movement;
+        var rawPurchase = Get(raw, "purchase");
+        if (IsNullish(rawPurchase)) return movement;
+        var purchase = ReadPurchase(new FieldReader(rawPurchase, $"{label} · compra"));
+        if (!movement.CanHavePurchase()) throw r.Fail("solo un gasto pagado y no recurrente puede llevar un ticket.");
+        return movement with { Purchase = purchase };
+    }
+
+    internal static PurchaseRequest ReadConfirmation(JsonElement body) => Valid(Attempt(() =>
+    {
+        var r = new FieldReader(body, "La compra");
+        var separate = Get(body, "separate");
+        if (!IsUndefined(separate) && !IsTrue(separate) && !IsFalse(separate))
+            throw r.Fail("«separate» debe ser verdadero o falso.");
+        var movementId = r.NullableString("movementId", 100);
+        if (movementId is not null && IsTrue(separate)) throw r.Fail("elige entre vincular el gasto o crear otro.");
+        return new PurchaseRequest(ReadPurchase(r), r.Date("paidDate"), r.Integer("amountCents", 1, MaxCents),
+            r.String("categoryId", 100), movementId, IsTrue(separate));
+    }));
+
+    private static Purchase ReadPurchase(FieldReader r)
+    {
+        var importId = r.String("importId", 100);
+        var fingerprint = r.String("sourceFingerprint", 64);
+        if (fingerprint.Length != 64 || !fingerprint.All(char.IsAsciiHexDigitLower)) throw r.Fail("la huella del ticket no es válida.");
+        return new Purchase(importId, fingerprint, r.String("storeName", 200));
     }
 
     private static RecurringRule ReadRecurring(JsonElement raw, string label)
@@ -163,6 +187,12 @@ public static class FinanceRequests
         AssertUniqueIds(data.Categories.Select(category => category.Id), "categorías");
         AssertUniqueIds(data.Movements.Select(movement => movement.Id), "movimientos");
         AssertUniqueIds(data.Recurring.Select(rule => rule.Id), "recurrentes");
+
+        var imports = new HashSet<string>(StringComparer.Ordinal);
+        var sources = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var movement in data.Movements)
+            if (movement.Purchase is { } purchase && (!imports.Add(purchase.ImportId) || !sources.Add(purchase.SourceFingerprint)))
+                throw new BackupError("Hay un ticket vinculado a más de un movimiento.");
 
         var categories = data.Categories.ToDictionary(category => category.Id, StringComparer.Ordinal);
         foreach (var category in data.Categories)

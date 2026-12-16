@@ -30,7 +30,7 @@ src/
 
 Además, solo `src/api/client.ts` y el cliente de cada feature (`api.ts`, o `ApiFinanceRepository.ts` en finanzas) hacen peticiones: los componentes usan hooks o providers. Lo vigila `tests/architecture.test.ts`.
 
-Hoy las features dependen así: finance → auth (SessionPanel en Ajustes) y pantry → tickets (los diálogos de tickets en la Despensa).
+Finance usa Auth para SessionPanel y Tickets para leer compras privadas. Pantry usa Tickets para los diálogos compartidos. Los dos recorridos abren el escáner por `src/features/tickets/index.ts`.
 
 ## Estado
 
@@ -65,11 +65,11 @@ Hoy las features dependen así: finance → auth (SessionPanel en Ajustes) y pan
 
 ## Navegación
 
-Con el `#` de la URL (`src/ui/useHashRoute.ts`): `#resumen`, `#anual`, `#movimientos`, `#recurrentes`, `#presupuestos`, `#despensa` y `#ajustes`; cualquier otra lleva al resumen. El invitado siempre acaba en `#despensa`. Al cambiar de sección se actualiza el título de la pestaña, se sube arriba y el foco va al título de la página.
+Con el `#` de la URL (`src/ui/useHashRoute.ts`): `#resumen`, `#anual`, `#movimientos`, `#recurrentes`, `#presupuestos`, `#compras`, `#despensa` y `#ajustes`; cualquier otra lleva al resumen. El invitado siempre acaba en `#despensa`. Al cambiar de sección se actualiza el título de la pestaña, se sube arriba y el foco va al título de la página.
 
 Al entrar sin ruta o tras el código se recupera Mes o Año. La clave local `cuentas-claras:vista-resumen` solo contiene `resumen` o `anual`. Por defecto se abre Mes. Una ruta explícita tiene prioridad. Al abrir un mes desde el año y volver, el foco regresa a su botón cuando llega la serie, salvo que ya se haya movido. El mes de origen solo vive en memoria.
 
-El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En la barra inferior del móvil hay cinco (Resumen, Movimientos, Recurrentes, Despensa y Ajustes), con letra de 12 px y sin partir palabras. Presupuestos se abre desde su bloque del Resumen, y mientras está abierta se resalta «Resumen» (`nav__link--within`), como en `#anual` (UX-04).
+El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En la barra inferior del móvil hay cinco (Resumen, Movimientos, Recurrentes, Compras y Ajustes), con letra de 12 px y sin partir palabras. «Despensa compartida» abre `#despensa` desde el historial y mantiene resaltada Compras. Presupuestos se abre desde su bloque del Resumen, y mientras está abierta se resalta «Resumen» (`nav__link--within`), como en `#anual` (UX-04).
 
 ## Estilos
 

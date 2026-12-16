@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react'
+import type { PurchaseRepository } from './FinanceRepository.ts'
 import type { ISODate } from '#shared/common/types.ts'
 import type { Category, FinanceData, Movement, RecurringRule } from '#shared/finance/types.ts'
 
 /** Acciones disponibles para la interfaz. Todas guardan y recargan los datos. */
-export interface FinanceActions {
+export interface FinanceActions extends PurchaseRepository {
   saveMovement(movement: Movement): Promise<void>
   deleteMovement(id: string): Promise<void>
   saveCategory(category: Category): Promise<void>

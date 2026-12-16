@@ -21,7 +21,7 @@ public sealed class ApiRequest(HttpContext http, JsonElement body, IReadOnlyDict
     public string Param(string name) => parameters[name];
 }
 
-/// <summary>Quién puede usar una ruta: la despensa y los tickets, cualquiera; lo demás (finanzas), con sesión.</summary>
+/// <summary>La despensa y sus tickets son públicos. Las finanzas, incluida la lectura de Compras, requieren sesión.</summary>
 public enum RouteAccess
 {
     Public,

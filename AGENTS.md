@@ -1,7 +1,7 @@
 # Cuentas claras — Guía para agentes
 
 ## Qué es
-Una app web para una sola persona: ingresos, gastos y próximos pagos, y la despensa de casa (productos por persona, tickets leídos con OCR local, ritmo de compra, repaso de la semana y lista de la compra). Se usa en local y desde el móvil por la red de casa, y tiene que ser fácil de usar. Lo que hace, para personas, está en `README.md`.
+Una app web de cuentas personales y despensa compartida. Con sesión permite registrar ingresos, gastos y próximos pagos y confirmar tickets en Compras para ver el presupuesto del mes. Sin código se puede usar la Despensa de casa, sus productos, tickets, repaso y lista. El OCR es local. Se usa desde el ordenador o el móvil por la red de casa. Los recorridos están en `README.md`.
 
 ## Antes de tocar nada
 1. Este archivo.
@@ -11,7 +11,7 @@ Una app web para una sola persona: ingresos, gastos y próximos pagos, y la desp
 5. `npm run check`, para saber de qué estado partes.
 
 ## De Despensa a Compras
-Para este cambio sigue el [plan y el prompt de Compras](docs/compras.md). El responsable de directrices mantiene las guías y el integrador de Compras implementa con la sesión principal. Ambos perfiles existen en Claude y Codex. El plan distingue el objetivo de lo que ya se puede usar.
+Para este cambio sigue el [plan de Compras](docs/compras.md). Autoriza los textos, la navegación y los contratos privados necesarios para registrar la compra con sesión. Conserva los enlaces y contratos públicos existentes. El responsable de directrices mantiene las guías y el integrador de Compras implementa con la sesión principal. Ambos perfiles existen en Claude y Codex.
 
 ## Migración a ASP.NET Core y MySQL
 La app usa .NET sobre MySQL. Express, el importador y el esquema SQLite se quitaron en RET-04; la vuelta atrás es la etiqueta git express-final. Para el contexto y la verificación del corte, lee [la entrada de migración](docs/migration/README.md) y [STATUS.md](docs/migration/STATUS.md), y después arquitectura, datos y módulos según la tarea. Elige la primera tarea pendiente con dependencias verificadas y contrasta siempre el diseño con el código de esta rama. Registra resultados reales y validaciones pendientes; no confundas el destino propuesto con una implementación disponible. Las reglas actuales de este archivo siguen vigentes.
@@ -53,9 +53,9 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 | `database/mysql/` o `backend/src/CuentasClaras.Infrastructure/Common/MySql/` | `database/mysql/AGENTS.md`, `docs/base-de-datos.md` y `docs/migration/DATA.md` |
 | `shared/` | `shared/AGENTS.md`: el cambio afecta a la web y al servidor |
 | `src/features/auth/` | su AGENTS.md y `src/AGENTS.md` |
-| `src/features/finance/` | su AGENTS.md, `src/AGENTS.md` y `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
+| `src/features/finance/` | su AGENTS.md, `src/AGENTS.md` y `backend/src/CuentasClaras.Application/Finance/AGENTS.md`. Para Compras, también el de `src/features/tickets/` |
 | `src/features/pantry/` | su AGENTS.md, el de `src/features/tickets/` (abre sus diálogos) y `backend/src/CuentasClaras.Application/Pantry/AGENTS.md` |
-| `src/features/tickets/` | su AGENTS.md, el de `src/features/pantry/` (implementa TicketActions) y `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` |
+| `src/features/tickets/` | su AGENTS.md, el de `src/features/pantry/` (acciones compartidas), el de `src/features/finance/` (lectura privada) y `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` |
 | `src/ui/`, `src/api/` o la raíz de `src/` | `src/AGENTS.md` y `docs/frontend.md` |
 | `src/styles.css` | `docs/frontend.md` (estilos) y `docs/convenciones.md` (CSS) |
 | `e2e/` o `playwright.dotnet.config.ts` | `e2e/AGENTS.md` y `docs/pruebas.md` |
@@ -64,7 +64,7 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 
 ## Reglas que no se rompen
 - **Mismo comportamiento.** Mismas rutas, métodos, cuerpos, respuestas y códigos HTTP. El sobre es siempre `{ ok, data }` / `{ ok: false, error: { code, message } }`, con los mensajes en español (`docs/api.md`).
-- **Acceso.** Salud, acceso, despensa y tickets son públicos; lo financiero pide sesión (RouteAccess.Session).
+- **Acceso.** Salud, acceso, Despensa y sus tickets compartidos son públicos. Lo financiero exige `RouteAccess.Session`, incluida la vista previa de Compras. Las rutas públicas nunca revelan vínculos privados ni cambian movimientos.
   - Cookie HttpOnly `cc_sesion`, con sesiones en memoria de 12 h.
   - 5 fallos desde una IP bloquean 15 minutos, y el proxy solo es de confianza desde loopback.
   - Sin un `CUENTAS_CODIGO` válido, el servidor no arranca.

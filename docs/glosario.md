@@ -16,6 +16,8 @@ Lo que ve la persona en la interfaz, cómo se llama en el código y qué es.
 | Copia de seguridad | backup (`serializeBackup`, `parseBackup`) | El JSON con todas las finanzas (no la despensa). |
 | Código de acceso | `CUENTAS_CODIGO`, `checkAccessCode` | El código de la casa que da acceso a las finanzas. |
 | Invitado / Con código | `Role`: `invitado` / `admin` | Sin sesión, solo la Despensa; con sesión, todo. |
+| Compras | `PurchasesPage` | Vista privada de lo pagado en una categoría principal y sus subcategorías durante el mes elegido. |
+| Vincular sin sumar | `Movement.purchase` | Asociar el ticket a un gasto manual compatible que ya cuenta en el presupuesto. |
 | Despensa | pantry | Lo que se compra en casa, por persona. |
 | Persona | `PantryPerson` | Un apartado de la despensa, no una cuenta de usuario. |
 | Producto | `PantryItem` | Algo que se compra en casa, de una persona o compartido. |
@@ -30,7 +32,7 @@ Lo que ve la persona en la interfaz, cómo se llama en el código y qué es.
 | Versión de un producto, «Volver a cargar el producto» | `version`, `expectedVersion` (`PantryItemUpdate`) | Sube con cada cambio. Editar exige la versión con que se abrió: si ya es otra, el servidor no guarda (409) y la web ofrece volver a cargarlo. |
 | Marcar todo como comprado / Deshacer | `markPurchased` / `undoPurchase` (`PantryPurchaseChange`, `version`) | Comprar lo de la lista y deshacerlo, salvo que algo haya cambiado después. |
 | Presupuesto de la despensa | `monthlyBudgetCents` | Para comparar con la estimación mensual; no toca las finanzas. |
-| Ticket | `PantryTicket`, `PantryTicketLine` | Una compra guardada desde su ticket, con sus líneas. |
+| Ticket de la Despensa | `PantryTicket`, `PantryTicketLine` | Una compra guardada desde su ticket, con sus líneas. |
 | Escanear, leer un ticket | `ReadTicket`, `TicketDraft`, `parseTicket` | De las imágenes o el texto al ticket propuesto, sin guardar nada. |
 | Leída sin dudas / Confirmada / Sugerida / Pendiente | `LineState`: `comprobado`, `confirmado`, `sugerido`, `pendiente`; en el servidor, `reviewStatus`: `verified` / `pending` | El estado de cada línea en la revisión. Solo las fiables cambian la despensa. |
 | Cuadra / No cuadra / Incompleto / Pendiente de confirmar | `TicketCheck.status` | La comprobación del ticket con su total. |

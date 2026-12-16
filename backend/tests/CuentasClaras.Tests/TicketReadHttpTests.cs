@@ -118,6 +118,30 @@ public sealed class TicketReadHttpTests
     }
 
     [Fact]
+    public async Task Compras_admite_foto_sin_productos_solo_con_sesion_y_no_publica_la_lectura()
+    {
+        var reader = new FakeReader([TicketParser.LinesFromText("LIDL\n24/10/2026 18:05")]);
+        var (database, api) = await Start(reader);
+        await using var _db = database;
+        await using var _api = api;
+        const string path = "/api/compras/leer";
+        var body = new { imagenes = new[] { Base64(LidlPng) } };
+        Assert.Equal(401, (await api.Call("POST", path, body)).Status);
+        Assert.Empty(reader.Calls);
+        await api.SignIn();
+        var draft = await api.Data("POST", path, body);
+        var ticket = draft.GetProperty("ticket");
+        Assert.Empty(ticket.GetProperty("lines").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, ticket.GetProperty("totalCents").ValueKind);
+        Assert.Equal("Lidl", ticket.GetProperty("storeName").GetString());
+        Assert.Equal("2026-10-24", ticket.GetProperty("date").GetString());
+        Assert.Empty(draft.GetProperty("suggestions").EnumerateObject());
+        Assert.Equal(64, draft.GetProperty("sourceFingerprint").GetString()!.Length);
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM pantry_tickets"));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM movements"));
+    }
+
+    [Fact]
     public async Task Valida_las_imagenes_y_el_texto_y_explica_un_fallo_del_OCR()
     {
         var (database, api) = await Start(new FakeReader(LidlOcr()));

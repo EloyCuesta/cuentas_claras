@@ -26,6 +26,10 @@ public interface IFinanceStore
     Task DeleteCategories(IReadOnlyList<string> categoryIds);
 
     Task<Movement?> GetMovement(string id);
+    Task<IReadOnlyList<Movement>> FindPurchases(Purchase purchase);
+    Task<bool> HasPaidExpense(string paidDate, long amountCents);
+    Task InsertMovement(Movement movement);
+    Task InsertPurchase(string movementId, Purchase purchase);
     /// <summary>Movimientos de un recurrente (sus vencimientos), por id.</summary>
     Task<IReadOnlyList<Movement>> MovementsOfRule(string ruleId);
     /// <summary>Crea un vencimiento. Lanza AppError CONFLICT si ya existe (índice único recurrente + fecha).</summary>

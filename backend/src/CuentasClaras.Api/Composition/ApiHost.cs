@@ -161,6 +161,7 @@ public static class ApiHost
         FinanceRoutes.Map(routes, new FinanceUseCases(
             new FinanceQueries(financeStore, unitOfWork),
             new RestoreBackup(financeStore, unitOfWork),
+            new ConfirmPurchase(financeStore, services.Clock, services.Ids, unitOfWork),
             new SaveMovement(financeStore, unitOfWork),
             new DeleteMovement(financeStore, unitOfWork),
             new SaveCategory(financeStore, unitOfWork),

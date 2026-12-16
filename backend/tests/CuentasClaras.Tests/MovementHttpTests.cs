@@ -173,6 +173,66 @@ public sealed class MovementHttpTests
     }
 
     [Fact]
+    public async Task Restaurar_y_editar_conserva_el_ticket_privado_borrar_y_restaurar_una_copia_anterior_lo_quitan()
+    {
+        var (database, api) = await Start();
+        await using var _ = database;
+        await using var __ = api;
+        var movement = Movement("m");
+        var categories = (await api.Data("GET", "/api/data")).GetProperty("categories");
+        var old = new { categories, movements = new[] { movement }, recurring = Array.Empty<object>() };
+        var purchase = new { importId = "lectura", sourceFingerprint = new string('a', 64), storeName = "Tienda de ensayo" };
+        var linked = new Dictionary<string, object?>(movement) { ["purchase"] = purchase };
+        var backup = new { categories, movements = new[] { linked }, old.recurring };
+        await api.Data("PUT", "/api/data", backup);
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(backup), await api.Data("GET", "/api/data")));
+        await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
+        Assert.Empty((await api.Data("GET", "/api/despensa/tickets")).EnumerateArray());
+
+        // Cambiar importe, fecha o categoría cambia la compra a través de su movimiento, aun sin enviar el vínculo.
+        var edited = Movement("m", amountCents: 5000, paidDate: "2026-09-11", categoryId: "g-ocio");
+        await api.Data("PUT", "/api/movements/m", edited);
+        edited["purchase"] = purchase;
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(edited), Assert.Single(await Movements(api))));
+        await api.Data("DELETE", "/api/movements/m");
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchases"));
+        await api.Data("PUT", "/api/data", backup);
+        await api.Data("PUT", "/api/data", old);
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(old), await api.Data("GET", "/api/data")));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchases"));
+    }
+
+    [Fact]
+    public async Task Guardar_un_movimiento_no_fabrica_ni_sustituye_un_vinculo_ni_convierte_una_compra_en_pendiente_ingreso_o_cuota()
+    {
+        var (database, api) = await Start();
+        await using var _ = database;
+        await using var __ = api;
+        const string mismatch = "El ticket de este gasto no coincide. Vuelve a cargar los movimientos.";
+        var categories = (await api.Data("GET", "/api/data")).GetProperty("categories");
+        var purchase = new { importId = "lectura", sourceFingerprint = new string('a', 64), storeName = "Tienda" };
+        var linked = Movement("m");
+        linked["purchase"] = purchase;
+        await api.Fails("PUT", "/api/movements/m", linked, 409, "CONFLICT", mismatch);
+        Assert.Empty(await Movements(api));
+        var backup = new { categories, movements = new[] { linked }, recurring = Array.Empty<object>() };
+        await api.Data("PUT", "/api/data", backup);
+        var other = new Dictionary<string, object?>(linked) { ["purchase"] = purchase with { storeName = "Otra" } };
+        await api.Fails("PUT", "/api/movements/m", other, 409, "CONFLICT", mismatch);
+        var incompatible = new[]
+        {
+            Movement("m", status: "pendiente", paidDate: null, dueDate: "2026-11-03"),
+            Movement("m", categoryId: "i-nomina", type: "ingreso"),
+            Movement("m", recurringId: "r1", occurrenceDate: "2026-11-03"),
+        };
+        foreach (var request in incompatible)
+            await api.Fails("PUT", "/api/movements/m", request, 409, "CONFLICT", "Un gasto con ticket debe seguir pagado y sin recurrente.");
+        await api.Fails("PUT", "/api/data", new { categories, movements = new[] { linked, new Dictionary<string, object?>(linked) { ["id"] = "otro" } }, backup.recurring },
+            400, "VALIDATION", "Hay un ticket vinculado a más de un movimiento.");
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(backup), await api.Data("GET", "/api/data")));
+    }
+
+    [Fact]
     public async Task Restaurar_valida_todo_antes_de_tocar_nada()
     {
         var (database, api) = await Start();

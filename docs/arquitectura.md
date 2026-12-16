@@ -34,6 +34,8 @@ Los módulos son Auth, Health, Finance, Pantry y Tickets, cada uno con una carpe
 
 ## Cómo se hablan los módulos
 
+En Compras, la web pide a Tickets una lectura privada sin persistencia. Al confirmar, envía a Finance la identidad del origen y los datos del gasto según los [contratos privados](api.md#índice-de-rutas). Finance escribe el movimiento y el vínculo en una sola transacción bajo el bloqueo `finance`. Este recorrido no necesita bloquear `tickets` ni productos y nunca publica el borrador en la Despensa.
+
 Un módulo no usa el interior de otro. Tickets necesita la despensa: usa sus contratos de aplicación (`backend/src/CuentasClaras.Application/Pantry/Contracts/PantryContracts.cs`), IPantryCatalog (bloquear, leer y crear productos, y aplicar lo que deja un ticket), que implementa PantryCatalog con los mismos casos de uso de la despensa. Así, guardar un ticket bloquea y cambia los productos, y crea los nuevos con CreateItem, con sus mismas comprobaciones, dentro de la transacción del ticket.
 
 En sentido contrario, la actividad de la despensa necesita las compras de los tickets sin conocer su dominio: el contrato IPantryPurchaseHistory lo implementa Tickets en Infrastructure (MySqlTicketPurchaseHistory), y la composición se lo pasa a la despensa. Ningún proyecto depende de otro en círculo.
@@ -45,7 +47,7 @@ En sentido contrario, la actividad de la despensa necesita las compras de los ti
 - **Anidadas**: una llamada dentro de otra (un caso de uso que llama a otro, o Tickets → IPantryCatalog) se une a la transacción de fuera, con un savepoint propio: si falla y quien la llama lo captura, solo se deshace lo de dentro.
 - **Bloqueos explícitos**, siempre lo primero, porque con REPEATABLE READ la primera lectura normal fija lo que verá la transacción:
   - LockName finance: la fila `finance` de `app_locks` con `SELECT … FOR UPDATE`, en todo lo que escribe finanzas. Generar vencimientos desde dos conexiones a la vez da `[0, 2]`, sin 409.
-  - LockName tickets: guardar, reasociar y borrar tickets. El duplicado y el posible duplicado se comprueban dentro; el OCR, fuera.
+  - LockName tickets: guardar, reasociar y borrar tickets compartidos. El duplicado y el posible duplicado se comprueban dentro; el OCR, fuera.
   - Los productos que se van a cambiar (+ y −, editar, borrar, revisiones, comprar, deshacer y los efectos de un ticket), con `SELECT … FOR UPDATE` en orden de id.
   - Un bloqueo se suelta al confirmar o deshacer.
 - **Interbloqueo** (1213): InnoDB ya ha deshecho todo, y la unidad de trabajo repite la operación completa una sola vez, con otra conexión.
@@ -55,7 +57,7 @@ En sentido contrario, la actividad de la despensa necesita las compras de los ti
 
 - `backend/src/CuentasClaras.Api/Program.cs`: lee la configuración del entorno (y del `.env` solo con `--env-file-if-exists=.env`) y arranca el host.
 - `backend/src/CuentasClaras.Api/Composition/ApiHost.cs` (CreateConfigured): comprueba el código **antes** de las `CUENTAS_DB_*` y de conectar con MySQL; sin `CUENTAS_DB_USER` arranca solo con el acceso. Con él, abre MySQL, aplica las migraciones de `database/mysql/` (incrustadas), siembra una base nueva y compone los módulos a mano (MapModules): la unidad de trabajo, los almacenes MySQL, los casos de uso y el lector del OCR, que cierra al pararse. Si MySQL no responde, rechaza el usuario o la base no existe, no arranca y explica en español qué revisar, sin la contraseña.
-- ApiRouter ordena el transporte: el lector JSON (30 MiB para la lectura de tickets, 20 MiB en lo demás, contados descomprimidos), `no-store`, la salud y el acceso, las rutas públicas (despensa y tickets), la sesión y las privadas (finanzas), y las desconocidas (401 sin sesión, 404 con ella). El proxy solo es de confianza desde loopback.
+- ApiRouter ordena el transporte: el lector JSON (30 MiB para la lectura de tickets, 20 MiB en lo demás, contados descomprimidos), `no-store`, la salud y el acceso, las rutas públicas (Despensa y tickets compartidos), la sesión y las privadas (finanzas y vista previa de Compras), y las desconocidas (401 sin sesión, 404 con ella). El proxy solo es de confianza desde loopback.
 - Lo que las pruebas pueden sustituir: el reloj y los ids (`ApiHost.CreateWithDatabase`), la comprobación del almacenamiento y el lector de tickets (`docs/pruebas.md`).
 
 ## Recetas

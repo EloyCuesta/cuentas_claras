@@ -25,15 +25,15 @@ export function BudgetMeter({
   const over = line.leftCents !== null && line.leftCents < 0
   const estimate = kind === 'estimate'
   // Con presupuesto 0 no hay porcentaje posible: si hay algo, la barra entera indica que se supera.
-  const paidShare = budget > 0 ? Math.min(line.spentCents / budget, 1) : estimate && over ? 1 : 0
+  const paidShare = budget > 0 ? Math.min(line.spentCents / budget, 1) : over ? 1 : 0
   const pendingShare = budget > 0 ? Math.min(line.pendingCents / budget, 1 - paidShare) : 0
-  const percent = budget > 0 ? Math.round((line.spentCents / budget) * 100) : estimate ? null : 0
+  const percent = budget > 0 ? Math.round((line.spentCents / budget) * 100) : null
 
   const label = estimate
     ? percent === null
       ? `Estimación de ${formatEuros(line.spentCents)} con un presupuesto de ${formatEuros(budget)}`
       : `Estimación: el ${percent} % del presupuesto`
-    : `Gastado el ${percent} % del presupuesto`
+    : percent === null ? `Gastado ${formatEuros(line.spentCents)} con un presupuesto de cero` : `Gastado el ${percent} % del presupuesto`
 
   return (
     <div className="budget">

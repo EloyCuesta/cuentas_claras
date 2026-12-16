@@ -30,6 +30,18 @@ function backupWith(change: (json: { data: Record<string, unknown[]> }) => void)
 }
 
 describe('copia de seguridad JSON', () => {
+  it('conserva el vínculo privado y admite la misma copia anterior sin vínculo', () => {
+    const data = sampleData()
+    const before = serializeBackup(data, NOW)
+    const purchase = { importId: 'lectura', sourceFingerprint: 'ab'.repeat(32), storeName: 'Mi tienda' }
+    data.movements[0].purchase = purchase
+    const restored = parseBackup(serializeBackup(data, NOW))
+    expect(restored).toMatchObject({ ok: true, data })
+    const old = parseBackup(before)
+    expect(old.ok).toBe(true)
+    if (old.ok) expect(old.data.movements[0]).not.toHaveProperty('purchase')
+  })
+
   it('exportar y restaurar conserva exactamente los datos', () => {
     const data = sampleData()
     const result = parseBackup(serializeBackup(data, NOW))

@@ -153,6 +153,9 @@ const WEB_RULES: Rule[] = [
     if (!own || imp.target === null) return null
     const other = featureOf(imp.target)
     if (other && other !== own) {
+      if ((own === 'pantry' || own === 'tickets') && other === 'finance') {
+        return 'la Despensa y el escáner compartido deben funcionar sin cargar las cuentas del administrador'
+      }
       return imp.target === `src/features/${other}/index.ts` ? null : `de otra feature solo se importa su index.ts (src/features/${other}/index.ts)`
     }
     const allowed =

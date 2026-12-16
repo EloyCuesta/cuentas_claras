@@ -11,7 +11,7 @@ import { describeStorageError } from '../../../api/storageErrors.ts'
 import { useToast } from '../../../ui/toastContext.ts'
 import { useMonthView } from '../useSummaryView.ts'
 
-function BudgetEditor({ line, onDone }: { line: BudgetLine; onDone: () => void }) {
+export function BudgetEditor({ line, onDone }: { line: BudgetLine; onDone: () => void }) {
   const { actions } = useFinance()
   const { notify } = useToast()
   const [value, setValue] = useState(line.budgetCents === null ? '' : centsToInput(line.budgetCents))
@@ -30,6 +30,10 @@ function BudgetEditor({ line, onDone }: { line: BudgetLine; onDone: () => void }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    if (/^0+([,.]0{1,2})?$/.test(value.trim())) {
+      void save(0)
+      return
+    }
     const parsed = parseAmount(value)
     if (!parsed.ok) {
       setError(parsed.error)

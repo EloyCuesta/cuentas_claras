@@ -2,7 +2,7 @@ import type { ISODate } from '#shared/common/types.ts'
 import type { Category, FinanceData, Movement, RecurringRule } from '#shared/finance/types.ts'
 import type { MetaKey } from '#shared/finance/meta.ts'
 import type { SaveRecurringOptions } from '#shared/finance/types.ts'
-import type { FinanceRepository } from './FinanceRepository.ts'
+import type { FinanceRepository, PurchaseInput, PurchaseRepository, PurchaseResult } from './FinanceRepository.ts'
 import { apiRequest, segment } from '../../api/client.ts'
 
 /**
@@ -11,7 +11,11 @@ import { apiRequest, segment } from '../../api/client.ts'
  * interfaz no cambia. Cada método es una petición, y el servidor la ejecuta
  * entera en una transacción.
  */
-export class ApiFinanceRepository implements FinanceRepository {
+export class ApiFinanceRepository implements FinanceRepository, PurchaseRepository {
+  confirmPurchase(input: PurchaseInput): Promise<PurchaseResult> {
+    return apiRequest('POST', '/compras', input)
+  }
+
   loadAll(): Promise<FinanceData> {
     return apiRequest('GET', '/data')
   }

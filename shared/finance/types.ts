@@ -24,7 +24,15 @@ export interface Category {
   budgetCents: number | null
 }
 
+/** Identidad del ticket privado. La fecha, la categoría y el importe los da el movimiento. */
+export interface Purchase {
+  importId: string
+  sourceFingerprint: string
+  storeName: string
+}
+
 export interface Movement {
+  purchase?: Purchase
   id: string
   concept: string
   amountCents: number

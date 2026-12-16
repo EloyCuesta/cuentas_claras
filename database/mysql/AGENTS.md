@@ -2,7 +2,7 @@
 
 > Lee antes: /AGENTS.md, `docs/base-de-datos.md` y `docs/migration/DATA.md`. Lo aplica el backend .NET (MySqlMigrations), que incrusta estos mismos archivos (`backend/src/CuentasClaras.Infrastructure/Common/MySql/MySqlMigrations.cs`).
 
-Las migraciones de MySQL en archivos .sql, con su propio historial. Son el esquema de la aplicación: ni el servidor Node ni .NET tienen otro, y los dos usan la misma tabla `schema_migrations` y la misma clave de GET_LOCK.
+El backend .NET aplica los archivos SQL y mantiene el historial en `schema_migrations` bajo un bloqueo GET_LOCK.
 
 ## Qué hay
 
@@ -10,14 +10,15 @@ Las migraciones de MySQL en archivos .sql, con su propio historial. Son el esque
 | --- | --- |
 | `schema_migrations.sql` | El historial: `CREATE TABLE IF NOT EXISTS`, antes de aplicar nada. `applied_at` NULL = migración a medias |
 | `migrations/005-esquema-inicial.sql` | Versión 5: el esquema final de SQLite tras sus migraciones 001–005, más `app_locks` |
+| `migrations/006-compras.sql` | Versión 6. Vínculos privados de Finance sin importar tickets compartidos. |
 
-Empieza en la versión 5 para que `/api/health` siga diciendo 5. Las de SQLite (001–005) se retiraron con el importador en RET-04.
+El historial de MySQL empieza en 5. Las migraciones de SQLite se retiraron con el importador en RET-04.
 
 ## Reglas que no se rompen
 
-- **Una migración publicada no se edita**: los cambios van en una nueva (`006-…`). `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` guarda la huella de cada archivo.
+- **Una migración publicada no se edita**: los cambios van en una nueva. `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` guarda la huella de cada archivo.
 - Se llaman `NNN-que-hace.sql` (minúsculas y guiones; NNN es la versión) y se aplican en orden, una sola vez.
-- Formato que entienden Node y .NET: comentarios solo en líneas propias que empiezan por `--`; cada sentencia termina con `;` al final de una línea; sin `DELIMITER` ni sentencias compuestas (`BEGIN … END`).
+- Formato que entiende .NET: comentarios solo en líneas propias que empiezan por `--`; cada sentencia termina con `;` al final de una línea; sin `DELIMITER` ni sentencias compuestas (`BEGIN … END`).
 - Tablas InnoDB, utf8mb4 y `utf8mb4_0900_bin`, con las columnas en el orden del esquema de SQLite. Los VARCHAR se dimensionan con los validadores de `shared/` (la cabecera de la 005 explica cada uno).
 - Nunca se borran datos: `ALTER TABLE`, tablas nuevas o copias completas.
 - El DDL de MySQL se confirma solo: la migración se anota sin `applied_at` antes de empezar y se completa al final. Si se queda a medias, la aplicación lo explica y no continúa.
@@ -33,7 +34,7 @@ Empieza en la versión 5 para que `/api/health` siga diciendo 5. Las de SQLite (
 
 ## Cómo añadir una migración
 
-1. `migrations/006-<que-hace>.sql`, con un comentario que explique qué cambia y por qué no se pierde nada.
+1. Usa el siguiente número disponible y explica en un comentario qué cambia y por qué se conservan los datos.
 2. Una prueba en `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` que parta de una base de la versión anterior con datos, y las restricciones nuevas en `backend/tests/CuentasClaras.Tests/MySqlSchemaTests.cs`. .NET la incrusta sola al compilar; añade su huella también en `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs`.
 3. El adaptador mysql del módulo dueño, `docs/base-de-datos.md` y el AGENTS.md del módulo.
 4. Su huella en el test de migraciones publicadas.

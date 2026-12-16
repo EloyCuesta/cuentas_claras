@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { todayISO } from '#shared/common/dates.ts'
 import type { TicketDraft } from '#shared/tickets/ticketMatch.ts'
 import type { PantryItem, PantryPerson } from '#shared/pantry/types.ts'
@@ -45,14 +45,7 @@ const MAX_IMAGES = 6
  */
 
 interface Selected { file: File; options: TicketImageOptions; url: string }
-export function TicketScanDialog({
-  items,
-  people,
-  defaultOwnerId,
-  actions,
-  onSaved,
-  onClose,
-}: {
+interface SharedScan {
   items: readonly PantryItem[]
   people: readonly PantryPerson[]
   /** Persona elegida arriba en la despensa ('' = Compartido): dueña de los productos nuevos. */
@@ -60,7 +53,18 @@ export function TicketScanDialog({
   actions: TicketActions
   onSaved: (ticket: PantryTicket) => void
   onClose: () => void
-}) {
+}
+
+/** El recorrido privado comparte la captura, sin disponer de acciones de escritura de la despensa. */
+interface PrivateScan {
+  actions: Pick<TicketActions, 'readTicket'>
+  renderPurchase: (draft: TicketDraft, images: string[], restart: () => void) => ReactNode
+  onClose: () => void
+}
+
+export function TicketScanDialog(props: SharedScan | PrivateScan) {
+  const { actions, onClose } = props
+  const shared = 'renderPurchase' in props ? null : props
   const [step, setStep] = useState<Step>({ kind: 'elegir' })
   const [review, setReview] = useState<ReviewState | null>(null)
   const [pasting, setPasting] = useState(false)
@@ -77,7 +81,8 @@ export function TicketScanDialog({
   const [segments, setSegments] = useState<ShownSegment[]>([])
   const [cache] = useState(createTicketImageCache)
   const [confirmation, setConfirmation] = useState<string[] | null>(null)
-  const [analysis, setAnalysis] = useState<TicketImagesAnalysis | null>(null)
+  const [analyzed, setAnalyzed] = useState<{ files: Selected[]; result: TicketImagesAnalysis } | null>(null)
+  const analysis = analyzed?.files === selected ? analyzed.result : null
   const [progress, setProgress] = useState<{ label: string; since: number }>({ label: 'Leyendo el ticket…', since: 0 })
   const [now, setNow] = useState(() => Date.now())
   const fileInput = useRef<HTMLInputElement>(null)
@@ -90,16 +95,17 @@ export function TicketScanDialog({
   useEffect(() => () => segments.forEach((s) => URL.revokeObjectURL(s.url)), [segments])
 
   const startReview = (draft: TicketDraft) => {
-    setReview(initialReview(draft, todayISO(), defaultOwnerId))
+    if (shared) setReview(initialReview(draft, todayISO(), shared.defaultOwnerId))
     setStep({ kind: 'revisar', draft })
   }
 
   // Al elegir (o girar, o quitar) imágenes, se comprueba antes de leer si las capturas se solapan. Con una sola, no hay nada que comparar.
   useEffect(() => {
     let current = true
-    setAnalysis(null)
     if (selected.length < 2) return
-    analyzeTicketImages(selected, cache).then(result => { if (current) setAnalysis(result) }, () => { if (current) setAnalysis(null) })
+    analyzeTicketImages(selected, cache).then(result => {
+      if (current) setAnalyzed({ files: selected, result })
+    }, () => { if (current) setAnalyzed(null) })
     return () => { current = false }
   }, [selected, cache])
 
@@ -127,7 +133,7 @@ export function TicketScanDialog({
       const draft = await actions.readTicket({ franjas: prepared })
       draft.ticket.issues.push(...warnings)
       // Cada franja se enseña desde una URL local (no como texto en base64, que puede ocupar 8 MB por tarjeta).
-      setSegments(prepared.map(({ image: _image, ...segment }, i) => ({ ...segment, url: URL.createObjectURL(blobs[i]) })))
+      if (shared) setSegments(prepared.map(({ image: _image, ...segment }, i) => ({ ...segment, url: URL.createObjectURL(blobs[i]) })))
       setFromImages(true)
       startReview(draft)
     } catch (failure) {
@@ -158,7 +164,7 @@ export function TicketScanDialog({
   }
 
   const save = async (acknowledged = false) => {
-    if (step.kind !== 'revisar' || !review || savingNow.current || step.draft.duplicate) return
+    if (!shared || step.kind !== 'revisar' || !review || savingNow.current || step.draft.duplicate) return
     const result = reviewToInput(step.draft, review, acknowledged)
     if (!result.ok) {
       setError(result.field ? null : result.error)
@@ -177,13 +183,17 @@ export function TicketScanDialog({
     setSaving(true)
     setError(null)
     try {
-      onSaved(await actions.saveTicket(result.input))
+      shared.onSaved(await shared.actions.saveTicket(result.input))
       onClose()
     } catch (failure) {
       setError(describeStorageError(failure))
       savingNow.current = false
       setSaving(false)
     }
+  }
+
+  if ('renderPurchase' in props && step.kind === 'revisar') {
+    return props.renderPurchase(step.draft, fromImages ? selected.map(s => s.url) : [], () => setStep({ kind: 'elegir' }))
   }
 
   if (confirmation) return <ConfirmDialog title="Guardar con advertencias" confirmLabel="Guardar solo líneas fiables en la despensa"
@@ -197,6 +207,7 @@ export function TicketScanDialog({
       <div className="dialog__body">
         {step.kind === 'elegir' && (
           <div className="stack">
+            {!shared && <p>Solo para tus cuentas. La compra no se publicará en la Despensa.</p>}
             <p className="ticket-tip">
               Lo mejor es la <strong>imagen completa del ticket</strong> que da Lidl Plus (<em>Tickets</em>, el ticket y compartir o guardar la
               imagen). Si no, una captura larga o varias que se solapen un poco. También vale una foto del ticket de papel.
@@ -283,14 +294,14 @@ export function TicketScanDialog({
           </div>
         )}
 
-        {step.kind === 'revisar' && review && (
+        {shared && step.kind === 'revisar' && review && (
           <>
             <TicketReview
               draft={step.draft}
               review={review}
               onChange={setReview}
-              items={items}
-              people={people}
+              items={shared.items}
+              people={shared.people}
               previews={fromImages ? selected.map(s => s.url) : []}
               segments={segments}
               headerError={headerError}

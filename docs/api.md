@@ -16,7 +16,7 @@ Todas las respuestas de la API, también los errores 400/413 del lector JSON, ll
 | Código | Estado HTTP | Cuándo |
 | --- | --- | --- |
 | `VALIDATION` | 400 | Datos no válidos, cuerpo que no es JSON, o una imagen de ticket que no se puede leer |
-| `VALIDATION` | 413 | Cuerpo demasiado grande: más de 30 MB en `/api/despensa/tickets/leer` o de 20 MB en lo demás |
+| `VALIDATION` | 413 | Cuerpo descomprimido de más de 30 MiB en `/api/despensa/tickets/leer` o `/api/compras/leer`, o de más de 20 MiB en las demás rutas |
 | `UNAUTHORIZED` | 401 | Ruta financiera sin sesión, o código incorrecto |
 | `NOT_FOUND` | 404 | Ruta o dato que no existe |
 | `CONFLICT` | 409 | Vencimiento duplicado, categoría en uso, importación con datos ya existentes, persona con productos, ticket ya guardado, «Deshacer» o la edición de un producto tras otro cambio. También cualquier restricción de la base de datos que salte («Los datos no encajan con los que ya están guardados…») |
@@ -27,11 +27,11 @@ Los casos de uso lanzan `AppError(código, mensaje)` (`backend/src/CuentasClaras
 
 ## Acceso
 
-- **Públicas** (cualquiera de casa, sin código): salud, acceso, despensa y tickets.
-- **Con sesión**: todo lo financiero (rutas con `RouteAccess.Session`). Sin sesión, cualquier ruta de /api que no sea pública (también una que no exista) responde 401; con ella, una que no existe da 404.
+- **Públicas** (cualquiera de casa, sin código): salud, acceso, Despensa y sus tickets compartidos.
+- **Con sesión** se accede a las finanzas y a la vista previa de Compras (`RouteAccess.Session`). El lector JSON puede responder 400 o 413 antes de comprobar la sesión. Después, cualquier ruta privada o desconocida de `/api` devuelve 401 sin sesión. Con sesión, una ruta desconocida da 404.
 - La sesión es una cookie `cc_sesion` (`HttpOnly; SameSite=Strict; Path=/api`, 12 horas) con un token aleatorio. Las sesiones viven en memoria: reiniciar el servidor las borra.
 - Tras 5 códigos incorrectos desde la misma IP, 429 durante 15 minutos. La IP es la del cliente; X-Forwarded-For solo se cree si la petición llega desde loopback (el proxy de Vite del propio equipo).
-- `POST /api/test/reset` solo existe con `CUENTAS_TEST=1` (las pruebas en navegador) y también exige sesión.
+- Las pruebas de navegador vacían únicamente su base de ensayo mediante el [ayudante de pruebas](../e2e/AGENTS.md). El host no ofrece una ruta de reinicio.
 
 ## Índice de rutas
 
@@ -56,9 +56,11 @@ Los casos de uso lanzan `AppError(código, mensaje)` (`backend/src/CuentasClaras
 | GET, POST /api/despensa/tickets | Lista los tickets o guarda uno revisado (201; 409 si ya estaba guardado) | tickets |
 | GET, DELETE /api/despensa/tickets/:id | Un ticket con sus líneas, o borrarlo | tickets |
 | PUT /api/despensa/tickets/:id/lineas/:lineId | `{ itemId }` (o `null`): cambia el producto de esa línea y de las iguales, y lo aprendido | tickets |
-| GET /api/despensa/actividad?hoy= | Compras y revisiones de los últimos 400 días, para el ritmo de compra | tickets |
+| GET /api/despensa/actividad?hoy= | Compras compartidas y revisiones de los últimos 400 días para el ritmo de compra | pantry |
+| POST /api/compras/leer | Con sesión. [Vista previa privada](../backend/src/CuentasClaras.Application/Tickets/AGENTS.md#casos-de-uso-y-rutas) sin guardar, incluso sin productos reconocidos. | tickets |
+| POST /api/compras | Con sesión. [Confirmar](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#casos-de-uso-y-rutas) el total pagado, vincular un gasto compatible o recuperar el resultado de un reintento. | finance |
 | GET, PUT /api/data | Todos los datos financieros; PUT los sustituye (restaurar una copia, validada entera antes de tocar nada) | finance |
-| PUT, DELETE /api/movements/:id | Crea o actualiza un movimiento; lo elimina (si era un vencimiento, no se vuelve a crear) | finance |
+| PUT, DELETE /api/movements/:id | Guardar conserva el [vínculo privado del ticket](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#reglas-que-no-se-rompen). Borrar elimina el vínculo y excluye el vencimiento si corresponde. | finance |
 | PUT /api/categories/:id | Crea o actualiza una categoría | finance |
 | DELETE /api/categories/:id?replacementId= | Elimina una categoría; sus movimientos pasan a otra | finance |
 | PUT /api/recurring/:id | `{ rule, horizon, markPaidBefore }` → `{ created }` | finance |

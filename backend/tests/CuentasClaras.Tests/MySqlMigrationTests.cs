@@ -12,7 +12,7 @@ public sealed class MySqlMigrationTests
     private static readonly string[] AppTables =
     [
         "categories", "meta", "movements", "pantry_aliases", "pantry_events", "pantry_items", "pantry_people",
-        "pantry_settings", "pantry_ticket_lines", "pantry_tickets", "recurring_excluded_dates", "recurring_rules",
+        "pantry_settings", "pantry_ticket_lines", "pantry_tickets", "purchases", "recurring_excluded_dates", "recurring_rules",
     ];
     private static readonly string[] AllTables = [.. AppTables.Append("app_locks").Append("schema_migrations").Order(StringComparer.Ordinal)];
 
@@ -28,15 +28,16 @@ public sealed class MySqlMigrationTests
     [Fact]
     public void Incrusta_los_archivos_publicados_sin_cambios_y_la_primera_migracion_es_la_5()
     {
-        Assert.Equal([(5, "esquema inicial", "005-esquema-inicial.sql")],
+        Assert.Equal([(5, "esquema inicial", "005-esquema-inicial.sql"), (6, "compras", "006-compras.sql")],
             MySqlMigrations.All.Select(migration => (migration.Version, migration.Name, migration.File)));
-        Assert.Equal(5, MySqlMigrations.LatestVersion);
+        Assert.Equal(6, MySqlMigrations.LatestVersion);
         // Las mismas huellas que server/common/mysql/migrations.test.ts (texto con saltos \n): un cambio va en una migración nueva.
         var hashes = MySqlMigrations.EmbeddedFiles().ToDictionary(file => file,
             file => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(MySqlMigrations.ReadEmbedded(file)))));
         Assert.Equal(new Dictionary<string, string>
         {
             ["migrations/005-esquema-inicial.sql"] = "7d1782a5b37cf15a2ebb34b83a34558bb6ef24616bd2b30591f0c9c326fe6af0",
+            ["migrations/006-compras.sql"] = "882b49270e011d3fd8bfd082587954ec0a3153848dfbf6c8cb464b9f27e69785",
             ["schema_migrations.sql"] = "3bcc3de7446105d332753e7131fadfa91827e3c5fd76d8117378196daca38d84",
         }, hashes);
         // Y son los del repositorio, no los de una compilación anterior.
@@ -83,11 +84,32 @@ public sealed class MySqlMigrationTests
     {
         await using var test = await TestDatabase.Create();
         var (_, version) = await test.Open();
-        Assert.Equal(5, version);
+        Assert.Equal(6, version);
         Assert.Equal(AllTables, await test.Tables());
         Assert.Equal((long)DefaultCategories.All.Count, await test.Scalar("SELECT COUNT(*) FROM categories"));
-        Assert.Equal([(5, "esquema inicial", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z")], await History(test));
+        Assert.Equal([(5, "esquema inicial", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z"),
+            (6, "compras", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z")], await History(test));
         Assert.Equal(["finance", "tickets"], await test.Query("SELECT name FROM app_locks ORDER BY name", reader => reader.GetString(0)));
+    }
+
+    [Fact, Trait("Categoria", TestDatabase.Category)]
+    public async Task De_5_a_6_se_conservan_los_datos_y_no_se_convierten_tickets_compartidos_en_gastos()
+    {
+        await using var test = await TestDatabase.Create();
+        var (old, version) = await test.Open(migrations: [MySqlMigrations.All[0]]);
+        Assert.Equal(5, version);
+        foreach (var sql in SyntheticRows) await old.Run(sql, [], TestContext.Current.CancellationToken);
+        var original = (await test.Tables()).Where(table => table != "schema_migrations").ToArray();
+        Assert.DoesNotContain("purchases", original);
+        var before = await Snapshot(test, original);
+        await old.DisposeAsync();
+
+        Assert.Equal(6, (await test.Open()).SchemaVersion);
+        var after = await Snapshot(test, original);
+        Assert.Equal(before.History, after.History.Take(1));
+        Assert.Equal(before.Rows, after.Rows);
+        Assert.Equal(before.Checksums, after.Checksums);
+        Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM purchases"));
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]
@@ -105,7 +127,7 @@ public sealed class MySqlMigrationTests
         {
             var clock = new FixedClock(1_793_822_400_000 + reopen);
             var (database, version) = await test.Open(clock);
-            Assert.Equal(5, version);
+            Assert.Equal(6, version);
             var after = await Snapshot(test);
             Assert.Equal(before.History, after.History);
             Assert.Equal(before.Rows, after.Rows);
@@ -130,9 +152,9 @@ public sealed class MySqlMigrationTests
     {
         await using var test = await TestDatabase.Create();
         var opened = await Task.WhenAll(test.Open(), test.Open());
-        Assert.Equal([5, 5], opened.Select(result => result.SchemaVersion));
+        Assert.Equal([6, 6], opened.Select(result => result.SchemaVersion));
         Assert.Equal((long)DefaultCategories.All.Count, await test.Scalar("SELECT COUNT(*) FROM categories"));
-        Assert.Equal(1L, await test.Scalar("SELECT COUNT(*) FROM schema_migrations"));
+        Assert.Equal(2L, await test.Scalar("SELECT COUNT(*) FROM schema_migrations"));
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]
@@ -147,7 +169,7 @@ public sealed class MySqlMigrationTests
         Assert.False(opening.IsCompleted);
         Assert.Empty(await test.Tables());
         await MySqlCommands.Query(express, null, "SELECT RELEASE_LOCK(?)", [key], reader => reader.GetValue(0), TestContext.Current.CancellationToken);
-        Assert.Equal(5, (await opening).SchemaVersion);
+        Assert.Equal(6, (await opening).SchemaVersion);
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]
@@ -185,7 +207,7 @@ public sealed class MySqlMigrationTests
         Assert.Equal(["otra_app"], await test.Tables());
     }
 
-    /// <summary>Filas inventadas en todas las tablas de la aplicación, con los casos de borde de DATA.md.</summary>
+    /// <summary>Filas inventadas en todas las tablas de la versión 5, con los casos de borde de DATA.md.</summary>
     private static readonly string[] SyntheticRows =
     [
         "DELETE FROM categories WHERE id = 'g-ocio'",
@@ -203,15 +225,15 @@ public sealed class MySqlMigrationTests
         "INSERT INTO pantry_aliases VALUES ('lidl', 'leche', 'i1', 0, 'x'), ('lidl', 'bolsa', NULL, 1, 'x')",
     ];
 
-    /// <summary>Historial completo, filas y CHECKSUM TABLE de las catorce tablas.</summary>
+    /// <summary>Historial completo, filas y CHECKSUM TABLE de las tablas que se comparan.</summary>
     private sealed record DatabaseSnapshot(
         IReadOnlyList<(int, string, string, string?)> History, IReadOnlyDictionary<string, long> Rows, IReadOnlyDictionary<string, long> Checksums);
 
-    private static async Task<DatabaseSnapshot> Snapshot(TestDatabase test)
+    private static async Task<DatabaseSnapshot> Snapshot(TestDatabase test, string[]? tables = null)
     {
         var rows = new SortedDictionary<string, long>(StringComparer.Ordinal);
         var checksums = new SortedDictionary<string, long>(StringComparer.Ordinal);
-        foreach (var table in AllTables)
+        foreach (var table in tables ?? AllTables)
         {
             rows[table] = (long)(await test.Scalar($"SELECT COUNT(*) FROM {table}"))!;
             checksums[table] = (await test.Query($"CHECKSUM TABLE {table}", reader => reader.GetInt64(1)))[0];

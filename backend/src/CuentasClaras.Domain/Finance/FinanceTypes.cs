@@ -1,5 +1,8 @@
 namespace CuentasClaras.Domain.Finance;
 
+/// <summary>Identidad del ticket privado. Solo el movimiento aporta importe, fecha y categoría.</summary>
+public sealed record Purchase(string ImportId, string SourceFingerprint, string StoreName);
+
 /// <summary>
 /// Un movimiento (shared/finance/types.ts): importe positivo en céntimos, tipo «ingreso» o «gasto» y estado «pendiente»
 /// o «realizado». Las fechas son texto AAAA-MM-DD; los instantes, el texto que mandó la web.
@@ -18,7 +21,12 @@ public sealed record Movement(
     string? OccurrenceDate,
     int? InstallmentNumber,
     string CreatedAt,
-    string UpdatedAt);
+    string UpdatedAt,
+    Purchase? Purchase = null)
+{
+    public bool CanHavePurchase() => Type == "gasto" && Status == "realizado" && PaidDate is not null
+        && RecurringId is null && OccurrenceDate is null && InstallmentNumber is null;
+}
 
 /// <summary>Un pago recurrente: la regla y las fechas de sus vencimientos eliminados, que no se vuelven a crear.</summary>
 public sealed record RecurringRule(
