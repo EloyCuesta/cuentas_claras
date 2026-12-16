@@ -437,7 +437,7 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
   await expect(page.getByRole('heading', { name: 'Octubre de 2026', level: 1 })).toBeVisible()
   let sawLoading = false
   report.volverADespensa = await measure(page, async () => {
-    await page.getByRole('link', { name: 'Compras' }).click()
+    await page.getByRole('link', { name: 'Ajustes' }).click()
     await page.getByRole('link', { name: 'Despensa compartida' }).click()
     sawLoading = await page.getByText('Cargando la despensa…').isVisible().catch(() => false)
     await expect(page.getByRole('button', { name: /^Editar Leche semidesnatada/ })).toBeVisible()

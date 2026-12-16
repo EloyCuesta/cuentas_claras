@@ -1,3 +1,5 @@
+import { DetailEditor } from './DetailEditor.tsx'
+import { fromTicket } from '../detail.ts'
 import { useRef, useState, type FormEvent } from 'react'
 import { formatDate, formatMonthYear, parseISODate } from '#shared/common/dates.ts'
 import { centsToInput, formatEuros, parseAmount } from '#shared/common/money.ts'
@@ -27,7 +29,7 @@ export function PurchaseDialog(props: Props) {
       <ConfirmPurchase {...props} draft={draft} images={images} restart={restart} />} />
 }
 
-/** Revisar la cabecera, resolver posibles coincidencias y confirmar una vez. El detalle se descarta al cerrar. */
+/** Revisar la cabecera, resolver posibles coincidencias y confirmar una vez. */
 function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
   draft: TicketDraft
   images: string[]
@@ -35,6 +37,8 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
 }) {
   const { data, today, actions } = useFinance()
   const { ticket, importId, sourceFingerprint } = draft
+  const [detail, setDetail] = useState(() => fromTicket(ticket))
+  const [headerOnly, setHeaderOnly] = useState(false)
   const [amount, setAmount] = useState(ticket.totalCents === null ? '' : centsToInput(ticket.totalCents))
   const [store, setStore] = useState(ticket.storeName)
   const [date, setDate] = useState(ticket.date ?? today)
@@ -84,7 +88,7 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
     setBusy(true)
     setError(null)
     try {
-      onSaved(await actions.confirmPurchase({ ...input, movementId: target?.id, separate }))
+      onSaved(await actions.confirmPurchase({ ...input, detail: headerOnly ? undefined : detail, movementId: target?.id, separate }))
     } catch (failure) {
       saving.current = false
       setBusy(false)
@@ -151,15 +155,12 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
               </label>
               {submitted && errors.check && <p id="buy-warning" className="field__error">{errors.check}</p>}
             </div>}
+            <label><input type="checkbox" checked={headerOnly} onChange={e => setHeaderOnly(e.target.checked)} /> Guardar solo la cabecera</label>
+            {!headerOnly && <DetailEditor detail={detail} change={setDetail} total={input.amountCents} />}
+            {ticket.issues.map((issue, i) => <p key={i} className="muted small">{issue}</p>)}
             <details className="more-options">
-              <summary>Revisar detalle del ticket ({ticket.lines.length})</summary>
+              <summary>Ver imágenes originales</summary>
               <div className="stack stack--tight">
-                <p>Solo se registra el total. Los productos y las imágenes no se guardan.</p>
-                {ticket.issues.map((issue, i) => <p key={i} className="muted small">{issue}</p>)}
-                {ticket.lines.map(l => <p key={l.position}>{l.rawName} · {l.amountCents === null ? 'Sin importe' : formatEuros(l.amountCents)}
-                  {l.discountCents > 0 && ' − ' + formatEuros(l.discountCents)}{l.flags.length > 0 && ' · Por revisar'}</p>)}
-                {ticket.adjustments.map(a => <p key={a.id}>{a.label} · {a.amountCents === null ? 'Sin importe' : formatEuros(a.amountCents)}
-                  {a.needsReview && ' · Por revisar'}</p>)}
                 {images.map((url, i) => <img className="purchase-photo" src={url} alt={`Ticket, imagen ${i + 1}`} key={url} />)}
               </div>
             </details>

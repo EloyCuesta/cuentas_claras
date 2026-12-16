@@ -1,3 +1,4 @@
+import { ProductHistory } from '../components/ProductHistory.tsx'
 import { useState } from 'react'
 import { formatMonthYear, isInMonth, parseISODate } from '#shared/common/dates.ts'
 import { formatEuros } from '#shared/common/money.ts'
@@ -14,7 +15,8 @@ import { FOOD } from '../purchases.ts'
 import { BudgetEditor } from './BudgetsPage.tsx'
 
 /** El presupuesto y el historial leen los mismos movimientos. Lo pendiente se muestra aparte. */
-export function PurchasesPage({ month, years, onMonthChange, categoryId, onCategoryChange, onScan, onEdit, notice }: {
+export function PurchasesPage({ products, month, years, onMonthChange, categoryId, onCategoryChange, onScan, onEdit, notice }: {
+  products: boolean
   month: YearMonth
   years: number[]
   onMonthChange: (month: YearMonth) => void
@@ -36,10 +38,10 @@ export function PurchasesPage({ month, years, onMonthChange, categoryId, onCateg
   return (
     <div className="page purchases">
       <header className="page-header">
-        <h1 className="page-title" tabIndex={-1}>Compras</h1>
+        <h1 className="page-title" tabIndex={-1}>{products ? 'Productos' : 'Compras'}</h1>
         <button type="button" className="btn btn--primary" onClick={onScan}><Icon name="upload" />Escanear ticket</button>
       </header>
-      <section className="sheet stack" aria-label="Presupuesto de compras">
+      {!products && <section className="sheet stack" aria-label="Presupuesto de compras">
         <div className="page-header">
           <select className="select select--compact" aria-label="Presupuesto por categoría" value={line?.category.id ?? ''}
             onChange={e => { setEditing(''); onCategoryChange(e.target.value) }}>
@@ -63,14 +65,18 @@ export function PurchasesPage({ month, years, onMonthChange, categoryId, onCateg
           </div>}
           {editing === line.category.id && <BudgetEditor line={line} onDone={() => setEditing('')} />}
         </> : <p>Elige una categoría de gasto o <a href="#ajustes">créala en Ajustes</a>.</p>}
-      </section>
+      </section>}
       <div className="page-header">
-        <h2 className="section-title">Historial de compras</h2>
-        <a href="#despensa">Despensa compartida</a>
+        <h2 className="section-title">{products ? 'Historial de precios' : 'Tickets y cantidades'}</h2>
+        {products ? <a href="#compras">Volver a Compras</a> : <a className="btn" href="#productos">Productos</a>}
       </div>
+      <ProductHistory products={products} onEdit={onEdit} />
+      {!products && <>
+      <h2 className="section-title">Movimientos de {name}</h2>
       {history.length ? <MovementList movements={history} today={today} categories={map}
         rules={new Map(data.recurring.map(r => [r.id, r]))} onEdit={onEdit} onPay={onEdit} />
         : <p className="muted">Sin compras en {name}. Aquí verás los tickets y los gastos pagados a mano.</p>}
+      </>}
     </div>
   )
 }

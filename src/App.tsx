@@ -38,7 +38,7 @@ const NAV: { route: Route; label: string; icon: IconName; desktopOnly?: boolean 
 ]
 
 /** La plantilla anual vive dentro de «Resumen» (se cambia con Mes | Año), sin entrada propia en el menú. */
-const navRouteOf = (route: Route): Route => route === 'despensa' ? 'compras' : route === 'anual' ? 'resumen' : route
+const navRouteOf = (route: Route): Route => route === 'productos' || route === 'despensa' ? 'compras' : route === 'anual' ? 'resumen' : route
 
 /** En el móvil, la pestaña que se resalta para una sección sin pestaña propia. */
 const mobileNavRouteOf = (route: Route): Route => (route === 'presupuestos' ? 'resumen' : navRouteOf(route))
@@ -84,7 +84,7 @@ export default function App() {
   // Al cambiar de sección: título de la pestaña, scroll arriba y foco en el título (lectores de pantalla).
   useLayoutEffect(() => {
     if (route !== 'resumen' && route !== 'anual') origin.current = null
-    const label = route === 'despensa' ? 'Despensa' : route === 'anual' ? 'Año' : (NAV.find((item) => item.route === route)?.label ?? 'Resumen')
+    const label = route === 'productos' ? 'Productos' : route === 'despensa' ? 'Despensa' : route === 'anual' ? 'Año' : (NAV.find((item) => item.route === route)?.label ?? 'Resumen')
     document.title = `${label} — Cuentas claras`
     if (firstRender.current) {
       firstRender.current = false
@@ -132,8 +132,9 @@ export default function App() {
 
   let page
   switch (route) {
+    case 'productos':
     case 'compras':
-      page = <PurchasesPage month={month} years={years} categoryId={purchaseCategory} onScan={scan} notice={notice}
+      page = <PurchasesPage products={route === 'productos'} month={month} years={years} categoryId={purchaseCategory} onScan={scan} notice={notice}
         onMonthChange={value => { setNotice(''); setMonth(value) }}
         onCategoryChange={id => { setNotice(''); setPurchaseCategory(id) }}
         onEdit={movement => { setNotice(''); openEdit(movement) }} />

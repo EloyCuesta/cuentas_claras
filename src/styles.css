@@ -2682,6 +2682,10 @@ button, a, summary, .segmented__option, .ticket-pick {
   gap: 12px;
 }
 
+.receipt { overflow-wrap: anywhere; }
+.receipt label { min-width: 0; }
+.receipt summary { padding-block: 10px; cursor: pointer; }
+.receipt .purchase-fields { align-items: end; padding-block: 8px; }
 .purchase-photo { max-width: 100%; }
 .purchase-impact { border-block: 1px dashed var(--rule-strong); padding-block: 10px; overflow-wrap: anywhere; }
 .purchase-total, .purchases .budget__numbers strong { font-size: var(--step-3); font-variant-numeric: tabular-nums; }

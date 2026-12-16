@@ -19,6 +19,7 @@ export function SettingsPage() {
         <h1 className="page-title" tabIndex={-1}>
           Ajustes
         </h1>
+        <a href="#despensa">Despensa compartida</a>
       </header>
       <div className="settings-grid">
         <BackupPanel />

@@ -166,6 +166,7 @@ test('sin sesión no hay vista previa ni registro y perderla descarta el borrado
   await page.request.post('/api/auth/logout')
   await confirm(page)
   await expect(page.getByRole('heading', { name: 'Despensa', level: 1 })).toBeVisible()
+  expect((await page.request.put('/api/compras/x', { data: {} })).status()).toBe(401)
   for (const path of ['/api/compras/leer', '/api/compras']) {
     expect((await page.request.post(path, { data: { texto: text } })).status()).toBe(401)
   }
@@ -182,7 +183,7 @@ test('un total dudoso exige comprobarlo y sin Supermercado se elige la categorí
   await page.getByRole('button', { name: 'Confirmar compra' }).click()
   await expect(page.getByRole('checkbox', { name: /He comprobado/ })).toBeFocused()
   expect((await accounts(page)).movements).toEqual([])
-  await page.getByText(/Revisar detalle del ticket/).click()
+  await page.getByText(/Revisar detalle del ticket/).waitFor()
   await expect(page.getByText(/PAN BARRA.*15,00/)).toBeVisible()
   await confirm(page)
   await expect(page.getByText(/Compra registrada/)).toBeVisible()
