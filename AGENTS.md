@@ -103,10 +103,17 @@ Las pruebas de .NET y los e2e necesitan MySQL en marcha y las `CUENTAS_DB_*` de 
 - Las reglas de arquitectura se cumplen (las comprueba `tests/architecture.test.ts`).
 - Cada zona tiene su AGENTS.md al día, con su CLAUDE.md al lado, y `tests/docs.test.ts` pasa.
 - Sin dependencias nuevas, sin cambios de comportamiento ni de textos de la interfaz que no se hayan pedido, y sin datos reales.
-- Un resumen de lo que ha cambiado, lo que no, los errores encontrados y lo que no se ha podido comprobar.
+- La documentación afectada está al día en la misma tarea (ver «Mantener la documentación»). Si queda documentación desactualizada, la tarea no está terminada.
+- Un resumen de lo que ha cambiado, lo que no, los errores encontrados, lo que no se ha podido comprobar y qué documentación se ha cambiado (o por qué no hacía falta cambiar ninguna).
 
 ## Mantener la documentación
-- Cada explicación vive en un solo sitio; los demás enlazan.
+- Antes de implementar, identifica la documentación afectada (la tabla de abajo). Actualízala en la misma tarea y quita lo que deje de ser cierto.
+- Pon al día el estado si la tarea lo tiene: PRODUCTO.md y el plan o registro que la lleve (`docs/compras.md`, `docs/migration/STATUS.md`…).
+- Las decisiones de diseño, con su porqué, van a `docs/decisiones.md`. El historial se conserva y no se reescribe.
+- Antes de terminar, comprueba que lo escrito coincide con el código.
+- Cada explicación vive en un solo sitio; los demás enlazan. No crees un documento si ya hay uno adecuado ni reescribas uno entero para cambiar una parte.
+- Lee solo el contexto que necesita la tarea (la tabla «Si vas a tocar… lee…») y mantén breves las instrucciones permanentes.
+- Estas reglas valen también para los subagentes. Quien delega lo recuerda en el encargo.
 - Las rutas entre comillas invertidas deben existir: `tests/docs.test.ts` lo comprueba. Si citas algo que ya no existe, escríbelo sin comillas invertidas.
 
 | Si cambias… | Actualiza |
