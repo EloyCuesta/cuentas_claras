@@ -2735,9 +2735,31 @@ button, a, summary, .segmented__option, .ticket-pick {
 .products__price { text-align: right; font-variant-numeric: tabular-nums; }
 .products__meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
+/* Precios (PRO-04): «Comparar precios» plegado en cada producto y la «Cesta fija» de la página. */
+.prices { margin-top: 8px; border-top: 1px dashed var(--rule); padding-top: 8px; }
+.prices > summary { cursor: pointer; font-weight: 700; }
+.prices__body { display: grid; gap: 12px; margin-top: 8px; }
+.prices__list { list-style: none; margin: 0; padding: 0; }
+.prices__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.prices__row + .prices__row { border-top: 1px solid var(--rule); }
+.prices__where { display: grid; gap: 2px; }
+.prices__unit, .prices__change { text-align: right; font-variant-numeric: tabular-nums; }
+.prices__note { margin: 0; }
+.basket__periods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px 12px; }
+.basket__totals { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+.basket__totals > div { display: grid; gap: 2px; }
+.basket__totals strong { font-size: var(--step-1); font-variant-numeric: tabular-nums; }
+
 @media (max-width: 480px) {
   .products .sheet { padding: 14px; }
-  .products__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .products__row, .prices__row { grid-template-columns: minmax(0, 1fr) auto; }
 }
 
 @media (max-width: 480px) {

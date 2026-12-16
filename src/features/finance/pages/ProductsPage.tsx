@@ -5,11 +5,14 @@ import {
   filterObservations, filteredSubtotalCents, groupProducts, productObservations, similarProducts, ticketsTotalCents,
   type ProductFilter, type ProductGroup, type ProductObservation,
 } from '#shared/finance/products.ts'
+import { generalAdjustments } from '#shared/finance/prices.ts'
 import { describeQuantity } from '#shared/finance/purchaseDetail.ts'
 import { describeStorageError } from '../../../api/storageErrors.ts'
 import { EmptyState } from '../../../ui/EmptyState.tsx'
 import { Icon } from '../../../ui/Icon.tsx'
 import { useToast } from '../../../ui/toastContext.ts'
+import { FixedBasket } from '../components/FixedBasket.tsx'
+import { PriceComparison } from '../components/PriceComparison.tsx'
 import { PurchasesSwitch } from '../components/PurchasesSwitch.tsx'
 import { useFinance } from '../financeContext.ts'
 
@@ -27,6 +30,9 @@ const refs = (list: readonly ProductObservation[]) =>
  * - Las acciones usan todas las líneas del producto, no solo las filtradas: «Es el mismo producto» pone como alias el
  *   nombre del primero del par en las líneas del segundo; «Separar» quita los alias del grupo. Las dos van por
  *   `renameProduct`, todo o nada. Ante un 409 FinanceProvider relee y se puede repetir con las revisiones nuevas.
+ * - Precios (PRO-04): cada producto pliega «Comparar precios» (PriceComparison) con sus líneas filtradas; la «Cesta
+ *   fija» (FixedBasket) usa los filtros de producto y supermercado y elige sus propios periodos. Los cupones y otros
+ *   ajustes del ticket no se reparten: van en «Ajustes sin asignar a un producto».
  */
 export function ProductsPage() {
   const { data, actions } = useFinance()
@@ -43,6 +49,10 @@ export function ProductsPage() {
   const years = useMemo(() => [...new Set(all.map(o => Number(o.paidDate.slice(0, 4))))].sort((a, b) => b - a), [all])
   const filtered = useMemo(() => filterObservations(all, deferred), [all, deferred])
   const groups = useMemo(() => groupProducts(filtered), [filtered])
+  const forBasket = useMemo(() => filterObservations(all, { ...deferred, year: null, month: null }), [all, deferred])
+  const adjustments = useMemo(() => generalAdjustments(data.movements, filtered), [data.movements, filtered])
+  const adjustmentsCents = adjustments.reduce((sum, a) => sum + (a.amountCents ?? 0), 0)
+  const nameOf = (key: string) => byKey.get(key)?.name ?? key
   const update = (patch: Partial<ProductFilter>) => setFilter(f => ({ ...f, ...patch }))
   const active = filter.text !== '' || filter.store !== null || filter.year !== null || filter.month !== null
 
@@ -144,6 +154,30 @@ export function ProductsPage() {
           </section>
         )}
 
+        {adjustments.length > 0 && (
+          <section className="sheet stack" aria-labelledby="products-adjustments-title">
+            <div className="section-head">
+              <h2 id="products-adjustments-title" className="section-title">Ajustes sin asignar a un producto</h2>
+              <strong className="products__price">{formatEuros(adjustmentsCents)}</strong>
+            </div>
+            <p className="muted small">Cupones y otros ajustes de estos tickets: no se reparten entre los productos ni
+              cambian sus precios.</p>
+            <ul className="products__history">
+              {adjustments.map((a, i) => (
+                <li key={`${a.movementId}-${i}`} className="products__row">
+                  <span>{formatDate(a.paidDate)}</span>
+                  <span>{a.storeName}</span>
+                  <span>{a.label}</span>
+                  <span className="products__price">{a.amountCents === null ? 'Sin importe' : formatEuros(a.amountCents)}</span>
+                  {a.needsReview && <span className="products__meta"><span className="chip chip--warn">Por revisar</span></span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <FixedBasket observations={forBasket} nameOf={nameOf} />
+
         {groups.length === 0 ? (
           <p className="muted">Ningún artículo coincide con los filtros.</p>
         ) : (
@@ -185,6 +219,7 @@ export function ProductsPage() {
                         </li>
                       ))}
                     </ul>
+                    <PriceComparison id={`prices-${encodeURIComponent(group.key)}`} observations={group.observations} />
                   </section>
                 </li>
               )
