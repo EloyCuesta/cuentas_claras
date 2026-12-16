@@ -42,6 +42,17 @@ describe('copia de seguridad JSON', () => {
     if (old.ok) expect(old.data.movements[0]).not.toHaveProperty('purchase')
   })
 
+  it('conserva cantidades y descuentos privados y rechaza formatos imposibles', () => {
+    const data = sampleData()
+    const line = { rawName: 'Arroz', quantity: 2, content: 500, unit: 'g' as const, alias: null,
+      unitPriceCents: 225, amountCents: 450, discountCents: 50, needsReview: false }
+    data.movements[0].purchase = { importId: 'ticket', sourceFingerprint: 'ab'.repeat(32), storeName: 'A',
+      detail: { lines: [line], adjustments: [] }, revision: 1 }
+    expect(parseBackup(serializeBackup(data, NOW))).toMatchObject({ ok: true, data })
+    line.quantity = -1
+    expect(parseBackup(serializeBackup(data, NOW)).ok).toBe(false)
+  })
+
   it('exportar y restaurar conserva exactamente los datos', () => {
     const data = sampleData()
     const result = parseBackup(serializeBackup(data, NOW))

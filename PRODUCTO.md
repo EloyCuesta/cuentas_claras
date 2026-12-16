@@ -9,6 +9,7 @@ Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los 
 - **Una persona y su casa** (decisión). Una instalación en un ordenador de casa, usada desde ese ordenador y desde los móviles por la wifi. Un solo código de acceso para las cuentas; sin usuarios ni permisos por persona.
 - **Las cuentas** responden de un vistazo: cuánto entra y sale este mes, en qué se va, qué pagos quedan, cuánto quedará después de lo previsto y cómo va el año (hecho).
 - **Compras** (hecho). Con el código puedes confirmar el total del ticket y ver cuánto queda de Alimentación en el mes de pago. El [recorrido probado](docs/compras.md#comprobaciones-y-registro) incluye compras a mano y con ticket.
+- **Productos** (decisión pendiente de implementación). Al confirmar en Compras se guardarán los artículos y cantidades para comparar el mismo producto por supermercado, mes y año. [Segunda fase de Compras](docs/compras.md#productos-y-precios).
 - **La despensa** la usa cualquiera de casa, sin el código: qué hay, qué se está acabando (con los tickets), el repaso de la semana y la lista de la compra para WhatsApp (hecho).
 - **Fácil y rápida en el móvil** (decisión, medida en UX-00 a UX-07 de [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)): apuntar un gasto con una categoría habitual en 3 toques más el importe y el concepto, + / − del producto a la vista, y nada de esperas innecesarias.
 
@@ -57,7 +58,7 @@ Decisiones escritas en el [README](README.md) («Límites de esta versión») y 
 - **Tickets reales.** La lectura está medida con tickets sintéticos con el formato de Lidl Plus y con una captura real; la fila «real-N» del banco falta (PERSONA, en [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)). Hasta medirla no se sabe si con tickets reales también queda 0 mal sin marcar, ni si las dos relecturas de la banda podrían votar solas (`docs/decisiones.md`, FIX-02).
 - **Otras tiendas.** La lectura está afinada para Lidl; que las demás se lean «con reglas generales» de forma útil no está medido.
 - **Datos antiguos del navegador.** Retirar la migración desde IndexedDB depende de que ningún navegador de casa conserve datos sin pasar (`docs/decisiones.md`, «Pendiente»).
-- **Propuestas para Compras.** Queda por validar si ayudan las comparaciones de precios por unidad, el análisis por productos, las previsiones de compra o los recorridos para otros sectores. No forman parte del [alcance aprobado](docs/compras.md#criterios-para-implementar).
+- **Propuestas para Compras.** Queda por validar si ayudan las previsiones de compra o los recorridos para otros sectores.
 
 ## Decisiones pendientes de la persona
 

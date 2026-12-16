@@ -1,6 +1,6 @@
 import type { ISODate } from '#shared/common/types.ts'
 import type { MetaKey } from '#shared/finance/meta.ts'
-import type { Category, FinanceData, Movement, Purchase, RecurringRule, SaveRecurringOptions } from '#shared/finance/types.ts'
+import type { Category, FinanceData, Movement, PurchaseDetail, Purchase, RecurringRule, SaveRecurringOptions } from '#shared/finance/types.ts'
 
 /** La lectura y la decisión se vuelven a enviar sin cambios al reintentar. */
 export interface PurchaseInput extends Purchase {
@@ -18,7 +18,14 @@ export interface PurchaseResult {
 }
 
 /** Solo para el servidor con sesión. La migración de IndexedDB no registra compras. */
+export interface PurchaseUpdate {
+  importId: string
+  revision: number
+  detail: PurchaseDetail
+}
+
 export interface PurchaseRepository {
+  updatePurchase(id: string, input: PurchaseUpdate): Promise<Movement>
   confirmPurchase(input: PurchaseInput): Promise<PurchaseResult>
 }
 
