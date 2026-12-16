@@ -39,83 +39,87 @@
   --radius-m: 8px;
   --radius-l: 16px;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
-  --today: #e8b54a;
-  --on-today: #231c27;
+  /* Amarillo subrayador: solo para Hoy */
+  --today: #f7c21a;
+  --on-today: #141414;
   --focus: #0b57d0;
-  --veil: rgb(25 13 24 / .55);
+  --veil: rgb(20 20 20 / .55);
   --tabbar-height: 60px;
 
-  /* Papel y tinta (modo claro) */
-  --paper: #f4f1ea;
-  --sheet: #fffdf8;
-  --sheet-2: #f7f3ee;
-  --ink: #231c27;
-  --ink-2: #4b4150;
-  --pencil: #625768;
-  --rule: #cbbfb0;
-  --rule-strong: #837684;
+  /* Ticket: papel neutro, hoja blanca y tinta negra (modo claro) */
+  --paper: #f0f0ee;
+  --sheet: #ffffff;
+  --sheet-2: #f6f6f4;
+  --ink: #141414;
+  --ink-2: #3d3d3b;
+  --pencil: #5c5c59;
+  --rule: #d5d5d1;
+  --rule-strong: #737371;
 
-  /* Ciruela: acciones, enlaces y barras de lo pagado */
-  --accent: #6e2b5f;
-  --accent-hover: #56204b;
-  --on-accent: #fffdf8;
-  --accent-soft: #f3e4ef;
-  --bar-paid: #6e2b5f;
-  --bar-pending: #a47b98;
+  /* Azul de bolígrafo: acciones y enlaces. La acción no pinta datos (tests/contraste.test.ts). */
+  --accent: #1f47b0;
+  --accent-hover: #173a93;
+  --on-accent: #ffffff;
+  --accent-soft: #e4eaf8;
 
-  /* Gráfico del año: ingresos (grafito) y gastos (ciruela), con su tono claro para lo pendiente */
-  --bar-income: #776d7b;
-  --bar-income-pending: #8b818c;
-  --bar-expense: #6e2b5f;
-  --bar-expense-pending: #a47b98;
+  /* Barras y medidores: lo pagado y los gastos en tinta, los ingresos en verde (con contorno) y lo pendiente
+   * en un tono más claro con su rayado. Lo pendiente llega a 3:1 sobre la hoja. */
+  --bar-paid: #1e1e1d;
+  --bar-pending: #858581;
+  --bar-income: #2b7a4b;
+  --bar-income-pending: #5f9a74;
+  --bar-expense: #1e1e1d;
+  --bar-expense-pending: #858581;
 
   /* Significado */
-  --positive: #4b4150;
-  --negative: #a8251c;
-  --on-negative: #fffdf8;
-  --negative-soft: #fdecea;
-  --warning-ink: #8a4b00;
-  --warning-soft: #fff4e5;
+  --positive: #3d3d3b;
+  --negative: #b3211a;
+  --on-negative: #ffffff;
+  --negative-soft: #fbe4e1;
+  --warning-ink: #8a4d00;
+  --warning-soft: #fdefd2;
 
   /* Resaltado sobre la foto del ticket: igual en claro y en oscuro, porque la foto no cambia */
   --highlight-line: #aa5d00;
   --highlight-fill: rgb(255 201 77 / 0.33);
 
-  --shadow-raised: 0 1px 2px rgb(35 28 39 / 0.08), 0 8px 24px rgb(35 28 39 / 0.08);
-  --shadow-dialog: 0 24px 64px rgb(35 28 39 / 0.24);
+  --shadow-raised: 0 1px 2px rgb(20 20 20 / 0.08), 0 8px 24px rgb(20 20 20 / 0.08);
+  --shadow-dialog: 0 24px 64px rgb(20 20 20 / 0.24);
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --on-today: #121212;
     --focus: #8ab4ff;
-    --paper: #161218;
-    --sheet: #211b24;
-    --sheet-2: #302934;
-    --ink: #f3edf1;
-    --ink-2: #d3c8d0;
-    --pencil: #afa3b0;
-    --rule: #4a3f4d;
-    --rule-strong: #8d8092;
+    --veil: rgb(0 0 0 / .6);
+    --paper: #121212;
+    --sheet: #1c1c1c;
+    --sheet-2: #282827;
+    --ink: #f2f2f0;
+    --ink-2: #cfcfcb;
+    --pencil: #a6a6a2;
+    --rule: #3a3a38;
+    --rule-strong: #878783;
 
-    --accent: #e7aad6;
-    --accent-hover: #f9c9ed;
-    --on-accent: #161218;
-    --accent-soft: #462a40;
-    --bar-paid: #e7aad6;
-    --bar-pending: #ae82a4;
-    --bar-income: #9e929f;
-    --bar-income-pending: #897f89;
-    --bar-expense: #e7aad6;
-    --bar-expense-pending: #ae82a4;
+    --accent: #86aef2;
+    --accent-hover: #a8c5f7;
+    --on-accent: #121212;
+    --accent-soft: #1e2b44;
+    --bar-paid: #e6e6e2;
+    --bar-pending: #6a6a66;
+    --bar-income: #6fcd8f;
+    --bar-income-pending: #3d7552;
+    --bar-expense: #e6e6e2;
+    --bar-expense-pending: #6a6a66;
 
-    --positive: #f3edf1;
-    --negative: #ff9a8f;
-    --on-negative: #1a0f0e;
-    --negative-soft: #3a1714;
-    --warning-ink: #ffc27a;
-    --warning-soft: #3a2a10;
+    --positive: #f2f2f0;
+    --negative: #ff8a80;
+    --on-negative: #121212;
+    --negative-soft: #3b1a18;
+    --warning-ink: #efb65f;
+    --warning-soft: #3a2a12;
 
     --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.3);
     --shadow-dialog: 0 24px 64px rgb(0 0 0 / 0.55);

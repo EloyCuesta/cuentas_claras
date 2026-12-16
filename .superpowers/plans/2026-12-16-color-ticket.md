@@ -33,7 +33,7 @@
 
 ---
 
-### Tarea 1: Tokens de la paleta Ticket y test de contraste
+### Task 1: Tokens de la paleta Ticket y test de contraste
 
 **Archivos:**
 - Crear: `src/styles.test.ts`
@@ -56,7 +56,7 @@
 - [ ] **Paso 7: `npm run check`** → verde.
 - [ ] **Paso 8: commit** «Cambia la paleta a Ticket: tinta negra y azul para acciones».
 
-### Tarea 2: Color fuera del CSS e iconos
+### Task 2: Color fuera del CSS e iconos
 
 **Archivos:**
 - Modificar: `index.html:10-11` (theme-color #f0f0ee y #121212), `public/manifest.webmanifest:9-10` (background #f0f0ee, theme #1f47b0), `public/favicon.svg` (relleno #1f47b0)
@@ -67,7 +67,7 @@
 - [ ] **Paso 3: comprobar.** Mirar los cuatro PNG (tamaño en píxeles exacto y aspecto) y que `e2e/app.spec.ts` (abre `/favicon.svg`) sigue sirviendo el SVG. `npm run check` → verde.
 - [ ] **Paso 4: commit** «Lleva la paleta Ticket al icono y al color del navegador».
 
-### Tarea 3: Respuesta al pulsar «Tinta» y ocupado con el ojal
+### Task 3: Respuesta al pulsar «Tinta» y ocupado con el ojal
 
 **Archivos:**
 - Modificar: `src/styles.css` sección 2 (243-268: pulsación y movimiento reducido), sección 4 (`.btn` 655-800: hovers, ocupado, principal y `.fab`), `.nav__link:hover` (457), `.period-switch__link:hover` (1603), `.icon-btn:hover` y `--danger` (777-790)
@@ -94,7 +94,7 @@
 - [ ] **Paso 7: `npm run check`** → verde.
 - [ ] **Paso 8: commit** «Cambia la respuesta al pulsar: tinte, hundimiento y ojal que gira».
 
-### Tarea 4: Verificación final
+### Task 4: Verificación final
 
 - [ ] **Paso 1:** `npm run check` y `CUENTAS_E2E_CHANNEL=chrome npm run test:e2e` (MySQL 8.4 de ensayo en el 3307) → verde, con al menos los tests de antes más los nuevos.
 - [ ] **Paso 2: capturas.** `CUENTAS_MEDIDAS_DIR=.medidas-interfaz/color-despues npx playwright test --config playwright.dotnet.config.ts e2e/medidas-interfaz.spec.ts` en claro, y repasarlas: Resumen, Año, Movimientos, Despensa, un diálogo y un aviso; en oscuro con `colorScheme: 'dark'` si la spec lo permite (si no, una captura a mano de las mismas pantallas). Buscar etiquetas sin fondo (Review Focus 2) y textos con poco contraste.
