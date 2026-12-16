@@ -24,9 +24,20 @@ export interface PurchaseUpdate {
   detail: PurchaseDetail
 }
 
+/**
+ * Agrupar o separar productos (POST /api/compras/alias): pone `alias` (null lo quita) en esas líneas de varias compras a la
+ * vez, con la revisión que se leyó de cada una. `position` es el índice (desde 0) de la línea en `detail.lines`.
+ */
+export interface ProductRename {
+  alias: string | null
+  lines: { movementId: string; revision: number; position: number }[]
+}
+
 /** Solo para el servidor con sesión. La migración de IndexedDB no registra compras. */
 export interface PurchaseRepository {
   updatePurchase(id: string, input: PurchaseUpdate): Promise<Movement>
+  /** Devuelve las compras cambiadas, cada una con su revisión nueva. */
+  renameProduct(input: ProductRename): Promise<Movement[]>
   confirmPurchase(input: PurchaseInput): Promise<PurchaseResult>
 }
 

@@ -275,4 +275,208 @@ public sealed class PurchaseHttpTests
         Assert.Equal("created", (await api.Data("POST", Path, WithDetail(Ticket(), Detail()))).GetProperty("result").GetString());
         Assert.Equal(2L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
     }
+
+    // PUT /api/compras/:id y POST /api/compras/alias (PRO-01 y PRO-03).
+
+    private const string Changed = "Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.";
+
+    /// <summary>Confirma una compra con detalle y devuelve el id de su gasto.</summary>
+    private static async Task<string> Confirmed(TestApi api, Dictionary<string, object?> ticket, string first = "LECHE ENTERA 1L") =>
+        (await api.Data("POST", Path, WithDetail(ticket, Detail(first)))).GetProperty("movementId").GetString()!;
+
+    private static object Update(int revision, object detail, string import = "lectura") => new { importId = import, revision, detail };
+
+    private static object Line(string movementId, int revision, int position) => new { movementId, revision, position };
+
+    private static async Task<JsonElement> Stored(TestApi api, string id) =>
+        (await Movements(api)).Single(m => m.GetProperty("id").GetString() == id);
+
+    private static JsonElement Lines(JsonElement movement) => movement.GetProperty("purchase").GetProperty("detail").GetProperty("lines");
+
+    private static int Revision(JsonElement movement) => movement.GetProperty("purchase").GetProperty("revision").GetInt32();
+
+    [Fact]
+    public async Task Revisar_el_detalle_sube_la_revision_y_no_toca_el_gasto()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var id = await Confirmed(api, Ticket());
+        var before = await Stored(api, id);
+        var updated = await api.Data("PUT", $"{Path}/{id}", Update(0, Detail("LECHE SEMI 1L")));
+        var after = await Stored(api, id);
+        Assert.True(JsonElement.DeepEquals(after, updated), updated.ToString());
+        Assert.Equal(1, Revision(after));
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(Detail("LECHE SEMI 1L")), after.GetProperty("purchase").GetProperty("detail")));
+        // El gasto no cambia: ni importe, ni fecha, ni categoría, ni concepto, ni la fecha de modificación.
+        foreach (var key in new[] { "amountCents", "paidDate", "categoryId", "concept", "notes", "status", "updatedAt" })
+            Assert.True(JsonElement.DeepEquals(before.GetProperty(key), after.GetProperty(key)), key);
+        // Un detalle vacío deja la compra sin líneas («solo la cabecera») y también sube la revisión.
+        var empty = await api.Data("PUT", $"{Path}/{id}", Update(1, new { lines = Array.Empty<object>(), adjustments = Array.Empty<object>() }));
+        Assert.Equal(2, Revision(empty));
+        Assert.False(empty.GetProperty("purchase").TryGetProperty("detail", out _));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchase_adjustments"));
+        Assert.Equal(5251, (await Stored(api, id)).GetProperty("amountCents").GetInt64());
+    }
+
+    [Fact]
+    public async Task Una_revision_antigua_da_409_y_no_cambia_nada()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        await using var other = await Start(database);
+        var id = await Confirmed(api, Ticket());
+        // Dos móviles guardan a la vez con la revisión 0: solo pasa uno.
+        var results = await Task.WhenAll(
+            api.Call("PUT", $"{Path}/{id}", Update(0, Detail("DESDE UNO"))),
+            other.Call("PUT", $"{Path}/{id}", Update(0, Detail("DESDE OTRO"))));
+        Assert.Equal([200, 409], results.Select(r => r.Status).Order());
+        var loser = results.Single(r => r.Status == 409).Body;
+        Assert.Equal("CONFLICT", loser.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(Changed, loser.GetProperty("error").GetProperty("message").GetString());
+        var winner = results.Single(r => r.Status == 200).Body.GetProperty("data");
+        var stored = await Stored(api, id);
+        Assert.True(JsonElement.DeepEquals(stored, winner), stored.ToString());
+        Assert.Equal(1, Revision(stored));
+        // Repetir con la revisión vieja tampoco cambia nada.
+        await api.Fails("PUT", $"{Path}/{id}", Update(0, Detail("TARDE")), 409, "CONFLICT", Changed);
+        await api.Fails("PUT", $"{Path}/{id}", Update(2, Detail("FUTURO")), 409, "CONFLICT", Changed);
+        Assert.True(JsonElement.DeepEquals(stored, await Stored(api, id)));
+    }
+
+    [Fact]
+    public async Task Revisar_un_gasto_sin_compra_da_404()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        await api.Data("PUT", "/api/movements/manual", new
+        {
+            id = "manual", concept = "Compra de casa", categoryId = Category, amountCents = 5251, paidDate = Date,
+            type = "gasto", status = "realizado", notes = "", createdAt = "antes", updatedAt = "antes",
+        });
+        Assert.Equal(404, (await api.Call("PUT", $"{Path}/manual", Update(0, Detail()))).Status);
+        Assert.Equal(404, (await api.Call("PUT", $"{Path}/no-existe", Update(0, Detail()))).Status);
+        Assert.False((await Stored(api, "manual")).TryGetProperty("purchase", out _));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+    }
+
+    [Fact]
+    public async Task Revisar_con_otro_importId_da_409()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var id = await Confirmed(api, Ticket());
+        var before = await Stored(api, id);
+        await api.Fails("PUT", $"{Path}/{id}", Update(0, Detail("OTRA"), "otra-lectura"), 409, "CONFLICT", Changed);
+        Assert.True(JsonElement.DeepEquals(before, await Stored(api, id)));
+    }
+
+    [Fact]
+    public async Task Revisar_con_un_cuerpo_no_valido_da_400_y_no_cambia_nada()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var id = await Confirmed(api, Ticket());
+        var before = await Stored(api, id);
+        var negative = new { lines = new object[] { new { rawName = "X", alias = (string?)null, quantity = -1, unit = "ud", content = (double?)null,
+            unitPriceCents = (long?)null, amountCents = 1, discountCents = 0, needsReview = false } }, adjustments = Array.Empty<object>() };
+        await api.Fails("PUT", $"{Path}/{id}", Update(0, negative), 400, "VALIDATION", "La compra · artículo 1: cantidad no válida.");
+        await api.Fails("PUT", $"{Path}/{id}", new { importId = "lectura", revision = 0 }, 400, "VALIDATION", "La compra: detalle de compra no válido.");
+        Assert.Equal(400, (await api.Call("PUT", $"{Path}/{id}", new { importId = "lectura", revision = -1, detail = Detail() })).Status);
+        Assert.Equal(400, (await api.Call("PUT", $"{Path}/{id}", new { importId = "lectura", revision = 0.5, detail = Detail() })).Status);
+        Assert.Equal(400, (await api.Call("PUT", $"{Path}/{id}", new { importId = "", revision = 0, detail = Detail() })).Status);
+        Assert.Equal(400, (await api.Call("PUT", $"{Path}/{id}", "[]")).Status);
+        Assert.True(JsonElement.DeepEquals(before, await Stored(api, id)));
+    }
+
+    [Fact]
+    public async Task Agrupar_lineas_de_dos_compras_pone_el_alias_en_ambas_y_sube_sus_revisiones()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var first = await Confirmed(api, Ticket());
+        var second = await Confirmed(api, Ticket("otra", 'b', separate: true), "OTRA LECHE");
+        var result = await api.Data("POST", $"{Path}/alias", new { alias = "Plátano", lines = new[] { Line(second, 0, 1), Line(first, 0, 1) } });
+        var returned = result.GetProperty("movements").EnumerateArray().ToArray();
+        Assert.Equal(2, returned.Length);
+        foreach (var id in new[] { first, second })
+        {
+            var stored = await Stored(api, id);
+            Assert.True(JsonElement.DeepEquals(stored, returned.Single(m => m.GetProperty("id").GetString() == id)), stored.ToString());
+            Assert.Equal(1, Revision(stored));
+            Assert.Equal("Plátano", Lines(stored)[1].GetProperty("alias").GetString());
+            // Las demás líneas no cambian.
+            Assert.Equal("Leche", Lines(stored)[0].GetProperty("alias").GetString());
+            Assert.Equal(5251, stored.GetProperty("amountCents").GetInt64());
+        }
+        // Separar: quitar el alias de una sola línea solo cambia esa compra.
+        await api.Data("POST", $"{Path}/alias", new { alias = (string?)null, lines = new[] { Line(first, 1, 1) } });
+        var separated = await Stored(api, first);
+        Assert.Equal(2, Revision(separated));
+        Assert.Equal(JsonValueKind.Null, Lines(separated)[1].GetProperty("alias").ValueKind);
+        Assert.Equal(1, Revision(await Stored(api, second)));
+        Assert.Equal("Plátano", Lines(await Stored(api, second))[1].GetProperty("alias").GetString());
+        // Dos líneas de la misma compra en una sola petición: una sola subida de revisión.
+        await api.Data("POST", $"{Path}/alias", new { alias = "Básicos", lines = new[] { Line(first, 2, 0), Line(first, 2, 1) } });
+        var both = await Stored(api, first);
+        Assert.Equal(3, Revision(both));
+        Assert.Equal(["Básicos", "Básicos"], Lines(both).EnumerateArray().Select(l => l.GetProperty("alias").GetString()));
+    }
+
+    [Fact]
+    public async Task Agrupar_con_una_revision_antigua_no_cambia_ninguna_compra()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var first = await Confirmed(api, Ticket());
+        var second = await Confirmed(api, Ticket("otra", 'b', separate: true), "OTRA LECHE");
+        var before = await Movements(api);
+        await api.Fails("POST", $"{Path}/alias", new { alias = "Plátano", lines = new[] { Line(first, 0, 1), Line(second, 3, 1) } },
+            409, "CONFLICT", Changed);
+        // Un gasto sin compra (o que ya no existe) también es un cambio de otro dispositivo.
+        Assert.Equal(409, (await api.Call("POST", $"{Path}/alias", new { alias = "Plátano", lines = new[] { Line(first, 0, 1), Line("no-existe", 0, 0) } })).Status);
+        // Una línea que no existe da 400.
+        Assert.Equal(400, (await api.Call("POST", $"{Path}/alias", new { alias = "Plátano", lines = new[] { Line(first, 0, 1), Line(second, 0, 2) } })).Status);
+        foreach (var invalid in new object[] {
+            new { alias = "Plátano", lines = Array.Empty<object>() }, new { alias = " ", lines = new[] { Line(first, 0, 1) } },
+            new { alias = new string('a', 201), lines = new[] { Line(first, 0, 1) } }, new { lines = new[] { Line(first, 0, 1) } },
+            new { alias = "Plátano", lines = new[] { Line(first, 0, -1) } }, new { alias = "Plátano", lines = new[] { new { movementId = first, position = 1 } } },
+            new { alias = "Plátano", lines = Enumerable.Repeat(Line(first, 0, 1), 501).ToArray() } })
+            Assert.Equal(400, (await api.Call("POST", $"{Path}/alias", invalid)).Status);
+        // Si falla la escritura de la segunda compra, la primera tampoco cambia.
+        var late = string.CompareOrdinal(first, second) < 0 ? second : first;
+        await database.Execute($"ALTER TABLE purchase_lines ADD CONSTRAINT fallo CHECK (movement_id <> '{late}' OR alias IS NULL OR alias <> 'Plátano')");
+        Assert.Equal(409, (await api.Call("POST", $"{Path}/alias", new { alias = "Plátano", lines = new[] { Line(first, 0, 1), Line(second, 0, 1) } })).Status);
+        var after = await Movements(api);
+        Assert.Equal(before.Length, after.Length);
+        for (var i = 0; i < before.Length; i++) Assert.True(JsonElement.DeepEquals(before[i], after[i]), after[i].ToString());
+        await database.Execute("ALTER TABLE purchase_lines DROP CHECK fallo");
+        await api.Data("POST", $"{Path}/alias", new { alias = "Plátano", lines = new[] { Line(first, 0, 1), Line(second, 0, 1) } });
+    }
+
+    [Fact]
+    public async Task Revisar_y_agrupar_a_la_vez_solo_deja_pasar_uno()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        await using var other = await Start(database);
+        var id = await Confirmed(api, Ticket());
+        var results = await Task.WhenAll(
+            api.Call("PUT", $"{Path}/{id}", Update(0, Detail("DESDE UNO"))),
+            other.Call("POST", $"{Path}/alias", new { alias = "Plátano", lines = new[] { Line(id, 0, 1) } }));
+        Assert.Equal([200, 409], results.Select(r => r.Status).Order());
+        Assert.Equal(1, Revision(await Stored(api, id)));
+    }
+
+    [Fact]
+    public async Task Sin_sesion_las_rutas_nuevas_dan_401()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var id = await Confirmed(api, Ticket());
+        var before = await Stored(api, id);
+        Assert.Equal(401, (await api.Call("PUT", $"{Path}/{id}", Update(0, Detail("INVITADO")), guest: true)).Status);
+        Assert.Equal(401, (await api.Call("POST", $"{Path}/alias", new { alias = "X", lines = new[] { Line(id, 0, 0) } }, guest: true)).Status);
+        Assert.True(JsonElement.DeepEquals(before, await Stored(api, id)));
+    }
 }

@@ -162,6 +162,8 @@ public static class ApiHost
             new FinanceQueries(financeStore, unitOfWork),
             new RestoreBackup(financeStore, unitOfWork),
             new ConfirmPurchase(financeStore, services.Clock, services.Ids, unitOfWork),
+            new UpdatePurchase(financeStore, unitOfWork),
+            new RenameProduct(financeStore, unitOfWork),
             new SaveMovement(financeStore, unitOfWork),
             new DeleteMovement(financeStore, unitOfWork),
             new SaveCategory(financeStore, unitOfWork),

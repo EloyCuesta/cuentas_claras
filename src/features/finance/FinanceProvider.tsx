@@ -3,8 +3,8 @@ import { todayISO } from '#shared/common/dates.ts'
 import { generationHorizon } from '#shared/finance/recurring.ts'
 import type { ISODate } from '#shared/common/types.ts'
 import type { Category, FinanceData, Movement, RecurringRule } from '#shared/finance/types.ts'
-import { ApiError, ServerUnavailableError } from '../../api/client.ts'
-import { writeThenReload } from './confirmedWrite.ts'
+import { ServerUnavailableError } from '../../api/client.ts'
+import { reloadOnConflict, writeThenReload } from './confirmedWrite.ts'
 import type { FinanceRepository, PurchaseRepository } from './FinanceRepository.ts'
 import { FinanceContext, type FinanceActions, type FinanceContextValue } from './financeContext.ts'
 import { describeStorageError } from '../../api/storageErrors.ts'
@@ -44,6 +44,8 @@ function upsert<T extends { id: string }>(list: readonly T[], item: T): T[] {
 /** Lo que cambia en pantalla una escritura confirmada, antes de releer (la relectura trae lo que calcula el servidor). */
 const local = {
   saveMovement: (data: FinanceData, movement: Movement): FinanceData => ({ ...data, movements: upsert(data.movements, movement) }),
+  /** Las compras que devuelve el servidor (agrupar productos), cada una en lugar de la suya. */
+  saveMovements: (data: FinanceData, movements: Movement[]): FinanceData => ({ ...data, movements: movements.reduce((list, movement) => upsert(list, movement), data.movements) }),
   deleteMovement: (data: FinanceData, id: string): FinanceData => ({ ...data, movements: data.movements.filter((m) => m.id !== id) }),
   saveCategory: (data: FinanceData, category: Category): FinanceData => ({ ...data, categories: upsert(data.categories, category) }),
   /** La categoría y sus subcategorías desaparecen; sus movimientos y recurrentes pasan a la que se eligió. */
@@ -171,23 +173,16 @@ export function FinanceProvider({
       writeThenReload(save, refresh, () => notify(SAVED_BUT_NOT_RELOADED, 'warning'), (result) =>
         applyLocal(({ data }) => ({ data: apply(data, result) })))
     return {
-      async updatePurchase(id, input) {
-        try {
-          return await write(() => repository.updatePurchase(id, input), local.saveMovement)
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 409) await reload()
-          throw error
-        }
+      updatePurchase(id, input) {
+        return reloadOnConflict(() => write(() => repository.updatePurchase(id, input), local.saveMovement), reload)
       },
-      async confirmPurchase(input) {
-        try {
-          return await write(() => repository.confirmPurchase(input), (data, result) =>
-            local.saveMovement(data, result.movement))
-        } catch (error) {
-          // Si otro móvil lo apuntó, ofrecer el movimiento vigente sin perder el borrador.
-          if (error instanceof ApiError && error.status === 409) await reload()
-          throw error
-        }
+      // Si otro móvil lo apuntó, ofrecer el movimiento vigente sin perder el borrador.
+      confirmPurchase(input) {
+        return reloadOnConflict(() => write(() => repository.confirmPurchase(input), (data, result) =>
+          local.saveMovement(data, result.movement)), reload)
+      },
+      renameProduct(input) {
+        return reloadOnConflict(() => write(() => repository.renameProduct(input), local.saveMovements), reload)
       },
       async saveMovement(movement) {
         await write(() => repository.saveMovement(movement), (data) => local.saveMovement(data, movement))

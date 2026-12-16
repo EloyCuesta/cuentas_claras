@@ -6,7 +6,8 @@ namespace CuentasClaras.Api.Finance;
 
 /// <summary>Los casos de uso de las finanzas que usan sus rutas.</summary>
 public sealed record FinanceUseCases(
-    FinanceQueries Queries, RestoreBackup RestoreBackup, ConfirmPurchase ConfirmPurchase, SaveMovement SaveMovement, DeleteMovement DeleteMovement,
+    FinanceQueries Queries, RestoreBackup RestoreBackup, ConfirmPurchase ConfirmPurchase, UpdatePurchase UpdatePurchase,
+    RenameProduct RenameProduct, SaveMovement SaveMovement, DeleteMovement DeleteMovement,
     SaveCategory SaveCategory, DeleteCategory DeleteCategory, SaveRecurring SaveRecurring, DeleteRecurring DeleteRecurring,
     GenerateOccurrences GenerateOccurrences, SetMeta SetMeta, SummaryQueries Summaries, ImportBrowserData ImportBrowserData);
 
@@ -35,6 +36,14 @@ public static class FinanceRoutes
 
         routes.Map("POST", "/api/compras", RouteAccess.Session, async request =>
             await ApiResponse.Data(request.Http, await useCases.ConfirmPurchase.Handle(request.Body)));
+
+        // Revisa el detalle de una compra con la revisión que se leyó (409 si cambió en otro dispositivo); no toca el gasto.
+        routes.Map("PUT", "/api/compras/:id", RouteAccess.Session, async request =>
+            await ApiResponse.Data(request.Http, await useCases.UpdatePurchase.Handle(request.Param("id"), request.Body)));
+
+        // Pone el mismo alias (agrupar) o lo quita (separar) en líneas de varias compras a la vez: todo o nada.
+        routes.Map("POST", "/api/compras/alias", RouteAccess.Session, async request =>
+            await ApiResponse.Data(request.Http, await useCases.RenameProduct.Handle(request.Body)));
 
         // Crea o actualiza un movimiento (marcar como pagado incluido).
         routes.Map("PUT", "/api/movements/:id", RouteAccess.Session, async request =>

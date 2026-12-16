@@ -134,6 +134,38 @@ public static class FinanceRequests
     }));
 
     /// <summary>
+    /// PUT /api/compras/:id: <c>{ importId, revision, detail }</c>. El detalle es obligatorio; vacío (sin líneas ni ajustes)
+    /// deja la compra sin detalle.
+    /// </summary>
+    internal static PurchaseUpdateRequest ReadPurchaseUpdate(JsonElement body) => Valid(Attempt(() =>
+    {
+        var r = new FieldReader(body, "La compra");
+        var importId = r.String("importId", 100);
+        var revision = (int)r.Integer("revision", 0, int.MaxValue);
+        return new PurchaseUpdateRequest(importId, revision, ReadDetailOrNull(Get(body, "detail"), "La compra"));
+    }));
+
+    /// <summary>
+    /// POST /api/compras/alias: <c>{ alias, lines: [{ movementId, revision, position }] }</c>, con 1–500 referencias. El alias
+    /// es obligatorio: un texto de 1 a 200 caracteres (no solo espacios) o null, que lo quita.
+    /// </summary>
+    internal static ProductRenameRequest ReadRename(JsonElement body) => Valid(Attempt(() =>
+    {
+        var r = new FieldReader(body, "El producto");
+        if (IsUndefined(Get(body, "alias"))) throw r.Fail("falta el campo «alias» o no es texto.");
+        var alias = r.NullableString("alias", 200);
+        var lines = Get(body, "lines");
+        if (!IsArray(lines) || lines.GetArrayLength() == 0 || lines.GetArrayLength() > MaxPurchaseLines)
+            throw r.Fail($"indica entre 1 y {JsNumber.ToString(MaxPurchaseLines)} artículos.");
+        return new ProductRenameRequest(alias, [.. lines.EnumerateArray().Select((value, i) =>
+        {
+            var line = new FieldReader(value, $"El producto · artículo {JsNumber.ToString(i + 1)}");
+            return new ProductLineRef(line.String("movementId", 100), (int)line.Integer("revision", 0, int.MaxValue),
+                (int)line.Integer("position", 0, MaxPurchaseLines - 1));
+        })]);
+    }));
+
+    /// <summary>
     /// El vínculo y, si vienen, su detalle y su revisión. Un detalle sin líneas ni ajustes es null y la revisión que falta es 0:
     /// así los guarda MySQL y así los deja readMovement. <paramref name="detailLabel"/> encabeza los errores del detalle.
     /// </summary>

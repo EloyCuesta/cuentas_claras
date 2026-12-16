@@ -1,3 +1,5 @@
+import { ApiError } from '../../api/client.ts'
+
 /**
  * Una escritura en el servidor, el cambio en la pantalla y la relectura de los datos en segundo plano (FIN-02, UX-01).
  * Distingue los dos fallos posibles:
@@ -18,4 +20,18 @@ export async function writeThenReload<T>(
   apply(result)
   void reload().catch(onReloadFailed)
   return result
+}
+
+/**
+ * Las escrituras de Compras que comprueban lo que se leyó (confirmar, revisar el detalle y agrupar productos): ante un 409,
+ * otro dispositivo cambió algo, así que se releen las cuentas y el error llega igual a quien escribía. El diálogo avisa y
+ * conserva lo que la persona había escrito.
+ */
+export async function reloadOnConflict<T>(write: () => Promise<T>, reload: () => Promise<void>): Promise<T> {
+  try {
+    return await write()
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) await reload()
+    throw error
+  }
 }

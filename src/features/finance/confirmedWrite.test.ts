@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { writeThenReload } from './confirmedWrite.ts'
+import { ApiError } from '../../api/client.ts'
+import { reloadOnConflict, writeThenReload } from './confirmedWrite.ts'
 
 describe('escribir y releer (guardado confirmado frente a recarga fallida)', () => {
   it('si la escritura falla, el error llega a quien guardaba y no se relee', async () => {
@@ -55,5 +56,27 @@ describe('escribir y releer (guardado confirmado frente a recarga fallida)', () 
     )
     expect(order).toEqual(['guardar', 'releer'])
     expect(onReloadFailed).not.toHaveBeenCalled()
+  })
+})
+
+describe('un 409 de Compras relee las cuentas (revisar el detalle o agrupar productos)', () => {
+  it('si otro dispositivo cambió la compra, relee y devuelve el error para que el diálogo avise sin perder lo escrito', async () => {
+    const conflict = new ApiError('Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.', 409, 'CONFLICT')
+    const reload = vi.fn(async () => undefined)
+    await expect(reloadOnConflict(() => Promise.reject(conflict), reload)).rejects.toBe(conflict)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('otro error no relee', async () => {
+    const reload = vi.fn(async () => undefined)
+    await expect(reloadOnConflict(() => Promise.reject(new ApiError('no válido', 400, 'VALIDATION')), reload)).rejects.toThrow('no válido')
+    await expect(reloadOnConflict(() => Promise.reject(new Error('sin red')), reload)).rejects.toThrow('sin red')
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('si sale bien, devuelve el resultado y no relee aquí', async () => {
+    const reload = vi.fn(async () => undefined)
+    await expect(reloadOnConflict(async () => 5, reload)).resolves.toBe(5)
+    expect(reload).not.toHaveBeenCalled()
   })
 })

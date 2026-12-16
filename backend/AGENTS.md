@@ -35,7 +35,7 @@ Cada módulo tiene su AGENTS.md junto a sus casos de uso, en `src/CuentasClaras.
 | Pantry | /api/despensa/personas, productos, comprado, revisiones, presupuesto, repaso y actividad | [Pantry](src/CuentasClaras.Application/Pantry/AGENTS.md) |
 | Tickets | /api/despensa/tickets (públicas) y /api/compras/leer (sesión) | [Tickets](src/CuentasClaras.Application/Tickets/AGENTS.md) |
 
-Una ruta de `/api` desconocida pide sesión (401 sin ella, 404 con ella). `tests/CuentasClaras.Tests/HttpContractTests.cs` comprueba los 39 pares heredados de Express con sus pasos 2xx. Las dos consultas de resumen y las dos rutas de Compras tienen pruebas HTTP propias.
+Una ruta de `/api` desconocida pide sesión (401 sin ella, 404 con ella). `tests/CuentasClaras.Tests/HttpContractTests.cs` comprueba los 39 pares heredados de Express con sus pasos 2xx. Las dos consultas de resumen y las cuatro rutas de Compras tienen pruebas HTTP propias.
 
 ## Puertos
 
