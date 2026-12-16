@@ -5,7 +5,7 @@
  *
  * Organización: 1. Tokens · 2. Base · 3. Estructura · 4. Componentes · 5. Páginas ·
  * 6. Código de acceso y despensa · 7. Tickets de la compra y ritmo de compra · 8. Repaso de la semana ·
- * 9. Revisión de un ticket · 10. Pantallas táctiles · 11. Utilidades
+ * 9. Revisión de un ticket · 10. Pantallas táctiles · 11. Utilidades · 12. Respuesta al pulsar
  */
 
 /* 1. Tokens ---------------------------------------------------------------- */
@@ -264,8 +264,8 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 /* Respuesta al pulsar «Tinta» (docs/frontend.md, «Estilos»). Los botones, la barra y las etiquetas pulsables se
- * tiñen al instante hacia el color de su texto (--tint; en la acción principal, --action; en la etiqueta, --fill)
- * y se hunden (--press); al soltar vuelven en 160 ms. Lo demás que se pulsa se oscurece un poco, como antes. */
+ * tiñen al instante hacia el color de su texto (sección 12) y se hunden (--press); al soltar vuelven en 160 ms.
+ * Lo demás que se pulsa se oscurece un poco, como antes. */
 :is(button:enabled, a, summary, .segmented__option, .ticket-pick):not(.btn, .fab, .nav__link, .label):active {
   filter: brightness(.86);
 }
@@ -286,35 +286,6 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 :is(button, a).label {
   --press: .985;
-}
-
-/* Con el dedo, pulsar basta; con el ratón, además hay que seguir encima: si sale del botón, vuelve a reposo. */
-@media not ((hover: hover) and (pointer: fine)) {
-  :is(.btn, .nav__link):active {
-    background-color: var(--tint);
-  }
-
-  :is(.btn--primary, .fab):active {
-    --action: color-mix(in oklab, var(--accent), var(--on-accent) 14%);
-  }
-
-  :is(button, a).label:active {
-    --fill: color-mix(in oklab, var(--sheet), var(--ink) 8%);
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  :is(.btn, .nav__link):active:is(:hover, :focus-visible) {
-    background-color: var(--tint);
-  }
-
-  :is(.btn--primary, .fab):active:is(:hover, :focus-visible) {
-    --action: color-mix(in oklab, var(--accent), var(--on-accent) 14%);
-  }
-
-  :is(button, a).label:active:is(:hover, :focus-visible) {
-    --fill: color-mix(in oklab, var(--sheet), var(--ink) 8%);
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -892,7 +863,8 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 /* Pasar por encima solo existe con ratón: en el móvil, tras tocar, el botón no se queda resaltado. */
 @media (hover: hover) and (pointer: fine) {
-  .btn:hover {
+  /* La acción principal no: su silueta es ::before y un fondo propio asomaría por las esquinas del chaflán. */
+  .btn:not(.btn--primary):hover {
     background: var(--sheet-2);
   }
 
@@ -1792,9 +1764,11 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 /* Al pasar el ratón por «Ver los vencidos» sigue siendo la etiqueta vencida: sin esto, la regla
  * del ratón de la sección 4 (.label:has(> button:hover), igual de específica y anterior) la volvería neutra. */
-.summary-overdue:has(> button:hover) {
-  --fill: var(--negative-soft);
-  --edge: var(--negative);
+@media (hover: hover) and (pointer: fine) {
+  .summary-overdue:has(> button:hover) {
+    --fill: var(--negative-soft);
+    --edge: var(--negative);
+  }
 }
 
 .summary-overdue > span:not(.label__head) {
@@ -2399,9 +2373,11 @@ button, a, summary, .segmented__option, .ticket-pick {
   cursor: pointer;
 }
 
-.due__main:hover .due__concept {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .due__main:hover .due__concept {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .due__concept {
@@ -3288,8 +3264,10 @@ button, a, summary, .segmented__option, .ticket-pick {
   cursor: pointer;
 }
 
-.pantry-item__name:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .pantry-item__name:hover {
+    color: var(--accent);
+  }
 }
 
 .pantry-item__meta {
@@ -3332,9 +3310,11 @@ button, a, summary, .segmented__option, .ticket-pick {
   cursor: pointer;
 }
 
-.stepper__btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .stepper__btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 }
 
 .stepper__btn:disabled {
@@ -3542,8 +3522,10 @@ button, a, summary, .segmented__option, .ticket-pick {
   cursor: pointer;
 }
 
-.ticket-pick:hover {
-  border-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .ticket-pick:hover {
+    border-color: var(--accent);
+  }
 }
 
 .ticket-pick:focus-within {
@@ -3975,5 +3957,46 @@ button.ticket-row__main[aria-expanded='true'] { --edge: var(--accent); --fill: v
 
   .hide-desktop {
     display: none;
+  }
+}
+
+/* 12. Respuesta al pulsar (al final: lo pulsado manda sobre el reposo, el hover y lo elegido) ---------------- */
+
+/* Cada botón se tiñe hacia el color de su texto (--tint, en la sección 4); la acción principal y el botón
+ * flotante, con --action; las etiquetas pulsables, con --fill (las ya elegidas tienen el suyo). Con el dedo, pulsar
+ * basta; con el ratón, además hay que seguir encima: si sale del botón, vuelve a reposo. */
+@media not ((hover: hover) and (pointer: fine)) {
+  :is(.btn, .nav__link):active {
+    background-color: var(--tint);
+  }
+
+  :is(.btn--primary, .fab):active {
+    --action: color-mix(in oklab, var(--accent), var(--on-accent) 14%);
+  }
+
+  :is(button, a).label:not([aria-pressed='true']):active {
+    --fill: color-mix(in oklab, var(--sheet), var(--ink) 8%);
+  }
+
+  .quick-chip[aria-pressed='true']:active {
+    --fill: color-mix(in oklab, var(--accent), var(--on-accent) 14%);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.btn, .nav__link):active:is(:hover, :focus-visible) {
+    background-color: var(--tint);
+  }
+
+  :is(.btn--primary, .fab):active:is(:hover, :focus-visible) {
+    --action: color-mix(in oklab, var(--accent), var(--on-accent) 14%);
+  }
+
+  :is(button, a).label:not([aria-pressed='true']):active:is(:hover, :focus-visible) {
+    --fill: color-mix(in oklab, var(--sheet), var(--ink) 8%);
+  }
+
+  .quick-chip[aria-pressed='true']:active:is(:hover, :focus-visible) {
+    --fill: color-mix(in oklab, var(--accent), var(--on-accent) 14%);
   }
 }
