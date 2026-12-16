@@ -296,7 +296,8 @@ test('con el código, volver a la Despensa la enseña al momento, sin «Cargando
     await new Promise((resolve) => setTimeout(resolve, 1500))
     await route.fallback()
   })
-  await page.getByRole('link', { name: 'Despensa' }).first().click()
+  await page.getByRole('link', { name: 'Compras' }).click()
+  await page.getByRole('link', { name: 'Despensa compartida' }).click()
   await expect(item(page, 'Arroz')).toBeVisible({ timeout: 500 })
   await expect(page.getByText('Cargando la despensa…')).toHaveCount(0)
 })
@@ -439,7 +440,7 @@ test('con el código se ve todo; al cerrar la sesión se vuelve a la despensa', 
   await dialog.getByRole('button', { name: 'Entrar' }).click()
   await expect(page.getByRole('heading', { name: 'Empieza apuntando tu primer gasto' })).toBeVisible()
   await expect(page).toHaveURL(/#resumen$/)
-  await expect(page.getByRole('link', { name: 'Despensa' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Compras' })).toBeVisible()
   // La sesión sobrevive a recargar.
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Empieza apuntando tu primer gasto' })).toBeVisible()
@@ -447,7 +448,8 @@ test('con el código se ve todo; al cerrar la sesión se vuelve a la despensa', 
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.cookie)
   expect(stored).not.toContain(E2E_CODE)
 
-  await page.getByRole('link', { name: 'Despensa' }).click()
+  await page.getByRole('link', { name: 'Compras' }).click()
+  await page.getByRole('link', { name: 'Despensa compartida' }).click()
   await expect(page.getByRole('heading', { name: 'Despensa', level: 1 })).toBeVisible()
 
   await page.getByRole('link', { name: 'Ajustes' }).click()

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Icon, LogoMark, type IconName } from './ui/Icon.tsx'
 import {
   MovementDialog,
+  PurchasesPage,
+  PurchaseDialog,
+  type PurchaseResult,
   PaymentDialog,
   BudgetsPage,
   MovementsPage,
@@ -11,7 +14,8 @@ import {
   YearPage,
   useFinance,
 } from './features/finance/index.ts'
-import { formatDate, todayISO } from '#shared/common/dates.ts'
+import { formatDate, parseISODate, todayISO } from '#shared/common/dates.ts'
+import { formatEuros } from '#shared/common/money.ts'
 import { EMPTY_FILTERS, type MovementFilters } from '#shared/finance/filters.ts'
 import type { YearMonth } from '#shared/finance/period.ts'
 import { effectiveDate } from '#shared/finance/summary.ts'
@@ -29,17 +33,18 @@ const NAV: { route: Route; label: string; icon: IconName; desktopOnly?: boolean 
   { route: 'movimientos', label: 'Movimientos', icon: 'list' },
   { route: 'recurrentes', label: 'Recurrentes', icon: 'repeat' },
   { route: 'presupuestos', label: 'Presupuestos', icon: 'gauge', desktopOnly: true },
-  { route: 'despensa', label: 'Despensa', icon: 'basket' },
+  { route: 'compras', label: 'Compras', icon: 'basket' },
   { route: 'ajustes', label: 'Ajustes', icon: 'settings' },
 ]
 
 /** La plantilla anual vive dentro de «Resumen» (se cambia con Mes | Año), sin entrada propia en el menú. */
-const navRouteOf = (route: Route): Route => (route === 'anual' ? 'resumen' : route)
+const navRouteOf = (route: Route): Route => route === 'despensa' ? 'compras' : route === 'anual' ? 'resumen' : route
 
 /** En el móvil, la pestaña que se resalta para una sección sin pestaña propia. */
 const mobileNavRouteOf = (route: Route): Route => (route === 'presupuestos' ? 'resumen' : navRouteOf(route))
 
 type Editor =
+  | { kind: 'purchase' }
   | { kind: 'movement'; movement: Movement | null; type: MovementType }
   | { kind: 'payment'; movement: Movement }
   | null
@@ -52,6 +57,23 @@ export default function App() {
   const [month, setMonth] = useState<YearMonth>(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }))
   const [filters, setFilters] = useState<MovementFilters>(EMPTY_FILTERS)
   const [editor, setEditor] = useState<Editor>(null)
+  const [purchaseCategory, setPurchaseCategory] = useState('')
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    const clear = () => { if (location.hash !== '#compras') setNotice('') }
+    window.addEventListener('hashchange', clear)
+    return () => window.removeEventListener('hashchange', clear)
+  }, [])
+  const scan = () => setEditor({ kind: 'purchase' })
+  const confirmed = ({ result, movement }: PurchaseResult) => {
+    setEditor(null)
+    setMonth(parseISODate(movement.paidDate!)!)
+    setPurchaseCategory(movement.categoryId)
+    const message = result === 'created' ? 'Compra registrada' : result === 'linked' ? 'Ticket vinculado sin sumar otra vez' : 'Compra ya registrada'
+    setNotice(`${message} · ${movement.purchase?.storeName} · ${formatEuros(movement.amountCents)}`)
+    navigate('compras')
+    window.scrollTo({ top: 0 })
+  }
   const firstRender = useRef(true)
 
   const years = useMemo(
@@ -62,7 +84,7 @@ export default function App() {
   // Al cambiar de sección: título de la pestaña, scroll arriba y foco en el título (lectores de pantalla).
   useLayoutEffect(() => {
     if (route !== 'resumen' && route !== 'anual') origin.current = null
-    const label = route === 'anual' ? 'Año' : (NAV.find((item) => item.route === route)?.label ?? 'Resumen')
+    const label = route === 'despensa' ? 'Despensa' : route === 'anual' ? 'Año' : (NAV.find((item) => item.route === route)?.label ?? 'Resumen')
     document.title = `${label} — Cuentas claras`
     if (firstRender.current) {
       firstRender.current = false
@@ -110,6 +132,12 @@ export default function App() {
 
   let page
   switch (route) {
+    case 'compras':
+      page = <PurchasesPage month={month} years={years} categoryId={purchaseCategory} onScan={scan} notice={notice}
+        onMonthChange={value => { setNotice(''); setMonth(value) }}
+        onCategoryChange={id => { setNotice(''); setPurchaseCategory(id) }}
+        onEdit={movement => { setNotice(''); openEdit(movement) }} />
+      break
     case 'movimientos':
       page = <MovementsPage filters={filters} onFiltersChange={setFilters} onAdd={openNew} onEdit={openEdit} onPay={openPay} />
       break
@@ -205,8 +233,9 @@ export default function App() {
         )}
 
         {editor?.kind === 'movement' && (
-          <MovementDialog movement={editor.movement} initialType={editor.type} onClose={() => setEditor(null)} />
+          <MovementDialog movement={editor.movement} initialType={editor.type} onScan={scan} onClose={() => setEditor(null)} />
         )}
+        {editor?.kind === 'purchase' && <PurchaseDialog onClose={() => setEditor(null)} onSaved={confirmed} />}
         {editor?.kind === 'payment' && <PaymentDialog movement={editor.movement} onClose={() => setEditor(null)} />}
       </div>
     </PantryProvider>

@@ -61,10 +61,12 @@ const focusField = (id: string) => requestAnimationFrame(() => document.getEleme
 export function MovementDialog({
   movement,
   initialType = 'gasto',
+  onScan,
   onClose,
 }: {
   movement: Movement | null
   initialType?: MovementType
+  onScan: () => void
   onClose: () => void
 }) {
   const { data, today, actions } = useFinance()
@@ -245,6 +247,9 @@ export function MovementDialog({
               />
             </div>}
           </div>
+          {isNew && isExpense && <button type="button" className="link-btn" disabled={busy} onClick={onScan}>
+            Escanear ticket
+          </button>}
           <Field id="mov-concept" label="Concepto" error={errors.concept}>
             {(control) => (
               <>

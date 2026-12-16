@@ -62,3 +62,129 @@ test('editar, borrar y restaurar el vínculo, con aviso al volver a una copia an
   await expect(page.getByText('Movimiento eliminado')).toBeVisible()
   expect((await accounts(page)).movements).toEqual([])
 })
+
+const text = 'MERCADONA, S.A.\n28/10/2026 19:24\n1 PAN BARRA   50,00\nTOTAL   50,00'
+
+async function scan(page: Page, receipt: string) {
+  await page.getByRole('button', { name: 'Escanear ticket' }).click()
+  await page.getByText('O pega el texto del ticket').click()
+  await page.getByLabel('Texto del ticket').fill(receipt)
+  await page.getByRole('button', { name: 'Leer el texto' }).click()
+  await expect(page.getByRole('dialog', { name: 'Confirmar compra' })).toBeVisible()
+}
+
+async function confirm(page: Page) {
+  const check = page.getByRole('checkbox', { name: /He comprobado/ })
+  if (await check.isVisible()) await check.check()
+  await page.getByRole('button', { name: 'Confirmar compra' }).click()
+}
+
+const food = (budgetCents: number) => categories().map(c => c.id === 'g-alimentacion' ? { ...c, budgetCents } : c)
+const outside = 'g-alimentacion-comidas-fuera'
+
+test('ticket de 52,51 € con OCR real, de 300 € quedan 47,49 € sin publicar productos', async ({ page }) => {
+  test.setTimeout(90000)
+  await prepare(page, { categories: food(30000), recurring: [], movements: [
+    movement({ amountCents: 16000 }), movement({ categoryId: outside, amountCents: 4000 }),
+    movement({ amountCents: 1000, paidDate: null, dueDate: '2026-10-29', status: 'pendiente' }),
+  ] })
+  await page.goto('/#compras')
+  await page.getByRole('button', { name: 'Escanear ticket' }).click()
+  await page.getByTestId('ticket-input').setInputFiles('fixtures/tickets/ticket-lidl-ejemplo.png')
+  await page.getByRole('button', { name: 'Leer', exact: true }).click()
+  await expect(page.getByLabel('Total pagado')).toHaveValue('52,51', { timeout: 60000 })
+  await expect(page.getByLabel('Fecha de pago')).toHaveValue('2026-10-24')
+  await expect(page.getByText(/Quedarán 47,49/)).toBeVisible()
+  await confirm(page)
+  const budget = page.getByRole('region', { name: 'Presupuesto de compras' })
+  await expect(budget).toContainText('252,51 € de 300,00 €')
+  await expect(budget).toContainText('Quedan 47,49 €')
+  await expect(budget).toContainText('10,00 € pendientes')
+  expect((await accounts(page)).movements).toHaveLength(4)
+  for (const resource of ['tickets', 'productos']) {
+    expect((await (await page.request.get('/api/despensa/' + resource)).json()).data).toEqual([])
+  }
+})
+
+test('desde Añadir movimiento vincula el gasto manual, conserva 70 € y distingue otra compra igual', async ({ page }) => {
+  await prepare(page, { categories: categories(), recurring: [], movements: [
+    movement({ id: 'manual', amountCents: 5000, paidDate: '2026-10-28' }), movement({ categoryId: outside, amountCents: 2000 }),
+  ] })
+  await page.goto('/#resumen')
+  await page.getByRole('button', { name: 'Añadir movimiento' }).click()
+  await scan(page, text)
+  await page.getByLabel(/Ya hay gastos/).selectOption('link-manual')
+  await page.getByRole('button', { name: 'Vincular sin sumar' }).click()
+  await expect(page.getByText('70,00 €', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Ticket vinculado sin sumar/)).toBeVisible()
+  expect((await accounts(page)).movements).toHaveLength(2)
+  await scan(page, text)
+  await expect(page.getByText(/Este ticket ya está apuntado/)).toBeVisible()
+  await page.getByRole('button', { name: 'Ver compra' }).click()
+  await scan(page, text.replace('19:24', '20:00'))
+  await page.getByLabel(/Ya hay gastos/).selectOption('new')
+  await confirm(page)
+  await expect(page.getByText('120,00 €', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Fijar presupuesto' }).click()
+  await page.getByLabel(/Presupuesto mensual para/).fill('0')
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(page.getByText(/Te has pasado 120,00/)).toBeVisible()
+})
+
+test('sin líneas, categoría renombrada, cancelar, reintentar tras respuesta perdida y ver el mes anterior', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await prepare(page, { categories: food(1000).map(c => c.id === 'g-alimentacion' ? { ...c, name: 'Comer' } : c),
+    recurring: [], movements: [] })
+  await page.goto('/#compras')
+  const header = 'LIDL\n24/09/2026 18:05'
+  await scan(page, header)
+  await page.keyboard.press('Escape')
+  expect((await accounts(page)).movements).toEqual([])
+  await scan(page, header)
+  await confirm(page)
+  await expect(page.getByLabel('Total pagado')).toBeFocused()
+  await page.getByLabel('Total pagado').fill('12,50')
+  await expect(page.getByText(/Comer en septiembre/)).toBeVisible()
+  await page.route('**/api/compras', async route => {
+    await route.fetch()
+    await route.abort()
+  }, { times: 1 })
+  await confirm(page)
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+  await confirm(page)
+  await expect(page.getByText(/Te has pasado 2,50/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pagado en septiembre de 2026' })).toBeVisible()
+  expect((await accounts(page)).movements).toHaveLength(1)
+  await page.getByRole('button', { name: 'Mes actual' }).click()
+  await expect(page.getByText(/Quedan 10,00/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('sin sesión no hay vista previa ni registro y perderla descarta el borrador', async ({ page, request }) => {
+  await page.goto('/#compras')
+  await scan(page, text)
+  await page.request.post('/api/auth/logout')
+  await confirm(page)
+  await expect(page.getByRole('heading', { name: 'Despensa', level: 1 })).toBeVisible()
+  for (const path of ['/api/compras/leer', '/api/compras']) {
+    expect((await page.request.post(path, { data: { texto: text } })).status()).toBe(401)
+  }
+  expect((await (await request.get('/api/data')).json()).data.movements).toEqual([])
+})
+
+test('un total dudoso exige comprobarlo y sin Supermercado se elige la categoría', async ({ page }) => {
+  await prepare(page, { categories: categories().filter(c => c.id !== 'g-alimentacion-supermercado'),
+    movements: [], recurring: [] })
+  await page.goto('/#compras')
+  await scan(page, text.replace('PAN BARRA   50,00', 'PAN BARRA   15,00'))
+  await expect(page.getByLabel('Categoría', { exact: true })).toHaveValue('')
+  await page.getByLabel('Categoría', { exact: true }).selectOption(outside)
+  await page.getByRole('button', { name: 'Confirmar compra' }).click()
+  await expect(page.getByRole('checkbox', { name: /He comprobado/ })).toBeFocused()
+  expect((await accounts(page)).movements).toEqual([])
+  await page.getByText(/Revisar detalle del ticket/).click()
+  await expect(page.getByText(/PAN BARRA.*15,00/)).toBeVisible()
+  await confirm(page)
+  await expect(page.getByText(/Compra registrada/)).toBeVisible()
+  expect((await accounts(page)).movements).toMatchObject([{ amountCents: 5000, categoryId: outside }])
+})

@@ -545,7 +545,7 @@ test('en el móvil: cinco pestañas enteras, «N vencidos» lleva a lo pendiente
   // Cinco pestañas con letra de 12 px, sin partir palabras ni salirse, también en un móvil de 360 px.
   for (const width of [412, 360]) {
     await page.setViewportSize({ width, height: 800 })
-    await expect(nav.getByRole('link')).toHaveText(['Resumen', 'Movimientos', 'Recurrentes', 'Despensa', 'Ajustes'])
+    await expect(nav.getByRole('link')).toHaveText(['Resumen', 'Movimientos', 'Recurrentes', 'Compras', 'Ajustes'])
     for (const link of await nav.getByRole('link').all()) {
       await expect(link).toHaveCSS('font-size', '12px')
       expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth && el.querySelector('span')!.getClientRects().length === 1)).toBe(true)

@@ -114,7 +114,7 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
               </Field>
             </div>
             <Field id="buy-category" label="Categoría" error={submitted ? errors.category : undefined}>
-              {control => <select {...control} className="select" value={category}
+              {control => <select {...control} className="select" value={map.has(category) ? category : ''}
                 onChange={e => { setCategory(e.target.value); change() }}>
                 <option value="">Elige una categoría</option>
                 {categoryOptions(data.categories, 'gasto').map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
