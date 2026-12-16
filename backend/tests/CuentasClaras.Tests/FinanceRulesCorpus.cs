@@ -89,7 +89,8 @@ internal static class FinanceRulesCorpus
         Text(movement, "id"), Text(movement, "concept"), Long(movement, "amountCents"), Text(movement, "type"), Text(movement, "categoryId"),
         Text(movement, "status"), TextOrNull(movement, "paidDate"), TextOrNull(movement, "dueDate"), Text(movement, "notes"),
         TextOrNull(movement, "recurringId"), TextOrNull(movement, "occurrenceDate"), (int?)LongOrNull(movement, "installmentNumber"),
-        Text(movement, "createdAt"), Text(movement, "updatedAt"));
+        Text(movement, "createdAt"), Text(movement, "updatedAt"), Get(movement, "purchase") is { ValueKind: JsonValueKind.Object } p
+            ? new Purchase(Text(p, "importId"), Text(p, "sourceFingerprint"), Text(p, "storeName")) : null);
 
     private static RecurringRule ReadRule(JsonElement rule) => new(
         Text(rule, "id"), Text(rule, "concept"), Long(rule, "amountCents"), Text(rule, "type"), Text(rule, "categoryId"),
@@ -104,7 +105,9 @@ internal static class FinanceRulesCorpus
         ("id", movement.Id), ("concept", movement.Concept), ("amountCents", movement.AmountCents), ("type", movement.Type),
         ("categoryId", movement.CategoryId), ("status", movement.Status), ("paidDate", movement.PaidDate), ("dueDate", movement.DueDate),
         ("notes", movement.Notes), ("recurringId", movement.RecurringId), ("occurrenceDate", movement.OccurrenceDate),
-        ("installmentNumber", movement.InstallmentNumber), ("createdAt", movement.CreatedAt), ("updatedAt", movement.UpdatedAt));
+        ("installmentNumber", movement.InstallmentNumber), ("createdAt", movement.CreatedAt), ("updatedAt", movement.UpdatedAt),
+        ("purchase", movement.Purchase is { } p
+            ? Object(("importId", p.ImportId), ("sourceFingerprint", p.SourceFingerprint), ("storeName", p.StoreName)) : Omit));
 
     public static JsonObject RuleJson(RecurringRule rule) => Object(
         ("id", rule.Id), ("concept", rule.Concept), ("amountCents", rule.AmountCents), ("type", rule.Type),

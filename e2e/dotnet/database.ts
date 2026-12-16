@@ -59,7 +59,7 @@ export function dropDotnetDatabase(): Promise<void> {
 /** Las tablas en el orden de sus claves foráneas: primero lo que apunta a otras. */
 const TABLES = [
   'pantry_ticket_lines', 'pantry_tickets', 'pantry_aliases', 'pantry_events', 'pantry_items', 'pantry_people', 'pantry_settings',
-  'movements', 'recurring_excluded_dates', 'recurring_rules', 'categories', 'meta',
+  'purchases', 'movements', 'recurring_excluded_dates', 'recurring_rules', 'categories', 'meta',
 ] as const
 
 /**

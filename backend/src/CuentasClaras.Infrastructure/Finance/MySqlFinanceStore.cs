@@ -7,7 +7,7 @@ using MySqlConnector;
 namespace CuentasClaras.Infrastructure.Finance;
 
 /// <summary>
-/// Las finanzas en MySQL (categories, movements, recurring_rules, recurring_excluded_dates y meta), con el SQL de
+/// Las finanzas en MySQL (categories, movements, purchases, recurring_rules, recurring_excluded_dates y meta), con el SQL de
 /// server/modules/finance/adapters/mysql/MysqlFinanceStore.ts. Solo SQL y conversión de filas: las reglas, las
 /// transacciones y el bloqueo «finance» están en los casos de uso. Todo con parámetros, también las listas IN (...);
 /// «key» va entre comillas invertidas.
@@ -17,6 +17,8 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     private const string CategoryColumns = "id, name, type, parent_id, order_index, budget_cents";
     private const string MovementColumns =
         "id, concept, amount_cents, type, category_id, status, paid_date, due_date, notes, recurring_id, occurrence_date, installment_number, created_at, updated_at";
+    private const string ReadMovementsSql = $"SELECT {MovementColumns}, import_id, source_fingerprint, store_name " +
+        "FROM movements LEFT JOIN purchases ON movement_id = id";
     private const string RuleColumns = "id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at";
 
     /// <summary>INSERT … AS new ON DUPLICATE KEY UPDATE de todas las columnas menos el id: solo para tablas sin otra clave única.</summary>
@@ -64,7 +66,8 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         MySqlRead.Text(row, "category_id"), MySqlRead.Text(row, "status"), MySqlRead.NullableDate(row, "paid_date"),
         MySqlRead.NullableDate(row, "due_date"), MySqlRead.Text(row, "notes"), MySqlRead.NullableText(row, "recurring_id"),
         MySqlRead.NullableDate(row, "occurrence_date"), (int?)MySqlRead.NullableInteger(row, "installment_number"),
-        MySqlRead.Text(row, "created_at"), MySqlRead.Text(row, "updated_at"));
+        MySqlRead.Text(row, "created_at"), MySqlRead.Text(row, "updated_at"), MySqlRead.NullableText(row, "import_id") is { } import
+            ? new Purchase(import, MySqlRead.Text(row, "source_fingerprint"), MySqlRead.Text(row, "store_name")) : null);
 
     private static object?[] CategoryValues(Category category) =>
         [category.Id, category.Name, category.Type, category.ParentId, category.Order, category.BudgetCents];
@@ -113,7 +116,7 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     public async Task<FinanceData> ReadAll()
     {
         var categories = await ListCategories();
-        var movements = await database.Rows($"SELECT {MovementColumns} FROM movements ORDER BY id", [], ToMovement);
+        var movements = await database.Rows($"{ReadMovementsSql} ORDER BY id", [], ToMovement);
         var recurring = await AllRules();
         return new FinanceData(categories, movements, recurring);
     }
@@ -133,7 +136,11 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
             foreach (var date in rule.ExcludedDates) await database.Run(InsertExcludedSql, [rule.Id, date]);
         }
         // Un choque aquí es el 409 genérico, como en Express (no se traduce).
-        foreach (var movement in data.Movements) await database.Run(InsertMovementSql, MovementValues(movement));
+        foreach (var movement in data.Movements)
+        {
+            await database.Run(InsertMovementSql, MovementValues(movement));
+            if (movement.Purchase is { } purchase) await InsertPurchase(movement.Id, purchase);
+        }
     }
 
     /* Categorías ------------------------------------------------------------ */
@@ -178,7 +185,11 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     /* Movimientos ----------------------------------------------------------- */
 
     public async Task<Movement?> GetMovement(string id) =>
-        (await database.Rows($"SELECT {MovementColumns} FROM movements WHERE id = ?", [id], ToMovement)).FirstOrDefault();
+        (await database.Rows($"{ReadMovementsSql} WHERE id = ?", [id], ToMovement)).FirstOrDefault();
+
+    private Task InsertPurchase(string movementId, Purchase purchase) => database.Run(
+        "INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name) VALUES (?, ?, ?, ?)",
+        [movementId, purchase.ImportId, purchase.SourceFingerprint, purchase.StoreName]);
 
     public Task UpsertMovement(Movement movement) => TranslatingOccurrences(async () =>
     {
@@ -192,7 +203,7 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     public Task DeleteMovement(string id) => database.Run("DELETE FROM movements WHERE id = ?", [id]);
 
     public async Task<IReadOnlyList<Movement>> MovementsOfRule(string ruleId) =>
-        await database.Rows($"SELECT {MovementColumns} FROM movements WHERE recurring_id = ? ORDER BY id", [ruleId], ToMovement);
+        await database.Rows($"{ReadMovementsSql} WHERE recurring_id = ? ORDER BY id", [ruleId], ToMovement);
 
     public Task InsertOccurrence(Movement movement) => TranslatingOccurrences(() => database.Run(InsertMovementSql, MovementValues(movement)));
 

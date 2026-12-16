@@ -47,6 +47,7 @@ function MovementItem({
             {pending && <span className={`chip${status.late ? ' chip--late' : ''}`}>{status.late ? 'Vencido' : 'Pendiente'}</span>}
             <span className={status.late ? 'text-negative' : undefined}>{status.text}</span>
             <span>{categoryPath(movement.categoryId, categories)}</span>
+            {movement.purchase && <span className="move__tag">Ticket de {movement.purchase.storeName}</span>}
             {movement.recurringId && (
               <span className="move__tag">
                 <Icon name="repeat" size={14} />

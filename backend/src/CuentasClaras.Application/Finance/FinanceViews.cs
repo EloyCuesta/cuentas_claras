@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using CuentasClaras.Domain.Finance;
 
 namespace CuentasClaras.Application.Finance;
@@ -9,15 +10,20 @@ public sealed record CategoryView(string Id, string Name, string Type, string? P
         new(category.Id, category.Name, category.Type, category.ParentId, category.Order, category.BudgetCents);
 }
 
-/// <summary>Un movimiento como lo devuelve la API.</summary>
+/// <summary>El vínculo privado del ticket confirmado. No contiene imágenes ni apunta al catálogo compartido.</summary>
+public sealed record PurchaseView(string ImportId, string SourceFingerprint, string StoreName);
+
+/// <summary>Un movimiento como lo devuelve la API. Sin ticket conserva el formato anterior.</summary>
 public sealed record MovementView(
     string Id, string Concept, long AmountCents, string Type, string CategoryId, string Status, string? PaidDate, string? DueDate,
-    string Notes, string? RecurringId, string? OccurrenceDate, int? InstallmentNumber, string CreatedAt, string UpdatedAt)
+    string Notes, string? RecurringId, string? OccurrenceDate, int? InstallmentNumber, string CreatedAt, string UpdatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PurchaseView? Purchase)
 {
     public static MovementView From(Movement movement) => new(
         movement.Id, movement.Concept, movement.AmountCents, movement.Type, movement.CategoryId, movement.Status,
         movement.PaidDate, movement.DueDate, movement.Notes, movement.RecurringId, movement.OccurrenceDate,
-        movement.InstallmentNumber, movement.CreatedAt, movement.UpdatedAt);
+        movement.InstallmentNumber, movement.CreatedAt, movement.UpdatedAt, movement.Purchase is { } p
+            ? new PurchaseView(p.ImportId, p.SourceFingerprint, p.StoreName) : null);
 }
 
 /// <summary>Un recurrente como lo devuelve la API, con sus fechas excluidas.</summary>

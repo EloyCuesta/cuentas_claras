@@ -91,6 +91,13 @@ add('categoria-sustituto-suelto', 'Un sustituto suelto se conserva y cuenta como
 
 add('movimiento-pendiente', 'Un pendiente con fecha prevista', 'validateMovement', body(pending))
 add('movimiento-realizado', 'Un realizado con fecha de pago', 'validateMovement', body(paid))
+const purchase = { importId: 'lectura', sourceFingerprint: 'af'.repeat(32), storeName: 'Compra de ensayo' }
+add('compra-valida', 'Un gasto vinculado a un ticket privado', 'validateMovement', body({ ...paid, purchase }))
+add('compra-nula', 'Se omite el vínculo nulo', 'validateMovement', body({ ...paid, purchase: null }))
+add('compra-huella', 'Huella incorrecta', 'validateMovement', body({ ...paid, purchase: { ...purchase, sourceFingerprint: 'x' } }))
+add('compra-tienda', 'Falta la tienda', 'validateMovement', body({ ...paid, purchase: { ...purchase, storeName: '' } }))
+add('compra-pendiente', 'Un pendiente no se puede vincular', 'validateMovement', body({ ...pending, purchase }))
+add('compra-recurrente', 'Un vencimiento no se puede vincular', 'validateMovement', body({ ...paid, recurringId: rule.id, purchase }))
 add('movimiento-campos-extra', 'Solo se quedan los campos conocidos', 'validateMovement', body({ ...pending, projected: true }))
 add('movimiento-sin-cuerpo', 'Sin cuerpo', 'validateMovement', {})
 add('movimiento-realizado-sin-pago', 'Realizado sin fecha de pago', 'validateMovement', body({ ...paid, paidDate: null }))
@@ -148,6 +155,11 @@ const sub = { id: 'g-ensayo-sub', name: 'Subcategoría de ensayo', type: 'gasto'
 const income = { id: 'i-ensayo', name: 'Ingresos de ensayo', type: 'ingreso', parentId: null, order: 0, budgetCents: null }
 const data = { categories: [category, sub, income], movements: [pending, paid], recurring: [rule] }
 add('datos-validos', 'Las tres listas completas', 'validateFinanceData', body(data))
+for (const [field, value] of [['importId', 'otra'], ['sourceFingerprint', 'ab'.repeat(32)]]) {
+  add(`compra-repetida-${field}`, `El mismo ticket aunque cambie ${field}`, 'validateFinanceData', body({
+    ...data, movements: [{ ...paid, purchase }, { ...paid, id: 'otro', purchase: { ...purchase, [field]: value } }],
+  }))
+}
 add('datos-vacios', 'Tres listas vacías', 'validateFinanceData', body({ categories: [], movements: [], recurring: [] }))
 add('datos-iniciales', 'Las categorías iniciales', 'validateFinanceData', body({ categories: DEFAULT_CATEGORIES, movements: [], recurring: [] }))
 add('datos-campos-extra', 'Solo se quedan los campos conocidos, también arriba', 'validateFinanceData',

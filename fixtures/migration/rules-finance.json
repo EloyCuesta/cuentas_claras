@@ -1032,6 +1032,229 @@
       }
     },
     {
+      "id": "compra-valida",
+      "description": "Un gasto vinculado a un ticket privado",
+      "operation": "validateMovement",
+      "input": {
+        "body": {
+          "id": "mov-pagado",
+          "concept": "Compra de ensayo",
+          "amountCents": 1234,
+          "type": "gasto",
+          "categoryId": "g-ensayo",
+          "status": "realizado",
+          "paidDate": "2026-11-01",
+          "dueDate": null,
+          "notes": "",
+          "recurringId": null,
+          "occurrenceDate": null,
+          "installmentNumber": null,
+          "createdAt": "2026-11-01T08:00:00.000Z",
+          "updatedAt": "2026-11-01T08:00:00.000Z",
+          "purchase": {
+            "importId": "lectura",
+            "sourceFingerprint": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf",
+            "storeName": "Compra de ensayo"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "id": "mov-pagado",
+          "concept": "Compra de ensayo",
+          "amountCents": 1234,
+          "type": "gasto",
+          "categoryId": "g-ensayo",
+          "status": "realizado",
+          "paidDate": "2026-11-01",
+          "dueDate": null,
+          "notes": "",
+          "recurringId": null,
+          "occurrenceDate": null,
+          "installmentNumber": null,
+          "createdAt": "2026-11-01T08:00:00.000Z",
+          "updatedAt": "2026-11-01T08:00:00.000Z",
+          "purchase": {
+            "importId": "lectura",
+            "sourceFingerprint": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf",
+            "storeName": "Compra de ensayo"
+          }
+        }
+      }
+    },
+    {
+      "id": "compra-nula",
+      "description": "Se omite el vínculo nulo",
+      "operation": "validateMovement",
+      "input": {
+        "body": {
+          "id": "mov-pagado",
+          "concept": "Compra de ensayo",
+          "amountCents": 1234,
+          "type": "gasto",
+          "categoryId": "g-ensayo",
+          "status": "realizado",
+          "paidDate": "2026-11-01",
+          "dueDate": null,
+          "notes": "",
+          "recurringId": null,
+          "occurrenceDate": null,
+          "installmentNumber": null,
+          "createdAt": "2026-11-01T08:00:00.000Z",
+          "updatedAt": "2026-11-01T08:00:00.000Z",
+          "purchase": null
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "id": "mov-pagado",
+          "concept": "Compra de ensayo",
+          "amountCents": 1234,
+          "type": "gasto",
+          "categoryId": "g-ensayo",
+          "status": "realizado",
+          "paidDate": "2026-11-01",
+          "dueDate": null,
+          "notes": "",
+          "recurringId": null,
+          "occurrenceDate": null,
+          "installmentNumber": null,
+          "createdAt": "2026-11-01T08:00:00.000Z",
+          "updatedAt": "2026-11-01T08:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "compra-huella",
+      "description": "Huella incorrecta",
+      "operation": "validateMovement",
+      "input": {
+        "body": {
+          "id": "mov-pagado",
+          "concept": "Compra de ensayo",
+          "amountCents": 1234,
+          "type": "gasto",
+          "categoryId": "g-ensayo",
+          "status": "realizado",
+          "paidDate": "2026-11-01",
+          "dueDate": null,
+          "notes": "",
+          "recurringId": null,
+          "occurrenceDate": null,
+          "installmentNumber": null,
+          "createdAt": "2026-11-01T08:00:00.000Z",
+          "updatedAt": "2026-11-01T08:00:00.000Z",
+          "purchase": {
+            "importId": "lectura",
+            "sourceFingerprint": "x",
+            "storeName": "Compra de ensayo"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "El movimiento · compra: la huella del ticket no es válida."
+      }
+    },
+    {
+      "id": "compra-tienda",
+      "description": "Falta la tienda",
+      "operation": "validateMovement",
+      "input": {
+        "body": {
+          "id": "mov-pagado",
+          "concept": "Compra de ensayo",
+          "amountCents": 1234,
+          "type": "gasto",
+          "categoryId": "g-ensayo",
+          "status": "realizado",
+          "paidDate": "2026-11-01",
+          "dueDate": null,
+          "notes": "",
+          "recurringId": null,
+          "occurrenceDate": null,
+          "installmentNumber": null,
+          "createdAt": "2026-11-01T08:00:00.000Z",
+          "updatedAt": "2026-11-01T08:00:00.000Z",
+          "purchase": {
+            "importId": "lectura",
+            "sourceFingerprint": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf",
+            "storeName": ""
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "El movimiento · compra: el campo «storeName» está vacío."
+      }
+    },
+    {
+      "id": "compra-pendiente",
+      "description": "Un pendiente no se puede vincular",
+      "operation": "validateMovement",
+      "input": {
+        "body": {
+          "id": "mov-ensayo",
+          "concept": "Compra de ensayo",
+          "amountCents": 1234,
+          "type": "gasto",
+          "categoryId": "g-ensayo",
+          "status": "pendiente",
+          "paidDate": null,
+          "dueDate": "2026-11-15",
+          "notes": "",
+          "recurringId": null,
+          "occurrenceDate": null,
+          "installmentNumber": null,
+          "createdAt": "2026-11-01T08:00:00.000Z",
+          "updatedAt": "2026-11-01T08:00:00.000Z",
+          "purchase": {
+            "importId": "lectura",
+            "sourceFingerprint": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf",
+            "storeName": "Compra de ensayo"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "El movimiento: solo un gasto pagado y no recurrente puede llevar un ticket."
+      }
+    },
+    {
+      "id": "compra-recurrente",
+      "description": "Un vencimiento no se puede vincular",
+      "operation": "validateMovement",
+      "input": {
+        "body": {
+          "id": "mov-pagado",
+          "concept": "Compra de ensayo",
+          "amountCents": 1234,
+          "type": "gasto",
+          "categoryId": "g-ensayo",
+          "status": "realizado",
+          "paidDate": "2026-11-01",
+          "dueDate": null,
+          "notes": "",
+          "recurringId": "regla-ensayo",
+          "occurrenceDate": null,
+          "installmentNumber": null,
+          "createdAt": "2026-11-01T08:00:00.000Z",
+          "updatedAt": "2026-11-01T08:00:00.000Z",
+          "purchase": {
+            "importId": "lectura",
+            "sourceFingerprint": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf",
+            "storeName": "Compra de ensayo"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "El movimiento: solo un gasto pagado y no recurrente puede llevar un ticket."
+      }
+    },
+    {
       "id": "movimiento-campos-extra",
       "description": "Solo se quedan los campos conocidos",
       "operation": "validateMovement",
@@ -3325,6 +3548,210 @@
             }
           ]
         }
+      }
+    },
+    {
+      "id": "compra-repetida-importId",
+      "description": "El mismo ticket aunque cambie importId",
+      "operation": "validateFinanceData",
+      "input": {
+        "body": {
+          "categories": [
+            {
+              "id": "g-ensayo",
+              "name": "Categoría de ensayo",
+              "type": "gasto",
+              "parentId": null,
+              "order": 1.5,
+              "budgetCents": 12345
+            },
+            {
+              "id": "g-ensayo-sub",
+              "name": "Subcategoría de ensayo",
+              "type": "gasto",
+              "parentId": "g-ensayo",
+              "order": 0,
+              "budgetCents": null
+            },
+            {
+              "id": "i-ensayo",
+              "name": "Ingresos de ensayo",
+              "type": "ingreso",
+              "parentId": null,
+              "order": 0,
+              "budgetCents": null
+            }
+          ],
+          "movements": [
+            {
+              "id": "mov-pagado",
+              "concept": "Compra de ensayo",
+              "amountCents": 1234,
+              "type": "gasto",
+              "categoryId": "g-ensayo",
+              "status": "realizado",
+              "paidDate": "2026-11-01",
+              "dueDate": null,
+              "notes": "",
+              "recurringId": null,
+              "occurrenceDate": null,
+              "installmentNumber": null,
+              "createdAt": "2026-11-01T08:00:00.000Z",
+              "updatedAt": "2026-11-01T08:00:00.000Z",
+              "purchase": {
+                "importId": "lectura",
+                "sourceFingerprint": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf",
+                "storeName": "Compra de ensayo"
+              }
+            },
+            {
+              "id": "otro",
+              "concept": "Compra de ensayo",
+              "amountCents": 1234,
+              "type": "gasto",
+              "categoryId": "g-ensayo",
+              "status": "realizado",
+              "paidDate": "2026-11-01",
+              "dueDate": null,
+              "notes": "",
+              "recurringId": null,
+              "occurrenceDate": null,
+              "installmentNumber": null,
+              "createdAt": "2026-11-01T08:00:00.000Z",
+              "updatedAt": "2026-11-01T08:00:00.000Z",
+              "purchase": {
+                "importId": "otra",
+                "sourceFingerprint": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf",
+                "storeName": "Compra de ensayo"
+              }
+            }
+          ],
+          "recurring": [
+            {
+              "id": "regla-ensayo",
+              "concept": "Cuota de ensayo",
+              "amountCents": 5000,
+              "type": "gasto",
+              "categoryId": "g-ensayo",
+              "frequency": "mensual",
+              "startDate": "2026-01-31",
+              "endDate": null,
+              "installments": 3,
+              "notes": "Préstamo inventado",
+              "excludedDates": [
+                "2026-02-28"
+              ],
+              "createdAt": "2026-11-01T08:00:00.000Z",
+              "updatedAt": "2026-11-01T08:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "Hay un ticket vinculado a más de un movimiento."
+      }
+    },
+    {
+      "id": "compra-repetida-sourceFingerprint",
+      "description": "El mismo ticket aunque cambie sourceFingerprint",
+      "operation": "validateFinanceData",
+      "input": {
+        "body": {
+          "categories": [
+            {
+              "id": "g-ensayo",
+              "name": "Categoría de ensayo",
+              "type": "gasto",
+              "parentId": null,
+              "order": 1.5,
+              "budgetCents": 12345
+            },
+            {
+              "id": "g-ensayo-sub",
+              "name": "Subcategoría de ensayo",
+              "type": "gasto",
+              "parentId": "g-ensayo",
+              "order": 0,
+              "budgetCents": null
+            },
+            {
+              "id": "i-ensayo",
+              "name": "Ingresos de ensayo",
+              "type": "ingreso",
+              "parentId": null,
+              "order": 0,
+              "budgetCents": null
+            }
+          ],
+          "movements": [
+            {
+              "id": "mov-pagado",
+              "concept": "Compra de ensayo",
+              "amountCents": 1234,
+              "type": "gasto",
+              "categoryId": "g-ensayo",
+              "status": "realizado",
+              "paidDate": "2026-11-01",
+              "dueDate": null,
+              "notes": "",
+              "recurringId": null,
+              "occurrenceDate": null,
+              "installmentNumber": null,
+              "createdAt": "2026-11-01T08:00:00.000Z",
+              "updatedAt": "2026-11-01T08:00:00.000Z",
+              "purchase": {
+                "importId": "lectura",
+                "sourceFingerprint": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf",
+                "storeName": "Compra de ensayo"
+              }
+            },
+            {
+              "id": "otro",
+              "concept": "Compra de ensayo",
+              "amountCents": 1234,
+              "type": "gasto",
+              "categoryId": "g-ensayo",
+              "status": "realizado",
+              "paidDate": "2026-11-01",
+              "dueDate": null,
+              "notes": "",
+              "recurringId": null,
+              "occurrenceDate": null,
+              "installmentNumber": null,
+              "createdAt": "2026-11-01T08:00:00.000Z",
+              "updatedAt": "2026-11-01T08:00:00.000Z",
+              "purchase": {
+                "importId": "lectura",
+                "sourceFingerprint": "abababababababababababababababababababababababababababababababab",
+                "storeName": "Compra de ensayo"
+              }
+            }
+          ],
+          "recurring": [
+            {
+              "id": "regla-ensayo",
+              "concept": "Cuota de ensayo",
+              "amountCents": 5000,
+              "type": "gasto",
+              "categoryId": "g-ensayo",
+              "frequency": "mensual",
+              "startDate": "2026-01-31",
+              "endDate": null,
+              "installments": 3,
+              "notes": "Préstamo inventado",
+              "excludedDates": [
+                "2026-02-28"
+              ],
+              "createdAt": "2026-11-01T08:00:00.000Z",
+              "updatedAt": "2026-11-01T08:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "Hay un ticket vinculado a más de un movimiento."
       }
     },
     {

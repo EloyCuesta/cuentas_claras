@@ -164,6 +164,17 @@ function readMovement(raw: unknown, label: string): Movement {
   }
   if (movement.status === 'realizado' && !movement.paidDate) r.fail('está realizado pero no tiene fecha de pago o cobro.')
   if (movement.status === 'pendiente' && !movement.dueDate) r.fail('está pendiente pero no tiene fecha prevista.')
+  if (isObject(raw) && raw.purchase != null) {
+    const receipt = new FieldReader(raw.purchase, `${label} · compra`)
+    const importId = receipt.string('importId', { max: 100 })
+    const sourceFingerprint = receipt.string('sourceFingerprint', { max: 64 })
+    if (!/^[0-9a-f]{64}$/.test(sourceFingerprint)) receipt.fail('la huella del ticket no es válida.')
+    movement.purchase = { importId, sourceFingerprint, storeName: receipt.string('storeName', { max: 200 }) }
+    if (movement.type !== 'gasto' || movement.status !== 'realizado' ||
+        movement.recurringId || movement.occurrenceDate || movement.installmentNumber) {
+      r.fail('solo un gasto pagado y no recurrente puede llevar un ticket.')
+    }
+  }
   return movement
 }
 
@@ -213,6 +224,17 @@ function assertIntegrity(data: FinanceData): void {
   assertUniqueIds(data.categories, 'categorías')
   assertUniqueIds(data.movements, 'movimientos')
   assertUniqueIds(data.recurring, 'recurrentes')
+
+  const imports = new Set<string>()
+  const sources = new Set<string>()
+  for (const { purchase } of data.movements) {
+    if (!purchase) continue
+    if (imports.has(purchase.importId) || sources.has(purchase.sourceFingerprint)) {
+      throw new BackupError('Hay un ticket vinculado a más de un movimiento.')
+    }
+    imports.add(purchase.importId)
+    sources.add(purchase.sourceFingerprint)
+  }
 
   const categories = new Map(data.categories.map((c) => [c.id, c]))
   for (const category of data.categories) {

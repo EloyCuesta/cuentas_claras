@@ -214,6 +214,7 @@ export function MovementDialog({
           Vas a eliminar «{movement.concept}» de {formatEuros(movement.amountCents)}. No se puede deshacer.
         </p>
         {rule && <p>Es un vencimiento del recurrente «{rule.concept}». Al eliminarlo no se volverá a crear.</p>}
+        {movement.purchase && <p>También se quitará el vínculo con el ticket de {movement.purchase.storeName}.</p>}
       </ConfirmDialog>
     )
   }
@@ -229,7 +230,9 @@ export function MovementDialog({
               )}
             </Field>
             {/* Con el ratón o el dedo, el foco se queda en el importe: changeType lo devuelve. */}
-            <div onPointerDown={() => { amountHadFocus.current = document.activeElement?.id === 'mov-amount' }}>
+            {movement?.purchase ? (
+              <p>Gasto pagado con ticket de <strong>{movement.purchase.storeName}</strong></p>
+            ) : <div onPointerDown={() => { amountHadFocus.current = document.activeElement?.id === 'mov-amount' }}>
               <Segmented
                 name="mov-type"
                 legend="Tipo"
@@ -240,7 +243,7 @@ export function MovementDialog({
                   { value: 'ingreso', label: 'Ingreso' },
                 ]}
               />
-            </div>
+            </div>}
           </div>
           <Field id="mov-concept" label="Concepto" error={errors.concept}>
             {(control) => (
@@ -327,7 +330,7 @@ export function MovementDialog({
             </Field>
           )}
           {quickDates(draft.status === 'realizado' ? 'paidDate' : 'dueDate')}
-          {futureDate && (
+          {futureDate && !movement?.purchase && (
             <p className="notice movement-future">
               <span>Es una fecha futura: si aún no se ha {isExpense ? 'pagado' : 'cobrado'}, apúntalo como pendiente.</span>
               <button type="button" className="btn" onClick={() => { changeStatus('pendiente'); setMoreOpen(true) }}>Marcar como pendiente</button>
@@ -336,7 +339,7 @@ export function MovementDialog({
           <details className="more-options" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
             <summary>Más opciones</summary>
             <div className="stack">
-              <Segmented
+              {!movement?.purchase && <Segmented
                 name="mov-status"
                 legend="Estado"
                 value={draft.status}
@@ -345,7 +348,7 @@ export function MovementDialog({
                   { value: 'realizado', label: isExpense ? 'Pagado' : 'Cobrado' },
                   { value: 'pendiente', label: 'Pendiente' },
                 ]}
-              />
+              />}
               <Field id="mov-notes" label="Notas" optional error={errors.notes}>
                 {(control) => (
                   <textarea

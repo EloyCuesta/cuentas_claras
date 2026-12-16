@@ -1,6 +1,6 @@
 {
   "format": "cuentas-claras-http-v1",
-  "provenance": "Datos inventados para BASE-01; respuestas de Express/SQLite de la rama hexagonal, sin datos personales.",
+  "provenance": "Datos inventados para BASE-01, con la versión del esquema MySQL de COM-02, sin datos personales.",
   "scenarios": [
     {
       "name": "salud pública y versión del esquema sin datos de la instalación",
@@ -25,7 +25,7 @@
               "ok": true,
               "data": {
                 "status": "ok",
-                "schemaVersion": 5
+                "schemaVersion": 6
               }
             },
             "headers": {

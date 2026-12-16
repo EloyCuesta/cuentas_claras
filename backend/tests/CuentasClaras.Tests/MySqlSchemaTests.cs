@@ -155,6 +155,27 @@ public sealed class MySqlSchemaTests
     }
 
     [Fact]
+    public async Task Un_ticket_por_movimiento_una_compra_por_lectura_y_origen_y_ningun_vinculo_huerfano()
+    {
+        await using var test = await TestDatabase.Create();
+        var (database, _) = await test.Open();
+        foreach (var id in new[] { "a", "b" })
+            await database.Run("INSERT INTO movements (id, concept, amount_cents, type, category_id, status, paid_date, created_at, updated_at) " +
+                "VALUES (?, 'Tienda', 100, 'gasto', 'g-alimentacion', 'realizado', '2026-12-01', 'x', 'x')", [id], Token);
+        const string sql = "INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name) VALUES (?, ?, ?, ?)";
+        var first = new string('a', 64);
+        var second = new string('b', 64);
+        await database.Run(sql, ["a", "lectura", first, "Tienda"], Token);
+        foreach (var (id, import, source) in new[] { ("a", "otra", second), ("b", "lectura", second), ("b", "otra", first) })
+            Assert.Equal(1062, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(sql, [id, import, source, "Otra"], Token))).Number);
+        foreach (var (import, source, store) in new[] { ("", second, "Otra"), ("otra", "ab", "Otra"), ("otra", second, "") })
+            Assert.Equal(3819, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(sql, ["b", import, source, store], Token))).Number);
+        Assert.Equal(1452, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(sql, ["c", "otra", second, "Otra"], Token))).Number);
+        await database.Run("DELETE FROM movements WHERE id = 'a'", [], Token);
+        Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM purchases"));
+    }
+
+    [Fact]
     public async Task Los_JSON_y_los_instantes_se_guardan_como_texto_exacto()
     {
         await using var test = await TestDatabase.Create();
