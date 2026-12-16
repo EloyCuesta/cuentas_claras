@@ -7332,6 +7332,65 @@
       }
     },
     {
+      "id": "compra-cantidad-empate-exacto",
+      "description": "Un empate exacto (2^-7) redondea como toFixed y no vale",
+      "operation": "validateMovement",
+      "input": {
+        "body": {
+          "id": "mov-pagado",
+          "concept": "Compra de ensayo",
+          "amountCents": 1234,
+          "type": "gasto",
+          "categoryId": "g-ensayo",
+          "status": "realizado",
+          "paidDate": "2026-11-01",
+          "dueDate": null,
+          "notes": "",
+          "recurringId": null,
+          "occurrenceDate": null,
+          "installmentNumber": null,
+          "createdAt": "2026-11-01T08:00:00.000Z",
+          "updatedAt": "2026-11-01T08:00:00.000Z",
+          "purchase": {
+            "importId": "lectura",
+            "sourceFingerprint": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf",
+            "storeName": "Compra de ensayo",
+            "detail": {
+              "lines": [
+                {
+                  "rawName": "LECHE ENTERA 1L",
+                  "alias": "Leche",
+                  "quantity": 0.0078125,
+                  "unit": "l",
+                  "content": 1.5,
+                  "unitPriceCents": 95,
+                  "amountCents": 190,
+                  "discountCents": 20,
+                  "needsReview": false
+                }
+              ],
+              "adjustments": [
+                {
+                  "label": "Cupón",
+                  "amountCents": -50,
+                  "needsReview": false
+                },
+                {
+                  "label": "Redondeo",
+                  "amountCents": null,
+                  "needsReview": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "El movimiento · artículo 1: cantidad no válida."
+      }
+    },
+    {
       "id": "compra-contenido-de-mas",
       "description": "El contenido no pasa de 1 000 000",
       "operation": "validateMovement",

@@ -364,14 +364,14 @@ public static class FinanceRequests
         public long? NullableInteger(string key, long min, long max) => IsNullish(Get(raw, key)) ? null : Integer(key, min, max);
 
         /// <summary>
-        /// Una cantidad o un contenido: mayor que 0, hasta 1 000 000 y con 6 decimales como mucho (Number(n.toFixed(6)) === n).
+        /// Una cantidad o un contenido: mayor que 0, hasta 1 000 000 y con 6 decimales como mucho (Number(n.toFixed(6)) === n,
+        /// con JsNumber: el mismo redondeo del valor exacto que toFixed).
         /// Se devuelve como decimal con los dígitos más cortos del doble ("R"), los mismos que escribe JSON.stringify.
         /// </summary>
         public decimal Measurement(string key)
         {
             var n = Number(key);
-            if (n <= 0 || n > 1_000_000
-                || double.Parse(n.ToString("F6", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture) != n)
+            if (n <= 0 || n > 1_000_000 || JsNumber.Parse(JsNumber.ToFixed(n, 6)) != n)
                 throw Fail("cantidad no válida.");
             return decimal.Parse(n.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
         }

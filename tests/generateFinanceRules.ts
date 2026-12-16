@@ -118,6 +118,8 @@ add('compra-detalle-sin-ajustes', 'El detalle necesita las dos listas', 'validat
 add('compra-alias-vacio', 'Un alias vacío no vale (la base de datos lo rechazaría)', 'validateMovement', withLines([{ ...line, alias: ' ' }]))
 add('compra-cantidad-siete-decimales', 'Como mucho 6 decimales', 'validateMovement', withLines([{ ...line, quantity: 0.1234567 }]))
 add('compra-cantidad-minima', 'Una millonésima vale', 'validateMovement', withLines([{ ...line, quantity: 0.000001, content: 1000000 }]))
+add('compra-cantidad-empate-exacto', 'Un empate exacto (2^-7) redondea como toFixed y no vale', 'validateMovement',
+  withLines([{ ...line, quantity: 0.0078125 }]))
 add('compra-contenido-de-mas', 'El contenido no pasa de 1 000 000', 'validateMovement', withLines([{ ...line, content: 1000000.5 }]))
 add('compra-cantidad-texto', 'Una cantidad que no es número', 'validateMovement', withLines([{ ...line, quantity: '2' }]))
 add('compra-unidad-otra', 'Una unidad desconocida', 'validateMovement', withLines([{ ...line, unit: 'cl' }]))
