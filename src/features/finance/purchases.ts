@@ -1,4 +1,4 @@
-import type { Category, Movement } from '#shared/finance/types.ts'
+import type { Category, Movement, PurchaseDetail } from '#shared/finance/types.ts'
 import type { PurchaseInput } from './FinanceRepository.ts'
 
 /** Los ids iniciales sobreviven a los cambios de nombre. Nunca adivinar por el texto de una categoría. */
@@ -29,4 +29,23 @@ export function firstLineErrorId(prefix: string, errors: readonly Partial<Record
     if (field) return lineFieldId(prefix, index, field)
   }
   return null
+}
+
+/** Lo que revisa «Detalle de la compra»: el detalle, la revisión y el ticket con que se leyó. */
+export interface PurchaseBase {
+  importId: string
+  revision: number
+  detail: PurchaseDetail
+}
+
+/**
+ * Volver a abrir una compra tras un 409: lo que hay ahora en pantalla (ya releído), o null si el gasto ya no tiene
+ * compra. Sin artículos, el detalle va vacío.
+ */
+export function purchaseBase(movements: readonly Movement[], movementId: string): PurchaseBase | null {
+  const purchase = movements.find(m => m.id === movementId)?.purchase
+  return purchase ? {
+    importId: purchase.importId, revision: purchase.revision ?? 0,
+    detail: purchase.detail ?? { lines: [], adjustments: [] },
+  } : null
 }

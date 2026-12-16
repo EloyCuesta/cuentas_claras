@@ -208,17 +208,23 @@ test('guarda los artículos con la compra y los revisa después sin tocar el gas
   const detail = page.getByRole('dialog', { name: 'Detalle de la compra' })
   await detail.getByRole('button', { name: /Pan de barra/ }).click()
   await detail.getByLabel('Cantidad').fill('2')
-  const other = await page.request.put('/api/compras/' + saved.id,
-    { data: { importId: saved.purchase!.importId, revision: 0, detail: saved.purchase!.detail } })
+  const other = await page.request.post('/api/compras/alias',
+    { data: { alias: 'Barra del otro móvil', lines: [{ movementId: saved.id, revision: 0, position: 0 }] } })
   expect(other.ok()).toBe(true)
-  await detail.getByRole('button', { name: 'Guardar artículos' }).click()
+  const save = detail.getByRole('button', { name: 'Guardar artículos' })
+  await save.click()
   await expect(detail.getByText('Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.')).toBeVisible()
   await expect(detail.getByLabel('Cantidad')).toHaveValue('2')
-  await detail.getByRole('button', { name: 'Guardar artículos' }).click()
+  await expect(save).toBeDisabled()
+  await detail.getByRole('button', { name: 'Volver a abrir' }).click()
+  await detail.getByRole('button', { name: /Barra del otro móvil/ }).click()
+  await expect(detail.getByLabel('Cantidad')).toHaveValue('1')
+  await detail.getByLabel('Cantidad').fill('2')
+  await save.click()
   await expect(page.getByText('Artículos guardados')).toBeVisible()
   await expect(detail).toBeHidden()
   expect((await accounts(page)).movements).toMatchObject([{ id: saved.id, amountCents: 5000, paidDate: saved.paidDate,
-    categoryId: saved.categoryId, purchase: { revision: 2, detail: { lines: [{ alias: 'Pan de barra', quantity: 2 }] } } }])
+    categoryId: saved.categoryId, purchase: { revision: 2, detail: { lines: [{ alias: 'Barra del otro móvil', quantity: 2 }] } } }])
 })
 
 test('sin «Guardar los artículos» solo se guarda la cabecera', async ({ page }) => {
