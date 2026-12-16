@@ -1,0 +1,64 @@
+# Cuentas claras — Producto
+
+Qué problema resuelve la app, para quién y qué no debe dejar de cumplir. Es la ficha corta para decidir una tarea; el detalle de uso está en el [README](README.md), el porqué de cada regla en [decisiones](docs/decisiones.md) y la forma de trabajar en [AGENTS.md](AGENTS.md).
+
+Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los tests), **decisión** (la tomó la persona y está escrita), **hipótesis** (se cree, pero falta comprobarlo) o **pendiente** (falta que la persona decida).
+
+## Para quién y para qué
+
+- **Una persona y su casa** (decisión). Una instalación en un ordenador de casa, usada desde ese ordenador y desde los móviles por la wifi. Un solo código de acceso para las cuentas; sin usuarios ni permisos por persona.
+- **Las cuentas** responden de un vistazo: cuánto entra y sale este mes, en qué se va, qué pagos quedan, cuánto quedará después de lo previsto y cómo va el año (hecho).
+- **La despensa** la usa cualquiera de casa, sin el código: qué hay, qué se está acabando (con los tickets), el repaso de la semana y la lista de la compra para WhatsApp (hecho).
+- **Fácil y rápida en el móvil** (decisión, medida en UX-00 a UX-07 de [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)): apuntar un gasto con una categoría habitual en 3 toques más el importe y el concepto, + / − del producto a la vista, y nada de esperas innecesarias.
+
+## Flujos prioritarios
+
+1. Apuntar un gasto o un ingreso, y marcar pagado un pendiente (con «Deshacer»).
+2. Ver el mes y el año: lo real frente a lo previsto, por categoría, con presupuestos.
+3. Recurrentes: sus vencimientos aparecen solos, sin duplicarse.
+4. Escanear un ticket, revisar lo dudoso y guardarlo: la despensa aprende qué se compra y cada cuánto.
+5. Repaso de la semana y lista de la compra.
+6. Copias: descargar y restaurar las finanzas (JSON) y la copia completa de MySQL.
+
+## Requisitos observables
+
+La regla canónica está en el enlace; aquí solo se resume.
+
+| Requisito | Tipo | Dónde está la regla |
+| --- | --- | --- |
+| Importes en céntimos enteros; una sola moneda (euro) | hecho | `docs/convenciones.md` («Dinero y fechas») |
+| Fechas de calendario sin hora; «hoy» lo pone el navegador | hecho | `docs/convenciones.md` y `docs/decisiones.md` |
+| Lo realizado cuenta en su fecha de pago, lo pendiente en su vencimiento; lo previsto se ve «a lápiz» y con su etiqueta | hecho | `docs/decisiones.md` («Real y previsto») y `docs/frontend.md` |
+| Un vencimiento no existe dos veces, aunque se abran varias pestañas o móviles | hecho | `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
+| + y − suman sobre el valor del servidor; editar un producto cambiado por otro da conflicto, no lo pisa | hecho | `backend/src/CuentasClaras.Application/Pantry/AGENTS.md` |
+| Un ticket no se guarda dos veces, y guardarlo es todo o nada | hecho | `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` |
+| Ninguna cifra de un ticket mal leída sin marcar; el total nunca decide un importe | hecho en el banco sintético (0 mal sin marcar, `tools/banco-tickets/despues.md`); con tickets reales, hipótesis | `shared/AGENTS.md` y `tools/banco-tickets/AGENTS.md` |
+| OCR en el propio equipo; las imágenes no se guardan y nada sale a Internet | hecho | `docs/decisiones.md` («Tickets con OCR local») |
+| Sin el código no se ve nada financiero (la protección está en el servidor) | hecho | `backend/src/CuentasClaras.Application/Auth/AGENTS.md` |
+| Restaurar una copia de finanzas no toca la despensa ni los tickets | hecho | `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
+| Los datos reales nunca se usan en pruebas ni los lee un agente | decisión | [AGENTS.md](AGENTS.md) («Reglas que no se rompen») |
+| Escritorio y móvil, claro y oscuro, contraste AA y teclado | hecho | `docs/frontend.md` |
+
+## Fuera de alcance
+
+Decisiones escritas en el [README](README.md) («Límites de esta versión») y en [decisiones](docs/decisiones.md):
+
+- Saldos, cuentas bancarias o conexión con el banco: el resultado del mes no es un saldo.
+- Varios usuarios, permisos por persona o sincronización.
+- Exponer la app a Internet: va por HTTP en casa, sin cifrar.
+- Funcionar sin conexión (no hay service worker).
+- Que los tickets creen gastos en las cuentas, o que la despensa entre en las copias JSON.
+- Tablas de vivienda, préstamos o seguros: son categorías y recurrentes.
+
+## Hipótesis por validar
+
+- **Tickets reales.** La lectura está medida con tickets sintéticos con el formato de Lidl Plus y con una captura real; la fila «real-N» del banco falta (PERSONA, en [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)). Hasta medirla no se sabe si con tickets reales también queda 0 mal sin marcar, ni si las dos relecturas de la banda podrían votar solas (`docs/decisiones.md`, FIX-02).
+- **Otras tiendas.** La lectura está afinada para Lidl; que las demás se lean «con reglas generales» de forma útil no está medido.
+- **Datos antiguos del navegador.** Retirar la migración desde IndexedDB depende de que ningún navegador de casa conserve datos sin pasar (`docs/decisiones.md`, «Pendiente»).
+- **El backend .NET con MySQL 8.0.36.** El uso diario ya va en .NET (CUT-FINAL, 15 de diciembre de 2026), pero las suites se pasaron en MySQL 8.4.13 de ensayo y no se han repetido en la 8.0.36 de la persona (`docs/migration/STATUS.md`).
+
+## Decisiones pendientes de la persona
+
+- **Qué versión de MySQL se da por buena.** El README pide MySQL Server 8.4; STATUS registra que su instalación es la 8.0.36 y que las suites no se han repetido en ella.
+- **Retirar la migración de los datos del navegador** (un PR aparte, cuando se confirme la hipótesis de arriba).
+- **Líneas transcritas de tickets reales en las pruebas**: se quedan como están o se sustituyen por inventadas sin debilitar el lector (`docs/decisiones.md`, «Pendiente»).
