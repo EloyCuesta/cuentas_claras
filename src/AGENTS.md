@@ -12,7 +12,7 @@ React 19 con TypeScript, servida por Vite. Organizada por funcionalidades: pocas
 | `src/Root.tsx` | Con el código: AdminApp, que se descarga aparte con `lazyComponent` (la pantalla de entrada no lo descarga). Sin él: GuestApp. |
 | `src/AdminApp.tsx` | Con el código: FinanceProvider (con la migración del navegador) y App, en su propio archivo JS (UX-06). |
 | `src/App.tsx` | La app completa: menú, páginas y diálogos de movimientos y Compras. |
-| `src/GuestApp.tsx` | La pantalla de entrada, sin sesión: la marca, el título «Cuentas claras», «Escribe el código para ver tus cuentas.» y «Tengo el código», que abre LoginDialog. No pide datos ni ejecuta la migración del navegador. |
+| `src/GuestApp.tsx` | La pantalla de entrada (la landing), sin sesión: la marca, el título «Cuentas claras», la frase de la app, «Iniciar sesión» (abre LoginDialog), «Tengo una invitación · Aún no disponible» (solo texto) y «Un ticket de ejemplo» con datos inventados y BudgetMeter. No pide datos ni ejecuta la migración del navegador. |
 | `src/styles.css` | Todos los estilos (tokens, base, estructura, componentes y páginas). |
 | `src/api/` | `client.ts` (apiRequest, ApiError, ServerUnavailableError, onUnauthorized) y `storageErrors.ts` (mensajes para la persona). |
 | `src/ui/` | Componentes y utilidades genéricos: Dialog, Section, forms, Icon, Amount, EmptyState, ToastProvider, BudgetMeter, Loading (esqueletos, la pantalla de carga y LoadBoundary), lazyComponent, helpers y useHashRoute. |

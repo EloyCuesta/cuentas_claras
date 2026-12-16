@@ -3189,14 +3189,149 @@ button, a, summary, .segmented__option, .ticket-pick {
   outline: none;
 }
 
-/* La pantalla de entrada: el título, una frase y «Tengo el código». */
-.guest__entry {
+/* La landing: la frase y el acceso; al lado (escritorio) o debajo (móvil), un ticket de ejemplo
+ * en tres pasos. Nada del ejemplo se puede pulsar: es tinta sobre papel, sin azul de acción. */
+.landing {
+  display: grid;
+  gap: 32px;
+  align-items: start;
+  padding-top: 24px;
+}
+
+.landing__intro {
   display: grid;
   justify-items: start;
-  align-content: start;
   gap: 12px;
-  max-width: 40rem;
-  padding-top: 32px;
+  max-width: 34rem;
+}
+
+.landing__lead {
+  font-size: var(--step-1);
+  color: var(--ink-2);
+}
+
+.landing__actions {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.landing__soon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--pencil);
+}
+
+.landing__example {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  background: var(--sheet);
+}
+
+.landing__example-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.landing__example-head h2 {
+  font-size: var(--step-1);
+}
+
+.landing__steps {
+  display: grid;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+
+.landing__step {
+  display: grid;
+  gap: 8px;
+  counter-increment: paso;
+}
+
+.landing__step h3 {
+  font-size: var(--step-0);
+}
+
+.landing__step h3::before {
+  content: counter(paso) '. ';
+  color: var(--pencil);
+}
+
+.landing__movement {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing__movement > strong {
+  white-space: nowrap;
+}
+
+/* El ticket de papel: impreso en tinta, monoespaciado como en caja. */
+.example-ticket {
+  display: grid;
+  gap: 8px;
+  max-width: 22rem;
+  padding: 14px 16px;
+  border: 1px dashed var(--rule-strong);
+  background: var(--sheet-2);
+  color: var(--ink);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+
+.example-ticket__shop {
+  font-weight: 700;
+  text-align: center;
+}
+
+.example-ticket__lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.example-ticket__lines li,
+.example-ticket__total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.example-ticket__detail {
+  color: var(--ink-2);
+}
+
+.example-ticket__total {
+  padding-top: 8px;
+  border-top: 1px dashed var(--rule-strong);
+  font-weight: 700;
+}
+
+@media (min-width: 900px) {
+  .landing {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 48px;
+    padding-top: 48px;
+  }
 }
 
 /* 7. Escanear un ticket -------------------------------------------------------- */

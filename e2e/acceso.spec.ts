@@ -23,10 +23,12 @@ function recordApiRequests(page: Page): string[] {
   return seen
 }
 
+const LANDING_SENTENCE = 'Apunta tus gastos e ingresos y lee los tickets de la compra para saber cada mes cuánto te queda.'
+
 async function expectEntryScreen(page: Page) {
   await expect(page.getByRole('heading', { name: 'Cuentas claras', level: 1 })).toBeVisible()
-  await expect(page.getByText('Escribe el código para ver tus cuentas.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Tengo el código' })).toBeVisible()
+  await expect(page.getByText(LANDING_SENTENCE)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible()
   await expect(page.getByRole('navigation')).toHaveCount(0)
   await expect(page.getByText(/Despensa/)).toHaveCount(0)
 }
@@ -66,11 +68,55 @@ test('sin el código solo se ve la pantalla de entrada y no pide datos financier
   expect((await page.request.get('/api/data')).status()).toBe(401)
 })
 
+test('la landing explica la app con un ticket inventado y se usa con el teclado', async ({ page }) => {
+  await page.goto('/')
+  await expectEntryScreen(page)
+
+  // La invitación aún no existe: se dice, sin enlace, botón ni formulario.
+  const invitation = page.getByText('Tengo una invitación')
+  await expect(invitation).toBeVisible()
+  await expect(page.getByText('Aún no disponible')).toBeVisible()
+  await expect(page.getByRole('link', { name: /invitación/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /invitación/ })).toHaveCount(0)
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+
+  // El ejemplo: el ticket, el gasto apuntado y lo que queda de Alimentación, con datos inventados.
+  const example = page.getByRole('region', { name: 'Un ticket de ejemplo' })
+  await expect(example).toContainText('Datos inventados')
+  await expect(example).toContainText('SUPERMERCADO DE EJEMPLO')
+  await expect(example).toContainText(/Total\s*9,25\s€/)
+  await expect(example).toContainText('Compra del supermercado')
+  await expect(example).toContainText(/149,25\s€ de 300,00\s€/)
+  await expect(example).toContainText(/Quedan 150,75\s€/)
+  await expect(example.getByRole('img', { name: 'Gastado el 50 % del presupuesto' })).toBeVisible()
+  // Lo comprueba «Productos: artículos del OCR real…» en e2e/compras.spec.ts.
+  await expect(example).toContainText('Si guardas los artículos, cada producto queda en Productos con el precio de cada compra.')
+  // Nada del ejemplo se puede pulsar ni enfocar.
+  await expect(example.locator('a, button, input, select, textarea, [tabindex]')).toHaveCount(0)
+
+  // Teclado: la primera parada es «Iniciar sesión», con contorno; Intro abre el código y Escape devuelve el foco.
+  await page.keyboard.press('Tab')
+  const signInButton = page.getByRole('button', { name: 'Iniciar sesión' })
+  await expect(signInButton).toBeFocused()
+  const outline = await signInButton.evaluate((el) => getComputedStyle(el).outlineStyle)
+  expect(outline).not.toBe('none')
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Código de acceso' })
+  await expect(dialog.getByLabel('Código')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(signInButton).toBeFocused()
+
+  // Ni en el móvil ni en el escritorio se desplaza a lo ancho.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+})
+
 test('con el código se ve todo; al cerrar la sesión se vuelve a la pantalla de entrada', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
-  await page.getByRole('button', { name: 'Tengo el código' }).click()
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click()
   const dialog = page.getByRole('dialog', { name: 'Código de acceso' })
   const code = dialog.getByLabel('Código')
   await expect(code).toBeFocused()

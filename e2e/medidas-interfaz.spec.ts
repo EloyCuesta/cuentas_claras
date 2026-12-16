@@ -154,12 +154,12 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
   step('entrada')
   // Peso al abrir la pantalla de entrada (sin sesión), antes de iniciarla.
   report.invitado = await initialAssets(page, '/', page.getByRole('heading', { name: 'Cuentas claras', level: 1 }))
-  // El acceso (desde UX-08): «Tengo el código» abre «Código de acceso», en claro y en oscuro.
+  // El acceso (desde UX-08): «Iniciar sesión» (antes «Tengo el código») abre «Código de acceso», en claro y en oscuro.
   for (const [scheme, theme] of [['light', 'claro'], ['dark', 'oscuro']] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     const dir = join(DIR!, `${info.project.name}-${theme}`)
     mkdirSync(dir, { recursive: true })
-    await page.getByRole('button', { name: 'Tengo el código' }).click()
+    await page.getByRole('button', { name: 'Iniciar sesión' }).click()
     await expect(page.getByRole('dialog', { name: 'Código de acceso' })).toBeVisible()
     await settle()
     await page.screenshot({ path: join(dir, '12-dialogo-acceso.png') })

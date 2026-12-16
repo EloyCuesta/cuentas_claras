@@ -3,7 +3,7 @@
 > Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/` y `src/ui/`. Lo usan: `src/main.tsx` (AuthProvider), `src/Root.tsx` (useAuth), `src/GuestApp.tsx` (LoginDialog) y la feature finance (SessionPanel, en Ajustes). En el servidor es el módulo Auth (`backend/src/CuentasClaras.Application/Auth/`).
 
 ## Qué ve la persona
-Sin el código, solo la pantalla de entrada (`src/GuestApp.tsx`): «Cuentas claras», «Escribe el código para ver tus cuentas.» y «Tengo el código», que abre el formulario «Código de acceso». Con el código, toda la app; en *Ajustes › Sesión*, «Cerrar sesión». Si la sesión caduca o el servidor se reinicia mientras se usa la app, vuelve a la pantalla de entrada con un aviso.
+Sin el código, solo la pantalla de entrada (`src/GuestApp.tsx`, la landing): «Cuentas claras», la frase de la app, «Iniciar sesión», que abre el formulario «Código de acceso», la invitación aún no disponible y un ticket de ejemplo. Con el código, toda la app; en *Ajustes › Sesión*, «Cerrar sesión». Si la sesión caduca o el servidor se reinicia mientras se usa la app, vuelve a la pantalla de entrada con un aviso.
 
 ## Componentes
 | Componente | Archivo | Qué hace | Test e2e |
@@ -20,8 +20,10 @@ Sin el código, solo la pantalla de entrada (`src/GuestApp.tsx`): «Cuentas clar
 
 ## Textos y accesibilidad
 Los e2e buscan por estos textos; no los cambies sin cambiar el test:
-- en la pantalla de entrada, el título «Cuentas claras» y «Escribe el código para ver tus cuentas.»;
-- botón «Tengo el código», diálogo «Código de acceso» (con «Con el código verás tus cuentas: resumen, movimientos, recurrentes, compras, presupuestos y ajustes.»), campo «Código» (`type=password`, `autocomplete=off`, con el foco al abrir) y botón «Entrar»;
+- en la pantalla de entrada, el título «Cuentas claras» y «Apunta tus gastos e ingresos y lee los tickets de la compra para saber cada mes cuánto te queda.»;
+- «Tengo una invitación» y «Aún no disponible», solo texto: sin enlace, botón ni formulario, porque las invitaciones no existen;
+- la región «Un ticket de ejemplo», con «Datos inventados», «SUPERMERCADO DE EJEMPLO», el total de 9,25 €, «Compra del supermercado», «Quedan 150,75 €» y «Si guardas los artículos, cada producto queda en Productos con el precio de cada compra.» (lo respalda la prueba de Productos de `e2e/compras.spec.ts`);
+- botón «Iniciar sesión» (la primera parada del tabulador; Escape en el diálogo le devuelve el foco), diálogo «Código de acceso» (con «Con el código verás tus cuentas: resumen, movimientos, recurrentes, compras, presupuestos y ajustes.»), campo «Código» (`type=password`, `autocomplete=off`, con el foco al abrir) y botón «Entrar»;
 - el error del servidor en un `role=alert` («El código no es correcto.»);
 - en Ajustes, «Al cerrar la sesión se volverá a pedir el código.» y el botón «Cerrar sesión», y el aviso «La sesión ha terminado. Escribe el código otra vez para ver tus cuentas.».
 

@@ -44,7 +44,7 @@ npm run preview      # en otra: la web en http://localhost:4173 (también envía
 
 `dist/` sigue siendo un conjunto de archivos estáticos, pero necesita el servidor de la API (y MySQL) para leer y guardar los datos.
 
-**Usarla en el móvil** (misma red wifi): `npm run dev:server` en una terminal y `npm run dev:web -- --host` en otra. Abre en el móvil la dirección «Network» que aparece en la consola. Sin el código solo se ve la pantalla de entrada; con «Tengo el código» se ve todo. El móvil y el ordenador ven los mismos datos, porque los dos usan la base de datos del ordenador. MySQL no tiene que estar abierto a la red: solo lo usa el servidor, en el mismo equipo.
+**Usarla en el móvil** (misma red wifi): `npm run dev:server` en una terminal y `npm run dev:web -- --host` en otra. Abre en el móvil la dirección «Network» que aparece en la consola. Sin el código solo se ve la pantalla de entrada; con «Iniciar sesión» y el código se ve todo. El móvil y el ordenador ven los mismos datos, porque los dos usan la base de datos del ordenador. MySQL no tiene que estar abierto a la red: solo lo usa el servidor, en el mismo equipo.
 
 **En la pantalla de inicio**: el navegador del móvil puede añadirla como una app (con su icono). Sigue necesitando la red de casa: no funciona sin conexión.
 
@@ -138,8 +138,8 @@ Las cuentas solo se ven con un código que pones tú. Sin él, la app solo ense�
 
 Cómo funciona:
 
-- **Sin código**: solo la pantalla de entrada, con «Cuentas claras» y «Tengo el código». No pide ningún dato de tus cuentas. Cualquier enlace, como `#resumen` o el antiguo `#despensa`, lleva a ella.
-- **Con el código** («Tengo el código») se ve todo: el resumen, los movimientos, los recurrentes, los presupuestos, Compras y los ajustes.
+- **Sin código**: solo la pantalla de entrada, que explica la app con un ticket inventado (un gasto apuntado y lo que queda del presupuesto de Alimentación), con «Iniciar sesión». «Tengo una invitación» aparece como «Aún no disponible»: las invitaciones no existen todavía. No pide ningún dato de tus cuentas. Cualquier enlace, como `#resumen` o el antiguo `#despensa`, lleva a ella.
+- **Con el código** («Iniciar sesión») se ve todo: el resumen, los movimientos, los recurrentes, los presupuestos, Compras y los ajustes.
 - La protección está en el **servidor**: cualquier petición sin sesión, salvo la salud y el propio acceso, responde `401`, aunque alguien la escriba a mano. Ocultar botones no bastaría, porque Vite reenvía `/api` al servidor.
 - Al acertar el código, el servidor da una **sesión de 12 horas** en una cookie `HttpOnly` (el JavaScript de la página no la puede leer). Sobrevive a recargar la página. El código no se guarda en el navegador.
 - **Cerrar sesión** está en *Ajustes › Sesión*. También se pierde al **reiniciar el servidor** (las sesiones viven en memoria): hay que volver a escribir el código.
