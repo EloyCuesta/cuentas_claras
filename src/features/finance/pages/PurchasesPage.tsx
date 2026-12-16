@@ -9,11 +9,15 @@ import { BudgetMeter } from '../../../ui/BudgetMeter.tsx'
 import { Icon } from '../../../ui/Icon.tsx'
 import { MovementList } from '../components/MovementList.tsx'
 import { PeriodPicker } from '../components/PeriodPicker.tsx'
+import { PurchasesSwitch } from '../components/PurchasesSwitch.tsx'
 import { useFinance } from '../financeContext.ts'
 import { FOOD } from '../purchases.ts'
 import { BudgetEditor } from './BudgetsPage.tsx'
 
-/** El presupuesto y el historial leen los mismos movimientos. Lo pendiente se muestra aparte. */
+/**
+ * El presupuesto y el historial leen los mismos movimientos. Lo pendiente se muestra aparte. «Compras | Productos»
+ * lleva a los artículos (#productos); cada ticket con detalle dice cuántos artículos tiene.
+ */
 export function PurchasesPage({ month, years, onMonthChange, categoryId, onCategoryChange, onScan, onEdit, onDetail, notice }: {
   month: YearMonth
   years: number[]
@@ -40,6 +44,7 @@ export function PurchasesPage({ month, years, onMonthChange, categoryId, onCateg
         <h1 className="page-title" tabIndex={-1}>Compras</h1>
         <button type="button" className="btn btn--primary" onClick={onScan}><Icon name="upload" />Escanear ticket</button>
       </header>
+      <PurchasesSwitch current="compras" />
       <section className="sheet stack" aria-label="Presupuesto de compras">
         <div className="page-header">
           <select className="select select--compact" aria-label="Presupuesto por categoría" value={line?.category.id ?? ''}

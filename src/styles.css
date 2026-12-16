@@ -2700,6 +2700,46 @@ button, a, summary, .segmented__option, .ticket-pick {
 .purchases .budget__status { font-size: var(--step-1); }
 .purchases .page-header > select { max-width: 100%; }
 
+/* Productos (ProductsPage): los filtros son los de Movimientos, siempre abiertos; cada producto, una hoja con su
+ * historial en filas de fecha, tienda, cantidad y precio. */
+.filters__panel.products__filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.products__totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 32px;
+}
+.products__totals > div { display: grid; gap: 2px; }
+.products__ticket-total { font-size: var(--step-1); font-variant-numeric: tabular-nums; }
+.products__note { flex-basis: 100%; margin: 0; }
+.products__list, .products__suggestions, .products__history { list-style: none; margin: 0; padding: 0; }
+.products__list { display: grid; gap: 12px; }
+.products__suggestion, .products__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.products__suggestion + .products__suggestion { border-top: 1px dashed var(--rule); }
+.products__confirm p { margin: 0; flex: 1 1 14rem; }
+.products__row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.products__row + .products__row { border-top: 1px solid var(--rule); }
+.products__price { text-align: right; font-variant-numeric: tabular-nums; }
+.products__meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+@media (max-width: 480px) {
+  .products .sheet { padding: 14px; }
+  .products__row { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
 @media (max-width: 480px) {
   .purchases > .page-header { column-gap: 8px; }
   .purchases > .page-header .btn { padding-inline: 12px; }

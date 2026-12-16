@@ -17,6 +17,9 @@ function statusText(movement: Movement, today: ISODate): { text: string; late: b
     : { text: `Vence el ${formatDate(due)}`, late: false }
 }
 
+/** «1 artículo», «3 artículos». */
+const articles = (n: number) => `${n} ${n === 1 ? 'artículo' : 'artículos'}`
+
 function MovementItem({
   movement,
   today,
@@ -51,6 +54,7 @@ function MovementItem({
             <span className={status.late ? 'text-negative' : undefined}>{status.text}</span>
             <span>{categoryPath(movement.categoryId, categories)}</span>
             {movement.purchase && <span className="move__tag">Ticket de {movement.purchase.storeName}</span>}
+            {detail && <span>{articles(movement.purchase!.detail!.lines.length)}</span>}
             {movement.recurringId && (
               <span className="move__tag">
                 <Icon name="repeat" size={14} />
@@ -72,7 +76,7 @@ function MovementItem({
   )
 }
 
-/** Movimientos agrupados por mes (de la fecha de pago o la prevista). Con `onDetail`, un gasto con artículos ofrece «Ver artículos». */
+/** Movimientos agrupados por mes (de la fecha de pago o la prevista). Con `onDetail` (Compras), un gasto con artículos dice cuántos tiene y ofrece «Ver artículos». */
 export function MovementList({
   movements,
   today,

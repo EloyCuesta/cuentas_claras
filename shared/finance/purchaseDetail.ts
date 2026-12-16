@@ -72,7 +72,7 @@ export function formatMeasure(n: number): string {
 }
 
 /** «2 × 1,5 l», «0,75 kg» o «3 ud». */
-export function describeQuantity(line: PurchaseLine): string {
+export function describeQuantity(line: Pick<PurchaseLine, 'quantity' | 'unit' | 'content'>): string {
   return line.content === null
     ? `${formatMeasure(line.quantity)} ${line.unit}`
     : `${formatMeasure(line.quantity)} × ${formatMeasure(line.content)} ${line.unit}`

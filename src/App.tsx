@@ -3,6 +3,7 @@ import { Icon, LogoMark, type IconName } from './ui/Icon.tsx'
 import {
   MovementDialog,
   PurchasesPage,
+  ProductsPage,
   PurchaseDialog,
   PurchaseDetailDialog,
   type PurchaseResult,
@@ -38,8 +39,12 @@ const NAV: { route: Route; label: string; icon: IconName; desktopOnly?: boolean 
   { route: 'ajustes', label: 'Ajustes', icon: 'settings' },
 ]
 
-/** La plantilla anual vive dentro de «Resumen» (se cambia con Mes | Año), sin entrada propia en el menú. */
-const navRouteOf = (route: Route): Route => route === 'despensa' ? 'compras' : route === 'anual' ? 'resumen' : route
+/**
+ * La plantilla anual vive dentro de «Resumen» (se cambia con Mes | Año), y Productos y la Despensa compartida dentro de
+ * «Compras» (Productos, con Compras | Productos), sin entrada propia en el menú.
+ */
+const navRouteOf = (route: Route): Route =>
+  route === 'despensa' || route === 'productos' ? 'compras' : route === 'anual' ? 'resumen' : route
 
 /** En el móvil, la pestaña que se resalta para una sección sin pestaña propia. */
 const mobileNavRouteOf = (route: Route): Route => (route === 'presupuestos' ? 'resumen' : navRouteOf(route))
@@ -86,7 +91,7 @@ export default function App() {
   // Al cambiar de sección: título de la pestaña, scroll arriba y foco en el título (lectores de pantalla).
   useLayoutEffect(() => {
     if (route !== 'resumen' && route !== 'anual') origin.current = null
-    const label = route === 'despensa' ? 'Despensa' : route === 'anual' ? 'Año' : (NAV.find((item) => item.route === route)?.label ?? 'Resumen')
+    const label = route === 'despensa' ? 'Despensa' : route === 'productos' ? 'Productos' : route === 'anual' ? 'Año' : (NAV.find((item) => item.route === route)?.label ?? 'Resumen')
     document.title = `${label} — Cuentas claras`
     if (firstRender.current) {
       firstRender.current = false
@@ -140,6 +145,9 @@ export default function App() {
         onCategoryChange={id => { setNotice(''); setPurchaseCategory(id) }}
         onEdit={movement => { setNotice(''); openEdit(movement) }}
         onDetail={movement => { setNotice(''); setEditor({ kind: 'purchase-detail', movement }) }} />
+      break
+    case 'productos':
+      page = <ProductsPage />
       break
     case 'movimientos':
       page = <MovementsPage filters={filters} onFiltersChange={setFilters} onAdd={openNew} onEdit={openEdit} onPay={openPay} />
