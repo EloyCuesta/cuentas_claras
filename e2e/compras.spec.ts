@@ -182,9 +182,53 @@ test('un total dudoso exige comprobarlo y sin Supermercado se elige la categorí
   await page.getByRole('button', { name: 'Confirmar compra' }).click()
   await expect(page.getByRole('checkbox', { name: /He comprobado/ })).toBeFocused()
   expect((await accounts(page)).movements).toEqual([])
-  await page.getByText(/Revisar detalle del ticket/).click()
+  await expect(page.getByText('Revisar detalle del ticket (1)')).toBeVisible()
   await expect(page.getByText(/PAN BARRA.*15,00/)).toBeVisible()
+  await expect(page.getByText('Las imágenes no se guardan.')).toBeVisible()
   await confirm(page)
   await expect(page.getByText(/Compra registrada/)).toBeVisible()
   expect((await accounts(page)).movements).toMatchObject([{ amountCents: 5000, categoryId: outside }])
+})
+
+test('guarda los artículos con la compra y los revisa después sin tocar el gasto, también tras otro dispositivo', async ({ page }) => {
+  await prepare(page, { categories: categories(), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  await scan(page, text)
+  const buy = page.getByRole('dialog', { name: 'Confirmar compra' })
+  await expect(buy.getByRole('checkbox', { name: 'Guardar los artículos' })).toBeChecked()
+  await buy.getByRole('button', { name: /PAN BARRA/ }).click()
+  await buy.getByLabel('Producto').fill('Pan de barra')
+  await confirm(page)
+  await expect(page.getByText(/Compra registrada/)).toBeVisible()
+  const [saved] = (await accounts(page)).movements
+  expect(saved.purchase).toMatchObject({ revision: 0, detail: { adjustments: [],
+    lines: [{ rawName: 'PAN BARRA', alias: 'Pan de barra', quantity: 1, unit: 'ud', amountCents: 5000 }] } })
+
+  await page.getByRole('button', { name: /Ver artículos/ }).click()
+  const detail = page.getByRole('dialog', { name: 'Detalle de la compra' })
+  await detail.getByRole('button', { name: /Pan de barra/ }).click()
+  await detail.getByLabel('Cantidad').fill('2')
+  const other = await page.request.put('/api/compras/' + saved.id,
+    { data: { importId: saved.purchase!.importId, revision: 0, detail: saved.purchase!.detail } })
+  expect(other.ok()).toBe(true)
+  await detail.getByRole('button', { name: 'Guardar artículos' }).click()
+  await expect(detail.getByText('Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.')).toBeVisible()
+  await expect(detail.getByLabel('Cantidad')).toHaveValue('2')
+  await detail.getByRole('button', { name: 'Guardar artículos' }).click()
+  await expect(page.getByText('Artículos guardados')).toBeVisible()
+  await expect(detail).toBeHidden()
+  expect((await accounts(page)).movements).toMatchObject([{ id: saved.id, amountCents: 5000, paidDate: saved.paidDate,
+    categoryId: saved.categoryId, purchase: { revision: 2, detail: { lines: [{ alias: 'Pan de barra', quantity: 2 }] } } }])
+})
+
+test('sin «Guardar los artículos» solo se guarda la cabecera', async ({ page }) => {
+  await prepare(page, { categories: categories(), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  await scan(page, text)
+  await page.getByRole('checkbox', { name: 'Guardar los artículos' }).uncheck()
+  await confirm(page)
+  await expect(page.getByText(/Compra registrada/)).toBeVisible()
+  const [saved] = (await accounts(page)).movements
+  expect(saved.purchase?.detail).toBeUndefined()
+  await expect(page.getByRole('button', { name: /Ver artículos/ })).toHaveCount(0)
 })

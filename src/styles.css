@@ -2683,6 +2683,17 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .purchase-photo { max-width: 100%; }
+/* Los artículos de una compra (PurchaseLinesEditor): las filas y su editor son los de la revisión de un ticket
+ * (sección 9); aquí solo el reparto de los campos. */
+.purchase-lines { display: grid; gap: 8px; min-width: 0; }
+.purchase-lines .ticket-rows { margin: 0; }
+.purchase-line__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 0 12px;
+}
+.purchase-line__fields .input,
+.purchase-line__fields .select { min-width: 0; width: 100%; }
 .purchase-impact { border-block: 1px dashed var(--rule-strong); padding-block: 10px; overflow-wrap: anywhere; }
 .purchase-total, .purchases .budget__numbers strong { font-size: var(--step-3); font-variant-numeric: tabular-nums; }
 .purchases .budget__numbers .muted { white-space: nowrap; }

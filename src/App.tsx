@@ -4,6 +4,7 @@ import {
   MovementDialog,
   PurchasesPage,
   PurchaseDialog,
+  PurchaseDetailDialog,
   type PurchaseResult,
   PaymentDialog,
   BudgetsPage,
@@ -45,6 +46,7 @@ const mobileNavRouteOf = (route: Route): Route => (route === 'presupuestos' ? 'r
 
 type Editor =
   | { kind: 'purchase' }
+  | { kind: 'purchase-detail'; movement: Movement }
   | { kind: 'movement'; movement: Movement | null; type: MovementType }
   | { kind: 'payment'; movement: Movement }
   | null
@@ -136,7 +138,8 @@ export default function App() {
       page = <PurchasesPage month={month} years={years} categoryId={purchaseCategory} onScan={scan} notice={notice}
         onMonthChange={value => { setNotice(''); setMonth(value) }}
         onCategoryChange={id => { setNotice(''); setPurchaseCategory(id) }}
-        onEdit={movement => { setNotice(''); openEdit(movement) }} />
+        onEdit={movement => { setNotice(''); openEdit(movement) }}
+        onDetail={movement => { setNotice(''); setEditor({ kind: 'purchase-detail', movement }) }} />
       break
     case 'movimientos':
       page = <MovementsPage filters={filters} onFiltersChange={setFilters} onAdd={openNew} onEdit={openEdit} onPay={openPay} />
@@ -236,6 +239,7 @@ export default function App() {
           <MovementDialog movement={editor.movement} initialType={editor.type} onScan={scan} onClose={() => setEditor(null)} />
         )}
         {editor?.kind === 'purchase' && <PurchaseDialog onClose={() => setEditor(null)} onSaved={confirmed} />}
+        {editor?.kind === 'purchase-detail' && <PurchaseDetailDialog movement={editor.movement} onClose={() => setEditor(null)} />}
         {editor?.kind === 'payment' && <PaymentDialog movement={editor.movement} onClose={() => setEditor(null)} />}
       </div>
     </PantryProvider>

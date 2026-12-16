@@ -4,6 +4,7 @@ import { centsToInput, formatEuros, parseAmount } from '#shared/common/money.ts'
 import { categoryOptions, categoryPath, indexCategories, topLevelId } from '#shared/finance/categories.ts'
 import { monthPeriod } from '#shared/finance/period.ts'
 import { budgetLines } from '#shared/finance/summary.ts'
+import { detailNetCents, draftToDetail, lineToForm, readDetailForm } from '#shared/finance/purchaseDetail.ts'
 import type { TicketDraft } from '#shared/tickets/ticketMatch.ts'
 import { TicketScanDialog } from '../../tickets/index.ts'
 import { Dialog, DialogError } from '../../../ui/Dialog.tsx'
@@ -13,7 +14,8 @@ import { describeStorageError } from '../../../api/storageErrors.ts'
 import { purchaseReader } from '../api.ts'
 import { useFinance } from '../financeContext.ts'
 import type { PurchaseResult } from '../FinanceRepository.ts'
-import { purchaseMatches, supermarket } from '../purchases.ts'
+import { firstLineErrorId, purchaseMatches, supermarket } from '../purchases.ts'
+import { PurchaseLinesEditor } from './PurchaseLinesEditor.tsx'
 
 interface Props {
   onClose: () => void
@@ -27,7 +29,12 @@ export function PurchaseDialog(props: Props) {
       <ConfirmPurchase {...props} draft={draft} images={images} restart={restart} />} />
 }
 
-/** Revisar la cabecera, resolver posibles coincidencias y confirmar una vez. El detalle se descarta al cerrar. */
+/**
+ * Revisar la cabecera y los artículos, resolver posibles coincidencias y confirmar una vez (PRO-02). Los artículos se
+ * proponen con `draftToDetail` y se ven desplegados; con «Guardar los artículos» (marcada) viajan con el gasto en la
+ * misma petición, y sin ella solo se guarda la cabecera. Un artículo con errores solo bloquea si se guardan. Las
+ * imágenes nunca se envían.
+ */
 function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
   draft: TicketDraft
   images: string[]
@@ -44,13 +51,20 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [detail] = useState(() => draftToDetail(ticket))
+  const [forms, setForms] = useState(() => detail.lines.map(lineToForm))
+  const [saveLines, setSaveLines] = useState(true)
+  const [detailOpen, setDetailOpen] = useState(ticket.lines.length > 0)
   const saving = useRef(false)
+  const hasDetail = detail.lines.length > 0 || detail.adjustments.length > 0
+  const lines = readDetailForm(detail, forms)
   const map = indexCategories(data.categories)
   const parsed = parseAmount(amount)
   const period = parseISODate(date)
   const input = {
     importId: importId ?? '', sourceFingerprint: sourceFingerprint ?? '', storeName: store.trim(),
     paidDate: date, amountCents: parsed.ok ? parsed.cents : 0, categoryId: category,
+    detail: saveLines && hasDetail && lines.ok ? lines.detail : undefined,
   }
   const { existing, similar, manual } = purchaseMatches(data.movements, input)
   const target = manual.find(m => choice === 'link-' + m.id && m.categoryId === category)
@@ -65,6 +79,7 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
     choice: similar.length && !target && !separate ? 'Elige si es el mismo gasto u otra compra.' : undefined,
     check: uncertain && !checked ? 'Comprueba el total y confírmalo o corrígelo.' : undefined,
   }
+  const lineErrors = saveLines && hasDetail && !lines.ok ? lines.errors : null
   const line = period && budgetLines(data.movements, data.categories, monthPeriod(period.year, period.month))
     .find(l => l.category.id === topLevelId(category, map))
   const delta = target ? 0 : input.amountCents
@@ -77,6 +92,13 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
     if (Object.values(errors).some(Boolean)) {
       focusFirstError(errors, [['amount', 'buy-amount'], ['store', 'buy-store'], ['date', 'buy-date'],
         ['category', 'buy-category'], ['choice', 'buy-choice'], ['check', 'buy-check']])
+      return
+    }
+    if (lineErrors) {
+      // Las filas con errores se despliegan al pintar: el foco va después.
+      setDetailOpen(true)
+      const id = firstLineErrorId('buy-line', lineErrors)
+      setTimeout(() => { if (id) document.getElementById(id)?.focus() })
       return
     }
     if (!importId || !sourceFingerprint) return setError('Falta la identificación del ticket. Vuelve a leerlo.')
@@ -151,15 +173,19 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
               </label>
               {submitted && errors.check && <p id="buy-warning" className="field__error">{errors.check}</p>}
             </div>}
-            <details className="more-options">
+            <details className="more-options" open={detailOpen} onToggle={e => setDetailOpen(e.currentTarget.open)}>
               <summary>Revisar detalle del ticket ({ticket.lines.length})</summary>
               <div className="stack stack--tight">
-                <p>Solo se registra el total. Los productos y las imágenes no se guardan.</p>
+                <p>Las imágenes no se guardan.</p>
+                {hasDetail && <label className="checkbox">
+                  <input type="checkbox" checked={saveLines} onChange={e => setSaveLines(e.target.checked)} />
+                  Guardar los artículos
+                </label>}
                 {ticket.issues.map((issue, i) => <p key={i} className="muted small">{issue}</p>)}
-                {ticket.lines.map(l => <p key={l.position}>{l.rawName} · {l.amountCents === null ? 'Sin importe' : formatEuros(l.amountCents)}
-                  {l.discountCents > 0 && ' − ' + formatEuros(l.discountCents)}{l.flags.length > 0 && ' · Por revisar'}</p>)}
-                {ticket.adjustments.map(a => <p key={a.id}>{a.label} · {a.amountCents === null ? 'Sin importe' : formatEuros(a.amountCents)}
-                  {a.needsReview && ' · Por revisar'}</p>)}
+                <PurchaseLinesEditor idPrefix="buy-line" detail={detail} forms={forms} onChange={setForms}
+                  showErrors={submitted && lineErrors !== null} />
+                {lines.ok && hasDetail && parsed.ok && detailNetCents(lines.detail) !== input.amountCents &&
+                  <p className="muted small">Los artículos suman {formatEuros(detailNetCents(lines.detail))}; el gasto es {formatEuros(input.amountCents)}.</p>}
                 {images.map((url, i) => <img className="purchase-photo" src={url} alt={`Ticket, imagen ${i + 1}`} key={url} />)}
               </div>
             </details>

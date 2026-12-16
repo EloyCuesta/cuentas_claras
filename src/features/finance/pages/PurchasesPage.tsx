@@ -14,7 +14,7 @@ import { FOOD } from '../purchases.ts'
 import { BudgetEditor } from './BudgetsPage.tsx'
 
 /** El presupuesto y el historial leen los mismos movimientos. Lo pendiente se muestra aparte. */
-export function PurchasesPage({ month, years, onMonthChange, categoryId, onCategoryChange, onScan, onEdit, notice }: {
+export function PurchasesPage({ month, years, onMonthChange, categoryId, onCategoryChange, onScan, onEdit, onDetail, notice }: {
   month: YearMonth
   years: number[]
   onMonthChange: (month: YearMonth) => void
@@ -22,6 +22,7 @@ export function PurchasesPage({ month, years, onMonthChange, categoryId, onCateg
   onCategoryChange: (id: string) => void
   onScan: () => void
   onEdit: (movement: Movement) => void
+  onDetail: (movement: Movement) => void
   notice: string
 }) {
   const { data, today } = useFinance()
@@ -69,7 +70,7 @@ export function PurchasesPage({ month, years, onMonthChange, categoryId, onCateg
         <a href="#despensa">Despensa compartida</a>
       </div>
       {history.length ? <MovementList movements={history} today={today} categories={map}
-        rules={new Map(data.recurring.map(r => [r.id, r]))} onEdit={onEdit} onPay={onEdit} />
+        rules={new Map(data.recurring.map(r => [r.id, r]))} onEdit={onEdit} onPay={onEdit} onDetail={onDetail} />
         : <p className="muted">Sin compras en {name}. Aquí verás los tickets y los gastos pagados a mano.</p>}
     </div>
   )

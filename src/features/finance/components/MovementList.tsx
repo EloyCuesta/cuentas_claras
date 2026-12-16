@@ -24,6 +24,7 @@ function MovementItem({
   rule,
   onEdit,
   onPay,
+  onDetail,
 }: {
   movement: Movement
   today: ISODate
@@ -31,8 +32,10 @@ function MovementItem({
   rule: RecurringRule | undefined
   onEdit: (movement: Movement) => void
   onPay: (movement: Movement) => void
+  onDetail?: (movement: Movement) => void
 }) {
   const pending = movement.status === 'pendiente'
+  const detail = onDetail && movement.purchase?.detail ? onDetail : undefined
   const status = statusText(movement, today)
   const installment =
     movement.installmentNumber && rule?.installments ? `Cuota ${movement.installmentNumber} de ${rule.installments}` : 'Recurrente'
@@ -58,16 +61,18 @@ function MovementItem({
         </span>
         <Amount cents={movement.amountCents} type={movement.type} pending={pending} />
       </button>
-      {pending && (
+      {(pending || detail) && (
         <div className="move__actions">
-          <PayButton movement={movement} onPay={onPay} />
+          {pending && <PayButton movement={movement} onPay={onPay} />}
+          {detail && <button type="button" className="btn btn--small" onClick={() => detail(movement)}
+            aria-label={`Ver artículos: ${movement.concept}`}>Ver artículos</button>}
         </div>
       )}
     </li>
   )
 }
 
-/** Movimientos agrupados por mes (de la fecha de pago o la prevista). */
+/** Movimientos agrupados por mes (de la fecha de pago o la prevista). Con `onDetail`, un gasto con artículos ofrece «Ver artículos». */
 export function MovementList({
   movements,
   today,
@@ -75,6 +80,7 @@ export function MovementList({
   rules,
   onEdit,
   onPay,
+  onDetail,
 }: {
   movements: Movement[]
   today: ISODate
@@ -82,6 +88,7 @@ export function MovementList({
   rules: ReadonlyMap<string, RecurringRule>
   onEdit: (movement: Movement) => void
   onPay: (movement: Movement) => void
+  onDetail?: (movement: Movement) => void
 }) {
   const groups: { key: string; title: string; items: Movement[] }[] = []
   for (const movement of movements) {
@@ -109,6 +116,7 @@ export function MovementList({
                 rule={movement.recurringId ? rules.get(movement.recurringId) : undefined}
                 onEdit={onEdit}
                 onPay={onPay}
+                onDetail={onDetail}
               />
             ))}
           </ul>

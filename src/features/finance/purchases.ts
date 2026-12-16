@@ -16,3 +16,17 @@ export function purchaseMatches(movements: Movement[], input: PurchaseInput) {
   const manual = similar.filter(m => !m.purchase && !m.recurringId && !m.occurrenceDate && !m.installmentNumber)
   return { existing, similar, manual }
 }
+
+/** El id de cada campo de un artículo en PurchaseLinesEditor, para llevar el foco al primer error al guardar. */
+export function lineFieldId(prefix: string, index: number, field: string): string {
+  return `${prefix}-${index}-${field}`
+}
+
+/** El primer campo con error de los artículos, en el orden de la pantalla. */
+export function firstLineErrorId(prefix: string, errors: readonly Partial<Record<string, string>>[]): string | null {
+  for (const [index, fields] of errors.entries()) {
+    const field = ['name', 'quantity', 'content', 'amount'].find(f => fields[f])
+    if (field) return lineFieldId(prefix, index, field)
+  }
+  return null
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { categories, movement } from '#shared/testing/factories.ts'
-import { purchaseMatches, supermarket } from './purchases.ts'
+import { firstLineErrorId, purchaseMatches, supermarket } from './purchases.ts'
 
 describe('decisión sobre un ticket de Compras', () => {
   const input = {
@@ -18,5 +18,12 @@ describe('decisión sobre un ticket de Compras', () => {
     expect(purchaseMatches([linked, manual, recurring, movement({ type: 'ingreso' }),
       movement({ status: 'pendiente' }), movement({ paidDate: '2026-10-11' })], input))
       .toEqual({ existing: linked, manual: [manual], similar: [linked, manual, recurring] })
+  })
+})
+
+describe('artículos de una compra', () => {
+  it('lleva el foco al primer campo con error en el orden de la pantalla', () => {
+    expect(firstLineErrorId('buy', [{}, { amount: 'x', quantity: 'y' }])).toBe('buy-1-quantity')
+    expect(firstLineErrorId('buy', [{}, {}])).toBeNull()
   })
 })
