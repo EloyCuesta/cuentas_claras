@@ -208,7 +208,8 @@ public sealed class MySqlUnitOfWorkTests
         Task<long>? waiting = null;
         await side.UnitOfWork.Run(async () =>
         {
-            // Como lockItems de la despensa: InnoDB bloquea según recorre la clave primaria, también con IN (...).
+            // Como bloqueaba los productos la Despensa (retirada; la tabla se conserva): InnoDB bloquea según recorre la clave
+            // primaria, también con IN (...).
             await side.Database.Rows("SELECT id FROM pantry_items WHERE id IN (?, ?) ORDER BY id FOR UPDATE", ["i2", "i1"],
                 reader => reader.GetString(0), Token);
             waiting = Task.Run(async () =>
@@ -224,7 +225,7 @@ public sealed class MySqlUnitOfWorkTests
             await Task.Delay(300, Token);
             Assert.False(waiting.IsCompleted);
             return await side.Database.Run("UPDATE pantry_items SET quantity = quantity + 1 WHERE id = 'i1'", [], Token);
-        }, LockName.Tickets, Token);
+        }, LockName.Finance, Token);
         // La otra conexión entra al confirmar y ve la cantidad ya sumada.
         Assert.Equal(2, await waiting!);
     }

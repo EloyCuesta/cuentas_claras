@@ -3,10 +3,10 @@
 > Lee antes: /AGENTS.md y `backend/AGENTS.md`. Depende de: nada (solo Common). Lo usan: el router del host (`backend/src/CuentasClaras.Api/Composition/ApiRouter.cs`), que comprueba la sesión antes de cada ruta financiera, y el arranque (`backend/src/CuentasClaras.Api/Composition/ApiHost.cs`), que valida el código antes de abrir MySQL.
 
 ## Qué hace
-Las cuentas solo se ven con un código que pone el dueño en `CUENTAS_CODIGO`. Quien lo escribe abre una sesión de 12 horas en ese navegador; sin el código, solo se usa la Despensa. Tras 5 códigos incorrectos desde un mismo dispositivo, los intentos se bloquean 15 minutos.
+Las cuentas solo se ven con un código que pone el dueño en `CUENTAS_CODIGO`. Quien lo escribe abre una sesión de 12 horas en ese navegador; sin el código, solo se ve la pantalla de entrada. Tras 5 códigos incorrectos desde un mismo dispositivo, los intentos se bloquean 15 minutos.
 
 ## Acceso
-Las rutas de acceso son públicas. Tras validar el cuerpo JSON, ApiRouter exige `RouteAccess.Session` para todas las rutas de Finance y para la vista previa de Compras en Tickets. Sin sesión devuelve 401 antes de ejecutar el caso de uso. Una ruta desconocida de `/api` también pide sesión (401 sin ella, 404 con ella).
+Las rutas de acceso son públicas. Tras validar el cuerpo JSON, ApiRouter exige `RouteAccess.Session` para todas las rutas de Finance y para la lectura de Compras en Tickets: todas salvo salud y acceso. Sin sesión devuelve 401 antes de ejecutar el caso de uso. Una ruta desconocida de `/api` también pide sesión (401 sin ella, 404 con ella).
 
 ## API pública
 El módulo está repartido por capas, cada una en su proyecto:

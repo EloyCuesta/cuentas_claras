@@ -22,7 +22,7 @@ El plan para terminar (arreglar el último push de tickets, una interfaz más f�
 ## Mapa del repositorio
 ```
 backend/       la API: ASP.NET Core + MySQL, el backend por defecto (backend/AGENTS.md)
-  src/         Domain · Application · Infrastructure · Api; cada módulo (Auth · Finance · Health · Pantry · Tickets)
+  src/         Domain · Application · Infrastructure · Api; cada módulo (Auth · Finance · Health · Tickets)
                tiene su AGENTS.md en src/CuentasClaras.Application/<Módulo>/
   tests/       las pruebas de .NET
 database/      el esquema de MySQL: migraciones .sql y su historial (database/mysql/AGENTS.md)
@@ -45,8 +45,7 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 | `backend/` | su AGENTS.md, `docs/arquitectura.md`, `docs/migration/STATUS.md` y `docs/migration/ARCHITECTURE.md`; después, el AGENTS.md del módulo .NET (abajo) |
 | `backend/src/CuentasClaras.Application/Auth/` (y Auth en los demás proyectos) | su AGENTS.md, `backend/AGENTS.md`, `src/features/auth/AGENTS.md` y `docs/api.md` (acceso) |
 | `backend/src/CuentasClaras.Application/Finance/` (y Finance en los demás proyectos) | su AGENTS.md, `backend/AGENTS.md`, `shared/AGENTS.md` y `docs/base-de-datos.md` |
-| `backend/src/CuentasClaras.Application/Pantry/` (y Pantry en los demás proyectos) | su AGENTS.md, `backend/AGENTS.md` y el del módulo Tickets (usa los contratos de Pantry) |
-| `backend/src/CuentasClaras.Application/Tickets/` (y Tickets en los demás proyectos) | su AGENTS.md, `backend/AGENTS.md`, el del módulo Pantry (del que depende), `ocr/AGENTS.md` y `docs/decisiones.md` (OCR local) |
+| `backend/src/CuentasClaras.Application/Tickets/` (y Tickets en los demás proyectos) | su AGENTS.md, `backend/AGENTS.md`, `ocr/AGENTS.md` y `docs/decisiones.md` (OCR local) |
 | `backend/src/CuentasClaras.Application/Health/` (y Health en Infrastructure) | su AGENTS.md y `backend/AGENTS.md` |
 | `ocr/` | su AGENTS.md, `backend/AGENTS.md` (cómo lo lanza .NET) y `tools/banco-tickets/AGENTS.md` (cómo se mide) |
 | `tools/banco-tickets/` | su AGENTS.md, `docs/pruebas.md` (el banco) y los AGENTS.md de `src/features/tickets/` y `ocr/` |
@@ -63,16 +62,15 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 
 ## Reglas que no se rompen
 - **Mismo comportamiento.** Mismas rutas, métodos, cuerpos, respuestas y códigos HTTP. El sobre es siempre `{ ok, data }` / `{ ok: false, error: { code, message } }`, con los mensajes en español (`docs/api.md`).
-- **Acceso.** Salud, acceso, Despensa y sus tickets compartidos son públicos. Lo financiero exige `RouteAccess.Session`, incluida la vista previa de Compras. Las rutas públicas nunca revelan vínculos privados ni cambian movimientos.
+- **Acceso.** Solo salud y acceso son públicos. Todo lo demás exige `RouteAccess.Session`: lo financiero y la lectura de tickets de Compras. Las rutas de la Despensa retirada ya no existen (401 sin sesión, 404 con ella).
   - Cookie HttpOnly `cc_sesion`, con sesiones en memoria de 12 h.
   - 5 fallos desde una IP bloquean 15 minutos, y el proxy solo es de confianza desde loopback.
   - Sin un `CUENTAS_CODIGO` válido, el servidor no arranca.
 - **Base de datos.** MySQL: una migración publicada no se edita; los cambios van en una nueva (`docs/base-de-datos.md`). Ningún test ni agente toca la base `cuentas_claras` ni `server/data/`: las pruebas usan bases `cuentas_test_*`.
-- **Atomicidad.** Cada operación que escribe es una transacción async con una sola conexión (UnitOfWork), y bloquea lo que va a cambiar antes de leer nada: la fila `finance` o `tickets` y los productos con `FOR UPDATE`, en orden de id (`docs/arquitectura.md`).
-  - + y − suman sobre el valor del servidor, también desde dos móviles a la vez.
-  - «Deshacer» comprueba `version` (409).
+- **Atomicidad.** Cada operación que escribe es una transacción async con una sola conexión (UnitOfWork), y bloquea lo que va a cambiar antes de leer nada: la fila `finance` y, si hace falta, las filas que cambia con `FOR UPDATE`, en orden de id (`docs/arquitectura.md`).
+  - Revisar el detalle de una compra comprueba su `revision` (409).
   - Un vencimiento no existe dos veces.
-  - Guardar un ticket es todo o nada.
+  - Confirmar una compra es todo o nada, y el mismo ticket (la misma huella de origen) no se registra dos veces.
 - **Datos.** Importes en céntimos enteros y fechas `AAAA-MM-DD`. La fecha de hoy la manda el navegador. El OCR es local, las imágenes no se guardan y nada sale a Internet.
 - **Interfaz.** Mismos textos, etiquetas, roles y `data-testid`, mismo aspecto en claro y oscuro, y navegación con `#` (`docs/frontend.md`).
 - **Arquitectura.** Las capas y quién usa a quién (`docs/arquitectura.md`, `docs/frontend.md`) las vigilan `backend/tests/CuentasClaras.Tests/ArchitectureTests.cs` y `tests/architecture.test.ts`.

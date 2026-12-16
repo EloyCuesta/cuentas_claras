@@ -10,7 +10,7 @@ Las dos últimas necesitan un MySQL Server en marcha y las `CUENTAS_DB_*` de un 
 ```bash
 npm run check                    # tipos (tsc -b), oxlint y Vitest: lo que tiene que estar en verde siempre
 npm test                         # solo Vitest
-npx vitest run shared/pantry                  # una carpeta o un archivo
+npx vitest run shared/finance                 # una carpeta o un archivo
 npx vitest run shared/tickets -t "Lidl"       # solo los tests cuyo nombre encaja
 npm run build:dotnet && npm run test:dotnet   # la API .NET (abajo, «La API .NET»)
 npx playwright install chromium               # la primera vez, para las e2e
@@ -27,7 +27,7 @@ CUENTAS_E2E_CHANNEL=chrome npm run test:e2e   # con el Chrome instalado, si no s
 | OCR | `ocr/*.test.ts` | La banda de importes, el PNG, el worker que lanza .NET y, con Tesseract de verdad, los tickets de `fixtures/tickets/` (`ocr/realTickets.test.ts`, unos segundos cada uno). |
 | Corpus | `tests/migration*.test.ts` | Que TypeScript sigue dando lo que fijan los corpus de `fixtures/migration/` (abajo, «Los corpus»). |
 | API .NET | `backend/tests/CuentasClaras.Tests/` | Las reglas portadas, la API por HTTP en un puerto libre, MySQL (migraciones, esquema, transacciones con dos conexiones), el arranque y la arquitectura (abajo, «La API .NET»). |
-| Web | `src/features/**/*.test.ts` | El estado de la revisión de tickets, la preparación de imágenes y la migración del navegador (con IndexedDB en memoria). |
+| Web | `src/features/**/*.test.ts` | La preparación de las imágenes de un ticket, las compras y la migración del navegador (con IndexedDB en memoria). |
 | Arquitectura, documentación y colores | `tests/architecture.test.ts`, `tests/docs.test.ts`, `tests/contraste.test.ts` y `tests/hover.test.ts` | Las reglas de dependencia del código TypeScript, que la documentación para agentes esté completa y al día, el contraste de los colores de `src/styles.css` en claro y en oscuro (4,5:1 el texto, 3:1 contornos y gráficos, y la acción sin pintar datos) y que todo `:hover` vaya solo con ratón. |
 | Navegador | `e2e/*.spec.ts` (Playwright) | La app entera, en escritorio y en móvil (`docs/frontend.md`). |
 
@@ -40,7 +40,7 @@ Un test va junto al código que prueba, con el mismo nombre y `.test.ts`; los de
 
 ## Guardas que no deben cambiar
 
-- Las huellas de los tickets (las tres golden de `fixtures/migration/rules-tickets.json`, que comprueba `backend/tests/CuentasClaras.Tests/TicketRulesCorpusTests.cs`): si cambian, los tickets ya guardados dejarían de reconocerse como duplicados.
+- Las huellas de los tickets (las tres golden de `fixtures/migration/rules-tickets.json`, que comprueba `backend/tests/CuentasClaras.Tests/TicketRulesCorpusTests.cs`): si cambia la huella del origen, Compras dejaría de reconocer una compra ya registrada (`purchases.source_fingerprint`).
 - Las migraciones publicadas de MySQL (sus huellas, en `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs`), que no se editan.
 - La conexión por defecto (127.0.0.1:3306, base `cuentas_claras`; `backend/src/CuentasClaras.Infrastructure/Common/MySql/MySqlSettings.cs`).
 
@@ -99,11 +99,11 @@ Lo genera una vez `tests/generateTicketRules.ts`, que llama a cada función con 
 
 `fixtures/migration/rules-finance.json` (desde FIN-01) hace lo mismo con las reglas de finanzas que usa el servidor: la validación de `shared/finance/backup.ts` (categorías, movimientos, recurrentes y los datos completos, con sus mensajes y su orden de comprobaciones), `withDescendants` y, desde FIN-03, los vencimientos de `shared/finance/recurring.ts` (addMonthsClamped con el día 31, generationHorizon, scheduleDates y planOccurrences con cuotas, fin, fechas excluidas e ids en orden). Desde FIN-04, los resúmenes de `shared/finance/summaryViews.ts` (monthView, yearView y forecastMovements, con proyecciones, «Sin subcategoría», categorías borradas y empates) y una matriz de localeCompare('es'); C# los compara con la serialización de la API, y `backend/tests/CuentasClaras.Tests/SummaryHttpTests.cs` restaura los datos de los casos «api-*» y exige esas mismas respuestas a GET /api/summary/*. Formato `cuentas-claras-finance-rules-v1`, con las convenciones del de tickets (`body` o `bodyJson` para lo que JSON no escribe: Infinity, -0, claves repetidas y sustitutos sueltos). Lo genera `tests/generateFinanceRules.ts` con el ejecutor `tests/financeRules.ts` (`--escribir` para reescribirlo; el diff se revisa), lo comprueba `tests/migrationFinanceRules.test.ts` y C# lo reproduce en `backend/tests/CuentasClaras.Tests/FinanceRulesCorpusTests.cs`, en es-ES y en la invariante. Cada ID de finanzas añade sus operaciones.
 
-`fixtures/migration/rules-pantry.json` (desde PAN-01) hace lo mismo con la despensa: la validación de `shared/pantry/pantryValidation.ts` (personas, productos y la edición con `expectedVersion`, con sus mensajes y su orden de comprobaciones), `checkQuantity` (milésimas, restos binarios, -0, Infinity y unidades enteras) y el orden de `sortPeople` y `sortItems` (localeCompare('es') sin mayúsculas ni tildes, con ellas y por id; los ids, en el orden que quedan). Desde PAN-02, también `validateDeltaInput`, `validatePurchaseInput` (ids sin repetir en su orden, fecha opcional), `validateUndoInput` y `stepQuantity`; desde PAN-03, `validateEventInput`, `validateBudgetInput`, `validateReviewInput` y `addDays` (la ventana de la actividad). Formato `cuentas-claras-pantry-rules-v1`, con las mismas convenciones. Lo genera `tests/generatePantryRules.ts` con el ejecutor `tests/pantryRules.ts`, lo comprueba `tests/migrationPantryRules.test.ts` y C# lo reproduce en `backend/tests/CuentasClaras.Tests/PantryRulesCorpusTests.cs`, en es-ES y en la invariante.
+El corpus de la despensa (rules-pantry.json, desde PAN-01) se retiró con ella en diciembre de 2026, con su generador y sus pruebas en TypeScript y en C#.
 
-`fixtures/migration/rules-ticket-read.json` (TIC-02) fija lo que hace Express con el cuerpo de POST /api/despensa/tickets/leer antes de leer nada: el decodificador base64 de Node (el byte bajo de cada carácter, `-` y `_`, lo que no es del alfabeto se salta y para en el primer `=`), la cabecera de PNG y JPEG (`ocr/imageInfo.ts`) y readTicketRequest (texto, imágenes, franjas, sus mensajes y su orden), con los bytes como `{ length, sha256 }`. Desde RET-02, los 51 casos de readTicketRequest (el adaptador HTTP de Express) quedan fijos como los del dominio de tickets: solo los comprueba C#. Formato `cuentas-claras-ticket-read-rules-v1`. Lo genera `tests/generateTicketReadRules.ts` con `tests/ticketReadRules.ts`, lo comprueba `tests/migrationTicketReadRules.test.ts` y C# lo reproduce en `backend/tests/CuentasClaras.Tests/TicketReadCorpusTests.cs`. Los límites de 8 y 20 MB no caben en un corpus: los prueba `backend/tests/CuentasClaras.Tests/TicketReadHttpTests.cs`.
+`fixtures/migration/rules-ticket-read.json` (TIC-02) fija lo que hacía Express con el cuerpo de la lectura de un ticket antes de leer nada (entonces POST /api/despensa/tickets/leer; hoy, la misma validación en POST /api/compras/leer): el decodificador base64 de Node (el byte bajo de cada carácter, `-` y `_`, lo que no es del alfabeto se salta y para en el primer `=`), la cabecera de PNG y JPEG (`ocr/imageInfo.ts`) y readTicketRequest (texto, imágenes, franjas, sus mensajes y su orden), con los bytes como `{ length, sha256 }`. Desde RET-02, los 51 casos de readTicketRequest (el adaptador HTTP de Express) quedan fijos como los del dominio de tickets: solo los comprueba C#. Formato `cuentas-claras-ticket-read-rules-v1`. Lo genera `tests/generateTicketReadRules.ts` con `tests/ticketReadRules.ts`, lo comprueba `tests/migrationTicketReadRules.test.ts` y C# lo reproduce en `backend/tests/CuentasClaras.Tests/TicketReadCorpusTests.cs`. Los límites de 8 y 20 MB no caben en un corpus: los prueba `backend/tests/CuentasClaras.Tests/TicketReadHttpTests.cs`.
 
-Los errores HTTP (JSON mal formado, límites de tamaño y fallos internos) los prueba `backend/tests/CuentasClaras.Tests/HttpTests.cs`, y la atomicidad de guardar un ticket (un error real de MySQL a mitad no deja nada; dos guardados iguales a la vez, un 201 y un 409; un ticket y un + a la vez), `backend/tests/CuentasClaras.Tests/TicketSaveHttpTests.cs`. Venían de las pruebas de Express, retiradas en RET-04. Las discrepancias y garantías pendientes se registran en [STATUS.md](migration/STATUS.md).
+Los errores HTTP (JSON mal formado, límites de tamaño y fallos internos) los prueba `backend/tests/CuentasClaras.Tests/HttpTests.cs`, que venía de las pruebas de Express, retiradas en RET-04. Las discrepancias y garantías pendientes se registran en [STATUS.md](migration/STATUS.md).
 
 ```bash
 npx vitest run tests/migrationRules.test.ts
@@ -139,11 +139,11 @@ Las de la categoría Ocr (desde TIC-02) lanzan el worker real del OCR con Node y
 
 Las de MySQL crean bases `cuentas_test_*` con `backend/tests/CuentasClaras.Tests/TestDatabase.cs` y las borran. Reproducen las que tenía Express:
 - Migraciones: base nueva con su historial y las categorías del contrato `http-testing.json`, dos inicializaciones sobre una copia sintética (filas, historial y CHECKSUM TABLE iguales), sin sembrar, dos arranques a la vez, la clave de GET_LOCK de Express, versión más nueva, migración a medias y tablas ajenas. Las huellas de los .sql incrustados son las del test de Express.
-- Unidad de trabajo, con dos conexiones cuando hace falta: todo o nada, confirmación al final, anidadas con savepoint, bloqueo con nombre, bloqueo primero, fila de bloqueo ausente, interbloqueo reintentado una vez y filas de productos bloqueadas en orden de id.
+- Unidad de trabajo, con dos conexiones cuando hace falta: todo o nada, confirmación al final, anidadas con savepoint, bloqueo con nombre, bloqueo primero, fila de bloqueo ausente, interbloqueo reintentado una vez y filas bloqueadas en orden de id.
 - Tipos desde C#: la sesión de cada conexión, parámetros (nunca una fecha de .NET), céntimos hasta MAX_CENTS y negativos, milésimas, DATE sin desplazamiento, nulos, claves con mayúsculas/tildes/espacios, índices únicos, restricciones y JSON como texto exacto.
 - Host configurado: la salud responde la versión leída de MySQL en cada petición, el código se valida antes de conectar, y un usuario rechazado o una base inexistente se explican sin la contraseña.
 
-Las funcionalidades (desde FIN-01) se prueban como se probaban en Express, con `backend/tests/CuentasClaras.Tests/TestApi.cs`: Kestrel en un puerto libre sobre una base `cuentas_test_*` ya migrada, reloj e ids fijos y la cookie como un navegador. Cada módulo tiene sus pruebas HTTP con los mensajes de Express (`FinanceHttpTests.cs`, `PantryHttpTests.cs`, con dos conexiones donde importa) y `HttpContractTests.cs` ejecuta los corpus `http-health`, `http-finance`, `http-pantry` y `http-tickets` sin tocar sus expectativas (salvo el cambio de contrato de PAN-01: `expectedVersion` en la edición de productos, con sus pasos 400 y 409 en `http-pantry.json`, que Express también reproduce; y la versión del esquema que devuelve la salud en `http-health.json`, que sube con cada migración nueva: a 6 en COM-02 y a 7 en PRO-01), con una base por escenario: desde TIC-04 se ejecutan todos, y el inventario de rutas exige que cada paso de esos corpus vaya a una ruta que .NET tiene. `http-testing.json` no se ejecuta: .NET no tiene la ruta de reinicio.
+Las funcionalidades (desde FIN-01) se prueban como se probaban en Express, con `backend/tests/CuentasClaras.Tests/TestApi.cs`: Kestrel en un puerto libre sobre una base `cuentas_test_*` ya migrada, reloj e ids fijos y la cookie como un navegador. Cada módulo tiene sus pruebas HTTP con los mensajes de Express (`FinanceHttpTests.cs` y `TicketReadHttpTests.cs`, con dos conexiones donde importa) y `HttpContractTests.cs` ejecuta los corpus `http-health` y `http-finance` sin tocar sus expectativas (salvo la versión del esquema que devuelve la salud en `http-health.json`, que sube con cada migración nueva: a 6 en COM-02 y a 7 en PRO-01, y los pasos de la Despensa que se quitaron del escenario de importación al retirarla), con una base por escenario, y el inventario de rutas exige que cada paso de esos corpus vaya a una ruta que .NET tiene. Los corpus http-pantry y http-tickets se retiraron con la Despensa. `http-testing.json` no se ejecuta: .NET no tiene la ruta de reinicio.
 
 `playwright.dotnet.config.ts` tiene dos partes, sin reutilizar procesos:
 - Acceso (proyectos acceso-escritorio y acceso-movil): API en 3202 con CUENTAS_DB_USER vacío, para que el host no abra ninguna base, y Vite en 4175 con la página de `e2e/dotnet/`, que monta AuthProvider, LoginDialog y SessionPanel y llama a .NET mediante el proxy del mismo origen. Cuatro recorridos combinan escritorio/móvil y claro/oscuro.
@@ -177,25 +177,22 @@ Así no lee .env: solo lo lee con `--env-file-if-exists=.env`, que añaden los s
 
 Además:
 - **Validación**: la de campos y peticiones (mensajes en español y códigos 400 y 409), que no se puede inyectar SQL, y las restricciones de la base de datos.
-- **Migraciones**: se aplican una sola vez (también con dos procesos a la vez), no borran nada, no se abre una base de datos más nueva, una a medias se explica y las publicadas no cambian. Las transacciones: todo o nada, async con una sola conexión, anidadas, bloqueos con nombre y por producto, y un reintento ante un interbloqueo.
-- **Concurrencia**, con dos conexiones: vencimientos generados a la vez (`[0, 2]`, sin 409), guardar un recurrente mientras se genera, diez + sobre el mismo producto, un ticket duplicado en paralelo y un ticket con un + a la vez. En el navegador, dos móviles que pulsan + a la vez sobre el mismo producto.
+- **Migraciones**: se aplican una sola vez (también con dos procesos a la vez), no borran nada, no se abre una base de datos más nueva, una a medias se explica y las publicadas no cambian. Las transacciones: todo o nada, async con una sola conexión, anidadas, bloqueos con nombre y por fila, y un reintento ante un interbloqueo.
+- **Concurrencia**, con dos conexiones: vencimientos generados a la vez (`[0, 2]`, sin 409), guardar un recurrente mientras se genera, la misma compra confirmada desde dos móviles a la vez (un solo pago) y revisar y agrupar artículos a la vez (pasa uno).
 - **Tipos de MySQL**: céntimos hasta el máximo, milésimas, fechas DATE, JSON como texto exacto, colaciones (mayúsculas, tildes y espacios finales) y nombres de 40 caracteres con tildes.
 - **Finanzas**: la importación de los datos del navegador (una sola vez, sin mezclar y conservando la copia), la regla del día 31, las cuotas que quedan, el formato del CSV, la proyección de recurrentes y las plantillas mensual y anual.
 - **Código de acceso**: arranque sin código, rutas protegidas (401), cookie y caducidad de la sesión, cierre de sesión, sesiones que no sobreviven a un reinicio, y el bloqueo por intentos, por dispositivo y sin poder eludirlo con cabeceras inventadas.
-- **Despensa**: personas, productos, presupuesto, unidades, cálculos sin restos decimales, el texto exacto de la lista, comprar y deshacer (también con cambios de otro dispositivo) y que las copias e importaciones financieras no la tocan.
+- **Tablas de la Despensa retirada**: las copias e importaciones financieras no tocan las pantry_* que conserva la base (CHECKSUM TABLE).
 - **Tickets**:
   - el OCR de verdad con las imágenes de prueba;
   - la interpretación de las líneas (cantidades, pesos, descuentos, devoluciones, cifras y letras del IVA mal leídas) y la comprobación con el total;
   - varias capturas seguidas, otras tiendas, lo aprendido y los nombres parecidos;
-  - guardar sin duplicar, cambiar una línea, borrar, las huellas, y la validación de las imágenes y las franjas.
+  - leer sin guardar nada, con sesión, la huella del origen y la validación de las imágenes y las franjas.
 - **Ritmo de compra y repaso**:
   - lo que dura cada producto (mediana, escalado por cantidad, compras del mismo día);
   - «Queda», «Queda poco», «Se acabó» y «Lo he comprado», los avisos, la lista y la estimación mensual;
   - cuándo toca el repaso (también la primera vez) y qué se repasa y en qué orden.
 - **En el navegador**:
-  - el invitado solo ve la despensa y no pide datos financieros ni ejecuta la migración del navegador;
-  - persona, producto, lista y enlace de WhatsApp; + y −, comprar y deshacer; dos móviles que pulsan + a la vez y ven la suma de los dos; copiar sin portapapeles;
+  - sin el código solo se ve la pantalla de entrada, sin pedir datos financieros ni ejecutar la migración del navegador, y `#despensa` lleva allí o, con sesión, al Resumen;
   - entrar con el código, cerrar sesión y sesión caducada;
-  - escanear un ticket, revisarlo, guardarlo y no poder guardarlo dos veces;
-  - días después, «Para revisar», «Queda», «Se acabó», la lista y deshacer una compra;
-  - el repaso de la semana.
+  - escanear un ticket desde Compras, confirmar la compra y no poder registrarla dos veces.

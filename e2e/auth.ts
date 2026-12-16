@@ -18,7 +18,7 @@ export async function signIn(request: APIRequestContext): Promise<void> {
 }
 
 /**
- * Vacía la base de datos de pruebas (finanzas, despensa y tickets) e inicia sesión en `request`. El host .NET no tiene
+ * Vacía la base de datos de pruebas (las finanzas, con sus compras) e inicia sesión en `request`. El host .NET no tiene
  * ruta de reinicio: se vacía con SQL directo sobre la base del ensayo (e2e/dotnet/database.ts), fuera de la API.
  */
 export async function resetDatabase(request: APIRequestContext): Promise<void> {

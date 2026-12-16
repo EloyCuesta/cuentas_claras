@@ -12,31 +12,28 @@ namespace CuentasClaras.Tests;
 public sealed class ArchitectureTests
 {
     [Fact]
-    public void La_lectura_y_el_registro_de_Compras_son_privados_y_la_despensa_sigue_siendo_publica()
+    public void La_lectura_y_el_registro_de_Compras_son_privados()
     {
         var routes = ApiHost.ModuleRoutes().Registered;
         var purchases = routes.Where(r => r.Pattern.StartsWith("/api/compras", StringComparison.Ordinal)).ToArray();
         Assert.Equal(["/api/compras", "/api/compras/:id", "/api/compras/alias", "/api/compras/leer"], purchases.Select(r => r.Pattern).Order(StringComparer.Ordinal));
         Assert.All(purchases, r => Assert.Equal(RouteAccess.Session, r.Access));
-        Assert.All(routes.Where(r => r.Pattern.StartsWith("/api/despensa/", StringComparison.Ordinal)),
-            r => Assert.Equal(RouteAccess.Public, r.Access));
     }
 
     [Fact]
-    public void Toda_ruta_que_no_es_salud_acceso_o_despensa_exige_sesion()
+    public void Toda_ruta_que_no_es_salud_o_acceso_exige_sesion()
     {
         // El host atiende solo la salud y el acceso antes que los módulos; ninguna otra ruta se salta la tabla.
         Assert.All(ApiHost.HostRoutes, r => Assert.True(
             r.Pattern == "/api/health" || r.Pattern.StartsWith("/api/auth/", StringComparison.Ordinal), $"Ruta de host inesperada: {r.Pattern}"));
         var routes = ApiHost.ModuleRoutes().Registered;
         static bool Public(string pattern) => pattern == "/api/health"
-            || pattern == "/api/auth" || pattern.StartsWith("/api/auth/", StringComparison.Ordinal)
-            || pattern == "/api/despensa" || pattern.StartsWith("/api/despensa/", StringComparison.Ordinal);
+            || pattern == "/api/auth" || pattern.StartsWith("/api/auth/", StringComparison.Ordinal);
+        // La Despensa se retiró: ninguna ruta de un módulo vive ya bajo /api/despensa.
+        Assert.DoesNotContain(routes, r => r.Pattern.StartsWith("/api/despensa", StringComparison.Ordinal));
         var privateRoutes = routes.Where(r => !Public(r.Pattern)).ToArray();
         Assert.NotEmpty(privateRoutes);
         Assert.All(privateRoutes, r => Assert.True(r.Access == RouteAccess.Session, $"{r.Method} {r.Pattern} debe exigir sesión"));
-        // Las de Despensa siguen públicas: lo privado no se cuela por ellas.
-        Assert.All(routes.Where(r => Public(r.Pattern)), r => Assert.Equal(RouteAccess.Public, r.Access));
     }
 
     private static readonly Assembly[] Assemblies = [
@@ -127,22 +124,23 @@ public sealed class ArchitectureTests
     }
 
     [Theory]
-    [InlineData("CuentasClaras.Domain.Pantry.Item", "CuentasClaras.Application.Pantry.Save", false)]
+    [InlineData("CuentasClaras.Domain.Finance.Category", "CuentasClaras.Application.Finance.Save", false)]
     [InlineData("CuentasClaras.Application.Finance.Save", "CuentasClaras.Infrastructure.Finance.Store", false)]
     [InlineData("CuentasClaras.Api.Finance.Routes", "CuentasClaras.Infrastructure.Finance.Store", false)]
     [InlineData("CuentasClaras.Api.Composition.Host", "CuentasClaras.Infrastructure.Finance.Store", true)]
     [InlineData("CuentasClaras.Api.Composition.Host+<Run>d__0", "CuentasClaras.Infrastructure.Finance.Store", true)]
-    [InlineData("CuentasClaras.Application.Pantry.Save", "CuentasClaras.Domain.Tickets.Ticket", false)]
-    [InlineData("CuentasClaras.Application.Tickets.Save", "CuentasClaras.Application.Pantry.Contracts.IGateway", true)]
-    [InlineData("CuentasClaras.Application.Tickets.Save", "CuentasClaras.Application.Pantry.Save", false)]
-    [InlineData("CuentasClaras.Application.Finance.Save", "CuentasClaras.Application.Pantry.Contracts.IGateway", false)]
+    [InlineData("CuentasClaras.Application.Finance.Save", "CuentasClaras.Domain.Tickets.Ticket", false)]
+    // Desde que se retiró la Despensa no queda ninguna excepción: tampoco los contratos de otro módulo.
+    [InlineData("CuentasClaras.Application.Tickets.Save", "CuentasClaras.Application.Pantry.Contracts.IGateway", false)]
+    [InlineData("CuentasClaras.Application.Tickets.Save", "CuentasClaras.Application.Finance.Save", false)]
+    [InlineData("CuentasClaras.Application.Finance.Save", "CuentasClaras.Application.Tickets.Contracts.IGateway", false)]
     [InlineData("CuentasClaras.Application.Common.Service", "CuentasClaras.Domain.Auth.Attempts", false)]
     [InlineData("CuentasClaras.Application.Auth.Login", "CuentasClaras.Domain.Auth.Attempts", true)]
-    [InlineData("CuentasClaras.Application.Pantry.Save", "CuentasClaras.Application.Common.IClock", true)]
+    [InlineData("CuentasClaras.Application.Tickets.Save", "CuentasClaras.Application.Common.IClock", true)]
     [InlineData("CuentasClaras.Domain.Auth.Code", "System.IO.File", false)]
     [InlineData("CuentasClaras.Application.Auth.Login", "System.Net.Http.HttpClient", false)]
-    [InlineData("CuentasClaras.Application.Pantry.Query", "System.Linq.IQueryable`1", false)]
-    [InlineData("CuentasClaras.Application.Pantry.Query", "Microsoft.EntityFrameworkCore.DbContext", false)]
+    [InlineData("CuentasClaras.Application.Finance.Query", "System.Linq.IQueryable`1", false)]
+    [InlineData("CuentasClaras.Application.Finance.Query", "Microsoft.EntityFrameworkCore.DbContext", false)]
     [InlineData("CuentasClaras.Application.Auth.Login", "Microsoft.AspNetCore.Http.HttpContext", false)]
     [InlineData("CuentasClaras.Domain.Auth.Policy", "System.Math", true)]
     [InlineData("CuentasClaras.Application.Finance.Save", "MySqlConnector.MySqlConnection", false)]
@@ -152,10 +150,10 @@ public sealed class ArchitectureTests
     [InlineData("CuentasClaras.Infrastructure.Finance.Store", "MySqlConnector.MySqlConnection", true)]
     [InlineData("CuentasClaras.Infrastructure.Common.MySql.MySqlMigrations", "CuentasClaras.Infrastructure.Finance.DefaultCategorySeed", false)]
     [InlineData("CuentasClaras.Infrastructure.Finance.DefaultCategorySeed", "CuentasClaras.Infrastructure.Common.MySql.MySqlCommands", true)]
-    [InlineData("CuentasClaras.Domain.Tickets.TicketMatcher", "CuentasClaras.Domain.Pantry.PantryItem", false)]
+    [InlineData("CuentasClaras.Domain.Tickets.TicketParser", "CuentasClaras.Domain.Finance.Category", false)]
     [InlineData("CuentasClaras.Domain.Tickets.TicketText", "CuentasClaras.Domain.Common.JsCase", true)]
-    [InlineData("CuentasClaras.Application.Tickets.TicketRequests", "CuentasClaras.Domain.Tickets.TicketText", true)]
-    [InlineData("CuentasClaras.Application.Tickets.TicketRequests", "CuentasClaras.Domain.Pantry.PantryItem", false)]
+    [InlineData("CuentasClaras.Application.Tickets.TicketReadRequest", "CuentasClaras.Domain.Tickets.TicketText", true)]
+    [InlineData("CuentasClaras.Application.Tickets.TicketReadRequest", "CuentasClaras.Domain.Finance.Category", false)]
     [InlineData("CuentasClaras.Api.Tickets.Routes", "CuentasClaras.Domain.Tickets.TicketText", false)]
     public void La_politica_detecta_infracciones_aunque_el_modulo_aun_no_este_portado(
         string source, string target, bool allowed) => Assert.Equal(allowed, Violation(source, target) is null);
@@ -166,7 +164,7 @@ public sealed class ArchitectureTests
         // La fecha de hoy y los ids llegan como parámetro (TIC-01): nada de DateTime.Now, Random ni Guid.NewGuid.
         string[] forbidden = ["System.DateTime", "System.DateTimeOffset", "System.TimeProvider", "System.Random", "System.Guid"];
         var rules = typeof(CuentasClaras.Domain.Tickets.TicketParser).Assembly.GetTypes()
-            .Concat(typeof(CuentasClaras.Application.Tickets.TicketRequests).Assembly.GetTypes())
+            .Concat(typeof(CuentasClaras.Application.Tickets.ReadTicket).Assembly.GetTypes())
             .Where(type => type.Namespace is "CuentasClaras.Domain.Tickets" or "CuentasClaras.Domain.Common" or "CuentasClaras.Application.Tickets")
             .ToArray();
         Assert.True(rules.Length >= 20, $"Solo se inspeccionaron {rules.Length} tipos.");
@@ -213,9 +211,7 @@ public sealed class ArchitectureTests
         var module = origin[2];
         var targetModule = dependency[2];
         if (module == targetModule || targetModule == "Common") return null;
-        if (module == "Tickets" && targetLayer == "Application" && targetModule == "Pantry" &&
-            dependency.Length >= 5 && dependency[3] == "Contracts") return null;
-        return "un módulo solo conoce el suyo y Common; Tickets puede usar los contratos públicos de Pantry";
+        return "un módulo solo conoce el suyo y Common";
     }
 
     private static string RepositoryRoot()

@@ -29,11 +29,13 @@ public interface IIdGenerator
     string NewId();
 }
 
-/// <summary>Zonas cuyas escrituras van en serie: cada una es una fila de app_locks.</summary>
+/// <summary>
+/// Zonas cuyas escrituras van en serie: cada una es una fila de app_locks. La fila «tickets» de la Despensa sigue en la base
+/// (no se borran datos), pero ya no la usa nadie.
+/// </summary>
 public enum LockName
 {
     Finance,
-    Tickets,
 }
 
 /// <summary>

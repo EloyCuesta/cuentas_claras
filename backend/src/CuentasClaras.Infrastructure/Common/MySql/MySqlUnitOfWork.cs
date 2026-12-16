@@ -12,8 +12,8 @@ namespace CuentasClaras.Infrastructure.Common.MySql;
 /// <item>Anidadas: una llamada dentro de otra se une a la transacción exterior con un savepoint propio; si falla y quien la
 /// llama lo captura, solo se deshace lo de dentro. Un bloqueo que pida y aún no esté tomado se toma ahí.</item>
 /// <item>El bloqueo de app_locks es la primera sentencia: con REPEATABLE READ, la primera lectura fija lo que verá la
-/// transacción. Las filas de productos se bloquean después, en orden de id (SELECT … ORDER BY id FOR UPDATE), en el
-/// adaptador de la despensa.</item>
+/// transacción. Las filas que vaya a cambiar se bloquean después, en orden de id (SELECT … ORDER BY id FOR UPDATE), en el
+/// adaptador del módulo.</item>
 /// <item>Interbloqueo (1213): InnoDB ya ha deshecho todo; se repite la operación completa una sola vez, con otra conexión.</item>
 /// </list>
 /// </summary>
@@ -37,7 +37,6 @@ public sealed class MySqlUnitOfWork(MySqlDatabase database) : IUnitOfWork
     public static string RowOf(LockName name) => name switch
     {
         LockName.Finance => "finance",
-        LockName.Tickets => "tickets",
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Zona de bloqueo desconocida."),
     };
 

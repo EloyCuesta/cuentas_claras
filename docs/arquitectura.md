@@ -7,10 +7,10 @@ Este documento cuenta cómo funciona hoy. Las capas, los proyectos y los límite
 ## Vista general
 
 ```
-navegador ── src/ (features: auth · finance · pantry · tickets) ──┐
+navegador ── src/ (features: auth · finance · tickets) ─────────┐
                                                                    │ /api (JSON, cookie de sesión)
 backend/src/CuentasClaras.Api                                      ▼
-   Program → ApiHost (composición a mano) → ApiRouter: JSON, no-store, salud y acceso, rutas públicas, sesión, rutas privadas
+   Program → ApiHost (composición a mano) → ApiRouter: JSON, no-store, salud y acceso, sesión, rutas privadas
    Api/<Módulo>/…Routes ─▶ Application/<Módulo> (casos de uso, puertos) ─▶ Domain/<Módulo> (reglas puras)
                                      │ puertos
                                      ▼
@@ -20,49 +20,47 @@ shared/          lógica pura en TypeScript: common · finance · pantry · tick
 tools/           fuera de la app: el banco de medida de los tickets
 ```
 
-Los módulos son Auth, Health, Finance, Pantry y Tickets, cada uno con una carpeta en cada proyecto que lo necesita. Las reglas de dependencia entre proyectos y módulos las vigila `backend/tests/CuentasClaras.Tests/ArchitectureTests.cs`; las del código TypeScript, `tests/architecture.test.ts`.
+Los módulos son Auth, Health, Finance y Tickets, cada uno con una carpeta en cada proyecto que lo necesita. Las reglas de dependencia entre proyectos y módulos las vigila `backend/tests/CuentasClaras.Tests/ArchitectureTests.cs`; las del código TypeScript, `tests/architecture.test.ts`.
 
 ## Una petición de principio a fin
 
-`POST /api/despensa/productos/:id/ajustar` con `{ delta: 0.5 }`, el botón + de un producto que se cuenta:
+`PUT /api/movements/:id` con un gasto, el botón «Guardar» de un movimiento:
 
-1. `backend/src/CuentasClaras.Api/Composition/ApiRouter.cs`: lee el cuerpo con sus límites (`backend/src/CuentasClaras.Api/Common/JsonBody.cs`), pone `Cache-Control: no-store`, busca la ruta en la tabla y, como es pública, no pide sesión.
-2. `backend/src/CuentasClaras.Api/Pantry/PantryRoutes.cs`: pasa el id y el cuerpo (JsonElement) al caso de uso y responde con `ApiResponse.Data`. Sin SQL ni reglas.
-3. AdjustItem (`backend/src/CuentasClaras.Application/Pantry/PurchaseUseCases.cs`): valida el cuerpo con PantryRequests (si no vale, `AppError("VALIDATION")` y 400) y, dentro de `unitOfWork.Run`, bloquea el producto (`LockItems`, `SELECT … FOR UPDATE`), comprueba que existe (404 si no), calcula la cantidad nueva sobre la del servidor con PantryRules y la guarda. Otro + a la vez espera a que este termine y suma sobre su resultado.
-4. IPantryStore.SetQuantity (puerto), que implementa `backend/src/CuentasClaras.Infrastructure/Pantry/MySqlPantryStore.cs`: `UPDATE pantry_items SET quantity = ?, version = version + 1 …`, con parámetros y con la conexión de la transacción.
+1. `backend/src/CuentasClaras.Api/Composition/ApiRouter.cs`: lee el cuerpo con sus límites (`backend/src/CuentasClaras.Api/Common/JsonBody.cs`), pone `Cache-Control: no-store`, busca la ruta en la tabla y, como es privada, pide la sesión (401 sin ella).
+2. `backend/src/CuentasClaras.Api/Finance/FinanceRoutes.cs`: pasa el id y el cuerpo (JsonElement) al caso de uso y responde con `ApiResponse.Data`. Sin SQL ni reglas.
+3. SaveMovement (`backend/src/CuentasClaras.Application/Finance/MovementUseCases.cs`): valida el cuerpo con FinanceRequests (si no vale, `AppError("VALIDATION")` y 400) y que su id sea el de la URL y, dentro de `unitOfWork.Run` con el bloqueo `finance`, comprueba la categoría y conserva el vínculo del ticket que ya tuviera. Otro guardado a la vez espera a que este termine.
+4. IFinanceStore.UpsertMovement (puerto), que implementa `backend/src/CuentasClaras.Infrastructure/Finance/MySqlFinanceStore.cs`: `UPDATE movements SET …` y, si no existía, `INSERT`, con parámetros y con la conexión de la transacción.
 5. De vuelta, `{ ok: true, data: … }`. Cualquier error acaba en `backend/src/CuentasClaras.Api/Common/ApiResponse.cs` como `{ ok: false, error: { code, message } }`, en español; las restricciones de MySQL, como el 409 de siempre.
 
 ## Cómo se hablan los módulos
 
-En Compras, la web pide a Tickets una lectura privada sin persistencia. Al confirmar, envía a Finance la identidad del origen y los datos del gasto según los [contratos privados](api.md#índice-de-rutas). Finance escribe el movimiento y el vínculo en una sola transacción bajo el bloqueo `finance`. Este recorrido no necesita bloquear `tickets` ni productos y nunca publica el borrador en la Despensa.
+En Compras, la web pide a Tickets una lectura sin persistencia. Al confirmar, envía a Finance la identidad del origen y los datos del gasto según los [contratos privados](api.md#índice-de-rutas). Finance escribe el movimiento y el vínculo en una sola transacción bajo el bloqueo `finance`.
 
-Un módulo no usa el interior de otro. Tickets necesita la despensa: usa sus contratos de aplicación (`backend/src/CuentasClaras.Application/Pantry/Contracts/PantryContracts.cs`), IPantryCatalog (bloquear, leer y crear productos, y aplicar lo que deja un ticket), que implementa PantryCatalog con los mismos casos de uso de la despensa. Así, guardar un ticket bloquea y cambia los productos, y crea los nuevos con CreateItem, con sus mismas comprobaciones, dentro de la transacción del ticket.
-
-En sentido contrario, la actividad de la despensa necesita las compras de los tickets sin conocer su dominio: el contrato IPantryPurchaseHistory lo implementa Tickets en Infrastructure (MySqlTicketPurchaseHistory), y la composición se lo pasa a la despensa. Ningún proyecto depende de otro en círculo.
+Un módulo no usa otro: Tickets no conoce Finance ni Finance a Tickets. Lo que pasa de uno a otro (la huella del origen y el `importId`) va por la web, en los cuerpos de la API. Ningún proyecto depende de otro en círculo.
 
 ## Transacciones
 
 - `IUnitOfWork.Run(work, lockName?)` (`backend/src/CuentasClaras.Application/Common/Ports.cs`), implementado por `backend/src/CuentasClaras.Infrastructure/Common/MySql/MySqlUnitOfWork.cs`. Cada caso de uso que escribe es una sola transacción: o se guarda todo o nada.
 - **Una conexión por operación**, de principio a fin, que se confirma cuando termina `work`. Dentro, las consultas van en serie: una conexión no admite dos a la vez.
-- **Anidadas**: una llamada dentro de otra (un caso de uso que llama a otro, o Tickets → IPantryCatalog) se une a la transacción de fuera, con un savepoint propio: si falla y quien la llama lo captura, solo se deshace lo de dentro.
+- **Anidadas**: una llamada dentro de otra (un caso de uso que llama a otro) se une a la transacción de fuera, con un savepoint propio: si falla y quien la llama lo captura, solo se deshace lo de dentro.
 - **Bloqueos explícitos**, siempre lo primero, porque con REPEATABLE READ la primera lectura normal fija lo que verá la transacción:
   - LockName finance: la fila `finance` de `app_locks` con `SELECT … FOR UPDATE`, en todo lo que escribe finanzas. Generar vencimientos desde dos conexiones a la vez da `[0, 2]`, sin 409.
-  - LockName tickets: guardar, reasociar y borrar tickets compartidos. El duplicado y el posible duplicado se comprueban dentro; el OCR, fuera.
-  - Los productos que se van a cambiar (+ y −, editar, borrar, revisiones, comprar, deshacer y los efectos de un ticket), con `SELECT … FOR UPDATE` en orden de id.
+  - Las filas que se van a cambiar, cuando hace falta, con `SELECT … FOR UPDATE` en orden de id: por ejemplo, la compra de un gasto al revisar su detalle.
+  - La fila `tickets` de `app_locks` era de la Despensa retirada: sigue en la base, sin uso.
   - Un bloqueo se suelta al confirmar o deshacer.
 - **Interbloqueo** (1213): InnoDB ya ha deshecho todo, y la unidad de trabajo repite la operación completa una sola vez, con otra conexión.
-- Lo que garantiza la base de datos: claves foráneas, CHECK, el índice único de vencimientos y la huella única de los tickets (`docs/base-de-datos.md`). Sus errores son el 409 genérico (MySqlErrors.IsConstraintViolation).
+- Lo que garantiza la base de datos: claves foráneas, CHECK, el índice único de vencimientos y la huella única del origen de las compras (`docs/base-de-datos.md`). Sus errores son el 409 genérico (MySqlErrors.IsConstraintViolation).
 
 ## Raíz de composición
 
 - `backend/src/CuentasClaras.Api/Program.cs`: lee la configuración del entorno (y del `.env` solo con `--env-file-if-exists=.env`) y arranca el host.
 - `backend/src/CuentasClaras.Api/Composition/ApiHost.cs` (CreateConfigured): comprueba el código **antes** de las `CUENTAS_DB_*` y de conectar con MySQL; sin `CUENTAS_DB_USER` arranca solo con el acceso. Con él, abre MySQL, aplica las migraciones de `database/mysql/` (incrustadas), siembra una base nueva y compone los módulos a mano (MapModules): la unidad de trabajo, los almacenes MySQL, los casos de uso y el lector del OCR, que cierra al pararse. Si MySQL no responde, rechaza el usuario o la base no existe, no arranca y explica en español qué revisar, sin la contraseña.
-- ApiRouter ordena el transporte: el lector JSON (30 MiB para la lectura de tickets, 20 MiB en lo demás, contados descomprimidos), `no-store`, la salud y el acceso, las rutas públicas (Despensa y tickets compartidos), la sesión y las privadas (finanzas y vista previa de Compras), y las desconocidas (401 sin sesión, 404 con ella). El proxy solo es de confianza desde loopback.
+- ApiRouter ordena el transporte: el lector JSON (30 MiB para la lectura de tickets, 20 MiB en lo demás, contados descomprimidos), `no-store`, la salud y el acceso, que son públicos, la sesión y las privadas (finanzas y lectura de tickets de Compras), y las desconocidas (401 sin sesión, 404 con ella). El proxy solo es de confianza desde loopback.
 - Lo que las pruebas pueden sustituir: el reloj y los ids (`ApiHost.CreateWithDatabase`), la comprobación del almacenamiento y el lector de tickets (`docs/pruebas.md`).
 
 ## Recetas
 
-**Añadir un caso de uso** (por ejemplo, «Vaciar la despensa de una persona»):
+**Añadir un caso de uso** (por ejemplo, «Archivar una categoría»):
 1. Una clase en `backend/src/CuentasClaras.Application/<Módulo>/`, con sus puertos en el constructor, un `Handle` que valida el cuerpo (JsonElement) con el validador del módulo y un `Execute` que hace todo dentro de `unitOfWork.Run`. Las comprobaciones lanzan `AppError` con un mensaje en español. Si escribe, decide su bloqueo («Transacciones», arriba).
 2. Si necesita algo nuevo del almacenamiento, añádelo al puerto del módulo (devuelve Task) y al adaptador MySQL de Infrastructure.
 3. Créalo en MapModules (`ApiHost.cs`) y pásalo a las rutas del módulo.
@@ -90,14 +88,14 @@ Los tests (`*.test.ts`) y `shared/testing/` quedan fuera de estas reglas. Las de
 ```
 backend/
 ├── CuentasClaras.slnx
-├── src/CuentasClaras.{Domain,Application,Infrastructure,Api}/   cada uno con Auth · Common · Finance · Health · Pantry · Tickets
+├── src/CuentasClaras.{Domain,Application,Infrastructure,Api}/   cada uno con Auth · Common · Finance · Health · Tickets
 └── tests/CuentasClaras.Tests/
 database/mysql/                    schema_migrations.sql y migrations/005…
 ocr/                               el OCR de los tickets (lo lanza .NET como proceso Node)
 shared/{common,finance,pantry,tickets,testing}/
 src/
 ├── main.tsx · Root.tsx · App.tsx · GuestApp.tsx · styles.css
-├── api/ · ui/ · features/{auth,finance,pantry,tickets}/ · test/setup.ts
+├── api/ · ui/ · features/{auth,finance,tickets}/ · test/setup.ts
 tools/banco-tickets/               el banco de medida de la lectura de tickets
 fixtures/                          tickets de prueba y los corpus de la migración
 tests/                             architecture.test.ts, docs.test.ts y los corpus en TypeScript

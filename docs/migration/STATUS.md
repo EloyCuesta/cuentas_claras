@@ -447,15 +447,15 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
 - Base: dotnet-modulos en `e091a3a` (FIN-05). Mismo entorno: Windows 10 Pro, SDK .NET 10.0.102, Node 24.13.0, MySQL 8.4.13 de ensayo en el 3307 con cuentas_pruebas, Chrome 157.0.8103.38 (`CUENTAS_E2E_CHANNEL=chrome`).
 - Cambio de contrato (decisión 1 del plan, en `docs/decisiones.md`): `PUT /api/despensa/productos/:id` exige `expectedVersion`, un entero seguro desde 1 validado con el resto del cuerpo antes de buscar el producto («El campo «expectedVersion» debe ser la versión del producto (un número entero mayor que 0).»). UpdateItem bloquea el producto y comprueba 404, después 409 sin escribir («Este producto ha cambiado desde que lo abriste (quizá desde otro dispositivo), así que no se ha guardado. Vuelve a cargarlo para ver cómo está ahora.») y después el dueño.
   - Express: `shared/pantry/types.ts` (PantryItemUpdate), `shared/pantry/pantryValidation.ts` (validateItemUpdate), server/modules/pantry/application/UpdateItem.ts y su ruta.
-  - Contrato: `fixtures/migration/http-pantry.json` lleva `expectedVersion` en el PUT y dos pasos nuevos (409 con la versión vieja y 400 sin ella); Express lo reproduce entero.
+  - Contrato: fixtures/migration/http-pantry.json lleva `expectedVersion` en el PUT y dos pasos nuevos (409 con la versión vieja y 400 sin ella); Express lo reproduce entero.
   - React: PantryItemDialog guarda la versión con que se abrió; ante el 409 conserva lo escrito y ofrece «Volver a cargar el producto», que trae el producto como está ahora con su versión («Este es el producto tal como está ahora. Repite tus cambios y guarda.»). La lógica, en src/features/pantry/components/itemEdit.ts; usePantry separa createItem, updateItem y reloadItem.
 - .NET: las 8 rutas de personas y productos, públicas.
-  - Domain: `backend/src/CuentasClaras.Domain/Pantry/` (tipos y PantryRules: unidades, frecuencias, checkQuantity en milésimas y el orden de sortPeople y sortItems con JsCollator).
-  - Application: PantryRequests (la validación de pantryValidation.ts con sus mensajes y su orden), IPantryStore, PantryQueries, los casos de uso y `backend/src/CuentasClaras.Application/Pantry/Contracts/PantryContracts.cs` (IPantryCatalog, PantryItemView y NewPantryItem, lo que usarán los tickets; lo implementa PantryCatalog).
+  - Domain: backend/src/CuentasClaras.Domain/Pantry/ (tipos y PantryRules: unidades, frecuencias, checkQuantity en milésimas y el orden de sortPeople y sortItems con JsCollator).
+  - Application: PantryRequests (la validación de pantryValidation.ts con sus mensajes y su orden), IPantryStore, PantryQueries, los casos de uso y backend/src/CuentasClaras.Application/Pantry/Contracts/PantryContracts.cs (IPantryCatalog, PantryItemView y NewPantryItem, lo que usarán los tickets; lo implementa PantryCatalog).
   - Infrastructure: MySqlPantryStore, con el SQL de Express; DECIMAL(10,3) se lee y se escribe como texto decimal exacto.
-  - Api: `backend/src/CuentasClaras.Api/Pantry/PantryRoutes.cs`; esas rutas salen de las pendientes de ApiRouter.
+  - Api: backend/src/CuentasClaras.Api/Pantry/PantryRoutes.cs; esas rutas salen de las pendientes de ApiRouter.
 - Pruebas nuevas:
-  - Corpus `fixtures/migration/rules-pantry.json` (102 casos: validación de personas, productos y edición, checkQuantity, sortPeople y sortItems), generado con `tests/generatePantryRules.ts`: TypeScript 103/103 y C# 205/205 (es-ES e invariante), más TicketVocabularyTests (el vocabulario de tickets coincide con PantryRules).
+  - Corpus fixtures/migration/rules-pantry.json (102 casos: validación de personas, productos y edición, checkQuantity, sortPeople y sortItems), generado con tests/generatePantryRules.ts: TypeScript 103/103 y C# 205/205 (es-ES e invariante), más TicketVocabularyTests (el vocabulario de tickets coincide con PantryRules).
   - `pantry.test.ts` (Express): la edición con versión (400, 404 antes que 409, 409 sin escribir) y dos conexiones editando a la vez (una 200 y otra 409, cinco veces).
   - `PantryHttpTests` (8, MySql): lo mismo en .NET, más personas, validación con los mensajes de Express, milésimas, céntimos, el orden «es» de productos y personas, e IPantryCatalog dentro de una transacción de tickets (se une a ella y se deshace con ella).
   - `itemEdit.test.ts` (5): la versión que se envía, qué error es un conflicto y lo que queda al volver a cargar.
@@ -475,7 +475,7 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
 - Base: dotnet-modulos en `9647e10` (PAN-01). Mismo entorno.
 - .NET, sin cambios de contrato ni en Express:
   - Rutas `POST /api/despensa/productos/:id/ajustar`, `POST /api/despensa/comprado` y `POST /api/despensa/comprado/deshacer`.
-  - Casos de uso en `backend/src/CuentasClaras.Application/Pantry/PurchaseUseCases.cs`: AdjustItem, AddEvent (lo usa comprar; su ruta es de PAN-03), MarkPurchased, UndoPurchase y ApplyTicketPurchase. Todos bloquean sus productos antes de leer (FOR UPDATE, en orden de id).
+  - Casos de uso en backend/src/CuentasClaras.Application/Pantry/PurchaseUseCases.cs: AdjustItem, AddEvent (lo usa comprar; su ruta es de PAN-03), MarkPurchased, UndoPurchase y ApplyTicketPurchase. Todos bloquean sus productos antes de leer (FOR UPDATE, en orden de id).
   - Domain: PantryEvent, los cambios de una compra (QuantityChange y EventChange) y stepQuantity. PantryRequests: validateDeltaInput, validatePurchaseInput y validateUndoInput.
   - MySqlPantryStore: getItems, setQuantity, setPrice, fillToTarget (una sola escritura) y las revisiones (insertar, leer y borrar).
   - IPantryCatalog añade ApplyTicketPurchase (el precio nuevo y lo comprado de un ticket) para TIC-03.
@@ -498,8 +498,8 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
 - Base: dotnet-modulos en `821f039` (PAN-02). Mismo entorno.
 - .NET, sin cambios de contrato ni en Express:
   - Rutas `POST /api/despensa/productos/:id/revision`, `DELETE /api/despensa/revisiones/:id`, `GET/PUT /api/despensa/presupuesto`, `PUT /api/despensa/repaso` y `GET /api/despensa/actividad`. Las rutas pendientes de ApiRouter son ya solo las de tickets.
-  - `backend/src/CuentasClaras.Application/Pantry/ReviewUseCases.cs`: DeleteEvent, SetBudget, SetReviewDate y PantryActivityQueries (ajustes y actividad); AddEvent valida el cuerpo antes de buscar el producto. PantryRequests: validateEventInput, validateBudgetInput y validateReviewInput.
-  - La actividad (decisión 3 del plan, en `docs/decisiones.md`): consulta de la despensa; las compras llegan por IPantryPurchaseHistory (`Application.Pantry.Contracts`), que implementa `backend/src/CuentasClaras.Infrastructure/Tickets/MySqlTicketPurchaseHistory.cs` con el SQL de purchaseLinesSince y PurchaseHistory (TIC-01). `hoy` que falta, no es una fecha o se repite: la fecha del servidor, como Express.
+  - backend/src/CuentasClaras.Application/Pantry/ReviewUseCases.cs: DeleteEvent, SetBudget, SetReviewDate y PantryActivityQueries (ajustes y actividad); AddEvent valida el cuerpo antes de buscar el producto. PantryRequests: validateEventInput, validateBudgetInput y validateReviewInput.
+  - La actividad (decisión 3 del plan, en `docs/decisiones.md`): consulta de la despensa; las compras llegan por IPantryPurchaseHistory (`Application.Pantry.Contracts`), que implementa backend/src/CuentasClaras.Infrastructure/Tickets/MySqlTicketPurchaseHistory.cs con el SQL de purchaseLinesSince y PurchaseHistory (TIC-01). `hoy` que falta, no es una fecha o se repite: la fecha del servidor, como Express.
   - IsoDates.AddDays (la ventana de 400 días) y PantrySettings.
 - Pruebas nuevas:
   - Corpus `rules-pantry.json`: 31 casos (revisiones, presupuesto, repaso y addDays; 186 en total, los anteriores sin cambios). TypeScript 187/187 y C# 373/373.
@@ -541,7 +541,7 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
 
 - Base: dotnet-modulos en `13a51f6` (TIC-02). Mismo entorno.
 - .NET, sin cambios de contrato ni en Express:
-  - Ruta `POST /api/despensa/tickets` (pública): SaveTicket (`backend/src/CuentasClaras.Application/Tickets/SaveTicket.cs`) en una transacción con el bloqueo tickets, que bloquea antes de leer nada los productos que ya existían (IPantryCatalog.LockItems, en orden de id); después, los duplicados (409 «Este ticket ya está guardado (…)» o el posible duplicado sin `distinctPurchase`), un producto nuevo por nombre y persona (IPantryCatalog.CreateItem, por compras), lo aprendido de la tienda, el precio y lo comprado de los que ya existían (IPantryCatalog.ApplyTicketPurchase), la cabecera con su huella y las líneas, también las dudosas (pendientes, sin producto). Responde 201 con el ticket entero y los productos.
+  - Ruta `POST /api/despensa/tickets` (pública): SaveTicket (backend/src/CuentasClaras.Application/Tickets/SaveTicket.cs) en una transacción con el bloqueo tickets, que bloquea antes de leer nada los productos que ya existían (IPantryCatalog.LockItems, en orden de id); después, los duplicados (409 «Este ticket ya está guardado (…)» o el posible duplicado sin `distinctPurchase`), un producto nuevo por nombre y persona (IPantryCatalog.CreateItem, por compras), lo aprendido de la tienda, el precio y lo comprado de los que ya existían (IPantryCatalog.ApplyTicketPurchase), la cabecera con su huella y las líneas, también las dudosas (pendientes, sin producto). Responde 201 con el ticket entero y los productos.
   - Con las reglas de TIC-01 (canApplyLine, newItemUnit, priceFromLines, quantityFromLines, lineReviewStatus y la huella) y validateTicketSave en C#.
   - MySqlTicketStore guarda lo aprendido, la cabecera y las líneas con el SQL de Express; la evidencia, como la deja validateTicketSave, y los ajustes y avisos, como JSON.
   - Las sugerencias del borrador (TIC-02) salen ahora en el orden de un objeto de JavaScript: primero las claves que son índices enteros (TicketDraftView.JsObjectKeyOrder, comprobado con Node).
@@ -560,7 +560,7 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
 
 - Base: dotnet-modulos en `0121041` (TIC-03). Mismo entorno; Chrome 157.0.8103.51.
 - .NET, sin cambios de contrato ni en Express:
-  - Rutas `GET /api/despensa/tickets`, `GET /api/despensa/tickets/:id`, `PUT /api/despensa/tickets/:id/lineas/:lineId` y `DELETE /api/despensa/tickets/:id` (`backend/src/CuentasClaras.Application/Tickets/TicketUseCases.cs`: TicketQueries, SetLineItem y DeleteTicket, los dos últimos con el bloqueo tickets; SetLineItem bloquea antes el producto nuevo). Con el SQL de Express en MySqlTicketStore.
+  - Rutas `GET /api/despensa/tickets`, `GET /api/despensa/tickets/:id`, `PUT /api/despensa/tickets/:id/lineas/:lineId` y `DELETE /api/despensa/tickets/:id` (backend/src/CuentasClaras.Application/Tickets/TicketUseCases.cs: TicketQueries, SetLineItem y DeleteTicket, los dos últimos con el bloqueo tickets; SetLineItem bloquea antes el producto nuevo). Con el SQL de Express en MySqlTicketStore.
   - Con esto .NET tiene las 39 rutas: ApiRouter ya no reserva rutas pendientes, y lo desconocido sin sesión da 401, como requireAdmin en Express.
   - El worker del OCR se busca subiendo de carpeta desde la actual y desde la del ensamblado (`dotnet run --project` arranca el host en la carpeta del proyecto); `CUENTAS_OCR_WORKER` sigue mandando.
 - Pruebas nuevas:
@@ -612,7 +612,7 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
   - La votación usa la nueva `OcrLine.rereads`.
 
   Lo que se programa a mano por puntos de código (\p{L} con la bandera u): la cabecera de Lidl con el código postal y las mayúsculas de un producto.
-- Tipos: `OcrLine.Rereads` (TicketTypes.cs, NodeTicketReader.ReadLine y el corpus) y `ParsedTicket.NonProducts` (ParsedTicket.cs; ParsedTicketView no lo escribe si es null, como undefined en Express). El paso «PAN ENSAYO» de `fixtures/migration/http-tickets.json` no cambia.
+- Tipos: `OcrLine.Rereads` (TicketTypes.cs, NodeTicketReader.ReadLine y el corpus) y `ParsedTicket.NonProducts` (ParsedTicket.cs; ParsedTicketView no lo escribe si es null, como undefined en Express). El paso «PAN ENSAYO» de fixtures/migration/http-tickets.json no cambia.
 - Corpus: de 517 a 532 casos.
   - 15 nuevos (`lidl-plus-*`), con las entradas de los tests nuevos de `shared/tickets/ticketSafety.test.ts`.
   - Cambian 16, revisados uno a uno: 13 solo por el concepto del ajuste sin importe; seguridad-solape-ambiguo-ticket gana el aviso de solape; y trampa-punto-fin-de-linea y trampa-kelvin, cuyas líneas de peso ilegibles dejan de ser productos y marcan el producto de encima.

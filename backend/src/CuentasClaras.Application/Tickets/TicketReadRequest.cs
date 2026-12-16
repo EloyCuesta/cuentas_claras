@@ -121,7 +121,7 @@ public static class NodeBase64
 }
 
 /// <summary>
-/// El cuerpo de POST /api/despensa/tickets/leer, decodificado y validado antes de leer nada
+/// El cuerpo de POST /api/compras/leer (antes, de POST /api/despensa/tickets/leer), decodificado y validado antes de leer nada
 /// (server/modules/tickets/adapters/http/readTicketRequest.ts), con los mismos mensajes y el mismo orden:
 /// { texto } (no vacío, hasta 20 000 caracteres), { franjas } (hasta 24, ordenadas y de la misma imagen) o { imagenes } (hasta
 /// 6). Las imágenes: PNG o JPEG por su cabecera, hasta 8 MB cada una, 20 MB en total y 40 Mpx. Y hoy, si es una fecha.

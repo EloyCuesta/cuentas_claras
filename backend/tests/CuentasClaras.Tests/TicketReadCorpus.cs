@@ -10,7 +10,7 @@ namespace CuentasClaras.Tests;
 
 /// <summary>
 /// Ejecuta en C# el corpus de la lectura de tickets (fixtures/migration/rules-ticket-read.json, TIC-02): el base64 de Node, la
-/// cabecera de PNG y JPEG y el cuerpo de POST /api/despensa/tickets/leer, con la forma del JSON de TypeScript
+/// cabecera de PNG y JPEG y el cuerpo de la lectura (hoy POST /api/compras/leer), con la forma del JSON de TypeScript
 /// (tests/ticketReadRules.ts): los bytes como { length, sha256 } y un error como { throws }.
 /// </summary>
 internal static class TicketReadCorpus
