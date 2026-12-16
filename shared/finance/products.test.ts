@@ -141,6 +141,18 @@ describe('similarProducts', () => {
       .toEqual([{ a: 'atun claro lata pack 3', b: 'atun claro' }])
   })
 
+  it('un número suelto o con % es una variedad, no un formato', () => {
+    expect(similarProducts(list('MAHOU', 'MAHOU 0,0'))).toEqual([])
+    expect(similarProducts(list('YOGUR 0%', 'YOGUR 2%'))).toEqual([])
+    expect(similarProducts(list('YOGUR 0% 4X125G', 'YOGUR 2% 4X125G'))).toEqual([])
+  })
+
+  it('un número con su unidad o un envase sí es formato', () => {
+    expect(similarProducts(list('AGUA 1,5L', 'AGUA 2L'))).toEqual([{ a: 'agua 1.5 l', b: 'agua 2 l' }])
+    expect(similarProducts(list('CERVEZA 6X33CL', 'CERVEZA 1L'))).toEqual([{ a: 'cerveza 1 l', b: 'cerveza 6 x 33 cl' }])
+    expect(similarProducts(list('HUEVOS PACK X12', 'HUEVOS'))).toEqual([{ a: 'huevos', b: 'huevos pack x 12' }])
+  })
+
   it('no sugiere nada solo con palabras de formato', () => {
     expect(similarProducts(list('1L', '2L'))).toEqual([])
   })

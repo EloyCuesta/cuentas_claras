@@ -123,7 +123,16 @@ const FORMAT_WORDS = new Set([
   'pet', 'vidrio', 'envase', 'paquete', 'malla', 'bandeja',
 ])
 
-const isFormat = (token: string) => /^\d/.test(token) || FORMAT_WORDS.has(token)
+const MEASURE_WORDS = new Set(['l', 'ml', 'cl', 'kg', 'g', 'gr', 'grs', 'ud', 'uds', 'u', 'un', 'unid', 'unidad', 'unidades', 'x'])
+const isNumber = (token: string | undefined) => token !== undefined && /^\d/.test(token)
+
+// Un número solo es formato si lo sigue una unidad («1.5 l», «6 x 33 cl») o va tras «x» o un envase («pack x 12»,
+// «pack 3»). Suelto o con % («mahou 0.0», «yogur 0» de «0%») dice la variedad.
+function formatTokens(tokens: readonly string[]): boolean[] {
+  return tokens.map((token, i) => isNumber(token)
+    ? MEASURE_WORDS.has(tokens[i + 1] ?? '') || FORMAT_WORDS.has(tokens[i - 1] ?? '')
+    : FORMAT_WORDS.has(token))
+}
 
 /**
  * Pares de productos que comparten todas las palabras salvo las de formato o envase («… 1,5L» y «… 2L»). Primero va el
@@ -134,7 +143,9 @@ export function similarProducts(list: readonly ProductObservation[]): { a: strin
   for (const o of list) counts.set(o.key, (counts.get(o.key) ?? 0) + 1)
   const byCore = new Map<string, string[]>()
   for (const key of counts.keys()) {
-    const core = key.split(' ').filter(t => !isFormat(t)).sort().join(' ')
+    const words = key.split(' ')
+    const format = formatTokens(words)
+    const core = words.filter((_, i) => !format[i]).sort().join(' ')
     if (!core) continue
     byCore.set(core, [...byCore.get(core) ?? [], key])
   }
