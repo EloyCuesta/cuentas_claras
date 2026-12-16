@@ -71,7 +71,7 @@ El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En l
 
 ## Estilos
 
-- Todo está en `src/styles.css`, en secciones numeradas: tokens, base, estructura, componentes, páginas, pantalla de entrada, tickets de la compra, revisión de un ticket, pantallas táctiles, utilidades y respuesta al pulsar. El orden importa por la cascada: las tres últimas van al final para que prevalezcan (lo pulsado manda sobre el reposo, el hover y lo elegido).
+- Todo está en `src/styles.css`, en secciones numeradas: tokens, base, estructura, componentes, páginas, pantalla de entrada, escanear un ticket, artículos de un ticket, pantallas táctiles, utilidades y respuesta al pulsar. El orden importa por la cascada: las tres últimas van al final para que prevalezcan (lo pulsado manda sobre el reposo, el hover y lo elegido).
 - Con el dedo (`@media (pointer: coarse)`, la sección «Pantallas táctiles»), lo que se toca a menudo mide al menos 44 px: botones pequeños, enlaces con aspecto de botón, «Mes | Año», el nombre de un producto y lo que se pliega. Quedan fuera las 12 columnas del gráfico del año.
 - Los avisos breves salen abajo en el móvil, encima del botón «Añadir» y de la barra; en el escritorio, abajo a la derecha.
 - **Etiqueta colgante**. La clase `.label` dibuja el chaflán detrás de la fila. La cabeza `.label__head` lleva un ojal lleno para lo confirmado, hueco con rayado y corte discontinuo para lo pendiente, rojo si venció y medio lleno si conviven hechos y previsiones. Se acompaña siempre de texto. Las reglas y los nombres llevan chaflán sin ojal. Se mantienen separados los botones de editar y confirmar.

@@ -2,7 +2,7 @@ import { apiRequest } from '../../api/client.ts'
 import type { TicketDraft, TicketReadInput } from '#shared/tickets/types.ts'
 import { todayISO } from '#shared/common/dates.ts'
 
-/** La lectura privada no crea productos ni busca tickets compartidos. */
+/** Leer un ticket para Compras: no guarda nada; lo que se registra lo decide después ConfirmPurchase. */
 export const purchaseReader = {
   readTicket: (input: TicketReadInput) => apiRequest<TicketDraft>('POST', '/compras/leer', { ...input, hoy: todayISO() }),
 }

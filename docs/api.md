@@ -17,9 +17,9 @@ Todas las respuestas de la API, también los errores 400/413 del lector JSON, ll
 | --- | --- | --- |
 | `VALIDATION` | 400 | Datos no válidos, cuerpo que no es JSON, o una imagen de ticket que no se puede leer |
 | `VALIDATION` | 413 | Cuerpo descomprimido de más de 30 MiB en `/api/compras/leer`, o de más de 20 MiB en las demás rutas |
-| `UNAUTHORIZED` | 401 | Ruta financiera sin sesión, o código incorrecto |
+| `UNAUTHORIZED` | 401 | Cualquier ruta sin sesión salvo la salud y el acceso (también la lectura de tickets y las rutas que no existen), o código incorrecto |
 | `NOT_FOUND` | 404 | Ruta o dato que no existe |
-| `CONFLICT` | 409 | Vencimiento duplicado, categoría en uso, importación con datos ya existentes, persona con productos, ticket ya guardado, «Deshacer» o la edición de un producto tras otro cambio. También cualquier restricción de la base de datos que salte («Los datos no encajan con los que ya están guardados…») |
+| `CONFLICT` | 409 | Vencimiento duplicado, categoría en uso o que cambia de tipo, importación con datos ya existentes, un ticket ya confirmado con otros datos o una coincidencia sin resolver al confirmar una compra, un gasto con ticket que ya no se puede vincular o cambiar así, y revisar o agrupar los artículos de una compra que ha cambiado en otro dispositivo (su revisión). También cualquier restricción de la base de datos que salte («Los datos no encajan con los que ya están guardados…») |
 | `TOO_MANY_ATTEMPTS` | 429 | Demasiados códigos incorrectos desde este dispositivo (con `Retry-After`) |
 | `INTERNAL` | 500 | Error inesperado; el detalle sale en la consola del servidor |
 

@@ -72,6 +72,37 @@ public sealed class TicketReadHttpTests
 
     private const string ReadPath = "/api/compras/leer";
 
+    /// <summary>
+    /// La respuesta exacta de Express a este texto (http-tickets.json, retirado con la Despensa), con las sugerencias
+    /// vacías: Compras no empareja productos. Fija la forma del borrador que usa la web (orden, nulls y evidencia).
+    /// </summary>
+    private const string ExpressTextBody = """
+        {"ok":true,"data":{"ticket":{"store":"lidl","storeName":"Lidl","address":"","date":"2026-10-31","time":null,
+        "totalCents":100,"lines":[{"position":0,"rawName":"PAN ENSAYO","key":"PAN ENSAYO","quantity":1,"unitPriceCents":null,
+        "amountCents":100,"discountCents":0,"weightKg":null,"pricePerKgCents":null,"taxCode":"A","flags":[],
+        "evidence":{"text":"PAN ENSAYO 1,00 A","reread":null,"normalized":"PAN ENSAYO 1,00 A","recognizedCents":100,
+        "calculatedCents":null,"selectedBy":"read","issues":[]}}],"adjustments":[],"issues":[],
+        "check":{"status":"cuadra","linesTotalCents":100,"differenceCents":0,"unreadable":0,"pending":0},"taxGroups":[],
+        "paymentMethod":null},"suggestions":{},"duplicate":null,"possibleDuplicate":null,
+        "sourceFingerprint":"5d53146463cef2fd82dcca878d92569cab2dd1a39d7ced20c4c7d7cd122735ec",
+        "importId":"00000000-0000-4000-8000-000000000001"}}
+        """;
+
+    [Fact]
+    public async Task Lee_el_texto_con_la_respuesta_exacta_de_Express_salvo_las_sugerencias()
+    {
+        var (database, api) = await Start(new FakeReader(null), "2026-11-01", "00000000-0000-4000-8000-000000000001");
+        await using var _db = database;
+        await using var _api = api;
+        using var response = await api.Send("POST", ReadPath,
+            """{"texto":"LIDL\nEUR\nPAN ENSAYO 1,00 A\nTOTAL 1,00\nFECHA: 31/10/26","hoy":"2026-11-01"}""");
+        Assert.Equal(200, (int)response.StatusCode);
+        using var expected = JsonDocument.Parse(ExpressTextBody);
+        using var actual = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.True(JsonElement.DeepEquals(expected.RootElement, actual.RootElement), actual.RootElement.GetRawText());
+        Assert.Equal("no-store", TestApi.Header(response, "cache-control"));
+    }
+
     [Fact]
     public async Task Lee_un_ticket_con_el_lector_falso_y_no_guarda_nada()
     {

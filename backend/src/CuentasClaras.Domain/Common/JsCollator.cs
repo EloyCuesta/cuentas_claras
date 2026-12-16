@@ -13,13 +13,6 @@ public static class JsCollator
 {
     private static readonly CompareInfo Spanish = CultureInfo.GetCultureInfo("es").CompareInfo;
 
-    /// <summary>{ sensitivity: 'base' }: solo cuentan las letras, sin mayúsculas ni tildes.</summary>
-    private const CompareOptions BaseOptions =
-        CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreKanaType | CompareOptions.IgnoreWidth;
-
     /// <summary>a.localeCompare(b, 'es'): -1, 0 o 1.</summary>
     public static int Compare(string a, string b) => Math.Sign(Spanish.Compare(a, b, CompareOptions.None));
-
-    /// <summary>a.localeCompare(b, 'es', { sensitivity: 'base' }): -1, 0 o 1.</summary>
-    public static int CompareBase(string a, string b) => Math.Sign(Spanish.Compare(a, b, BaseOptions));
 }
