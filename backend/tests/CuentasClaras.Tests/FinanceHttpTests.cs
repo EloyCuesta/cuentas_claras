@@ -262,6 +262,9 @@ public sealed class FinanceHttpTests
         public Task<bool> HasPaidExpense(string paidDate, long amountCents) => inner.HasPaidExpense(paidDate, amountCents);
         public Task InsertMovement(Movement movement) => inner.InsertMovement(movement);
         public Task InsertPurchase(string movementId, Purchase purchase) => inner.InsertPurchase(movementId, purchase);
+        public Task<Purchase?> LockPurchase(string movementId) => inner.LockPurchase(movementId);
+        public Task ReplacePurchaseDetail(string movementId, PurchaseDetail? detail, int revision) =>
+            inner.ReplacePurchaseDetail(movementId, detail, revision);
         public Task<IReadOnlyList<Movement>> MovementsOfRule(string ruleId) => inner.MovementsOfRule(ruleId);
         public Task InsertOccurrence(Movement movement) => inner.InsertOccurrence(movement);
         public Task UpsertMovement(Movement movement) => inner.UpsertMovement(movement);

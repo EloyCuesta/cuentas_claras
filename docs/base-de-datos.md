@@ -11,13 +11,15 @@ Antes de MySQL los datos estaban en un archivo SQLite, server/data/cuentas.db. S
 
 ## Tablas
 
-Trece tablas de la aplicación y dos técnicas. Cada módulo accede a sus tablas mediante su adaptador MySQL.
+Quince tablas de la aplicación y dos técnicas. Cada módulo accede a sus tablas mediante su adaptador MySQL.
 
 | Tabla | Módulo | Contenido |
 | --- | --- | --- |
 | `categories` | finance | Categorías y subcategorías (`parent_id`, un solo nivel). El presupuesto mensual es una columna (`budget_cents`). |
 | `movements` | finance | Ingresos y gastos, realizados o pendientes. Incluye los vencimientos de los recurrentes (`recurring_id`, `occurrence_date`) y el número de cuota. |
-| `purchases` | finance | Un vínculo privado por gasto. `movement_id` es clave primaria y foránea a `movements` con borrado en cascada. `import_id` y `source_fingerprint` son únicos por separado. Solo añade la tienda (`store_name`), sin repetir fecha, importe ni categoría y sin referencias a la Despensa. |
+| `purchases` | finance | Un vínculo privado por gasto. `movement_id` es clave primaria y foránea a `movements` con borrado en cascada. `import_id` y `source_fingerprint` son únicos por separado. Solo añade la tienda (`store_name`), sin repetir fecha, importe ni categoría y sin referencias a la Despensa. `revision` (desde la 7) empieza en 0 y sube con cada cambio del detalle. |
+| `purchase_lines` | finance | El detalle privado de la compra: sus artículos en el orden del ticket (`position`, clave con `movement_id`). Nombre leído, alias, cantidad y contenido en `DECIMAL(13,6)` (> 0), unidad (`ud`, `kg`, `g`, `l` o `ml`), precio unitario, importe antes de descuentos, descuento (≥ 0) y si falta revisarlo. Se borran con su compra, y esta con su gasto. Sin líneas ni ajustes, la compra es solo la cabecera. |
+| `purchase_adjustments` | finance | Los ajustes del ticket privado (cupones, redondeos…) en su orden, con su importe si se leyó y si falta revisarlo. Se borran con su compra. |
 | `recurring_rules` | finance | Pagos y cobros recurrentes. Las financiaciones son recurrentes con un número de cuotas (`installments`). |
 | `recurring_excluded_dates` | finance | Vencimientos eliminados que no deben volver a crearse. |
 | `meta` | finance | Datos auxiliares: fecha de la última copia y de la importación desde el navegador. |
@@ -55,6 +57,7 @@ Están en `database/mysql/migrations/`, como archivos `.sql` que aplica igual el
 | --- | --- | --- |
 | 5 | `database/mysql/migrations/005-esquema-inicial.sql` | El esquema final de SQLite tras sus migraciones 001 a 005, con las mismas columnas en el mismo orden, sus claves, CHECK e índices, más `app_locks`. Las categorías iniciales las siembra el servidor solo en una base nueva, nunca al importar. |
 | 6 | `database/mysql/migrations/006-compras.sql` | Crea `purchases` vacía. Conserva movimientos y tickets anteriores. |
+| 7 | `database/mysql/migrations/007-productos.sql` | Añade `purchases.revision` (0 en las compras que ya había) y crea `purchase_lines` y `purchase_adjustments` vacías. Conserva las compras como solo la cabecera. |
 
 Reglas:
 - **Una migración publicada no se edita**: los cambios van en una migración nueva. `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` guarda la huella de cada archivo y falla si cambia.

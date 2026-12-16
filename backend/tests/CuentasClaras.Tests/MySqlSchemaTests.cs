@@ -175,6 +175,49 @@ public sealed class MySqlSchemaTests
         Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM purchases"));
     }
 
+    private const string LineSql = "INSERT INTO purchase_lines (movement_id, position, raw_name, alias, quantity, unit, content, " +
+        "unit_price_cents, amount_cents, discount_cents, needs_review) VALUES (?, ?, ?, NULL, ?, ?, ?, 95, 190, ?, 0)";
+
+    /// <summary>Un gasto pagado con su compra privada, para colgarle líneas.</summary>
+    private static async Task InsertPurchase(MySqlDatabase database, string id)
+    {
+        await database.Run("INSERT INTO movements (id, concept, amount_cents, type, category_id, status, paid_date, created_at, updated_at) " +
+            "VALUES (?, 'Tienda', 100, 'gasto', 'g-alimentacion', 'realizado', '2026-12-01', 'x', 'x')", [id], Token);
+        await database.Run("INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name) VALUES (?, ?, ?, 'Tienda')",
+            [id, "lectura-" + id, new string(id[0], 64)], Token);
+    }
+
+    [Fact]
+    public async Task Las_lineas_de_una_compra_se_borran_con_el_gasto()
+    {
+        await using var test = await TestDatabase.Create();
+        var (database, _) = await test.Open();
+        await InsertPurchase(database, "a");
+        await database.Run(LineSql, ["a", 0, "LECHE", 2m, "ud", 1.5m, 0L], Token);
+        await database.Run(LineSql, ["a", 1, "PLATANO", 0.75m, "kg", null, 10L], Token);
+        await database.Run("INSERT INTO purchase_adjustments (movement_id, position, label, amount_cents, needs_review) VALUES ('a', 0, 'Cupón', -50, 0)", [], Token);
+        Assert.Equal(2L, await test.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+        await database.Run("DELETE FROM movements", [], Token);
+        Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+        Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM purchase_adjustments"));
+    }
+
+    [Fact]
+    public async Task Una_linea_con_cantidad_cero_o_unidad_desconocida_no_entra()
+    {
+        await using var test = await TestDatabase.Create();
+        var (database, _) = await test.Open();
+        await InsertPurchase(database, "a");
+        foreach (var (quantity, unit, content, discount) in new (decimal, string, decimal?, long)[]
+                 { (0m, "ud", null, 0), (-1m, "ud", null, 0), (1m, "cl", null, 0), (1m, "UD", null, 0), (1m, "ud", 0m, 0), (1m, "ud", null, -1) })
+            Assert.Equal(3819, (await Assert.ThrowsAsync<MySqlException>(
+                () => database.Run(LineSql, ["a", 0, "LECHE", quantity, unit, content, discount], Token))).Number);
+        // Sin compra no hay líneas: la clave foránea apunta a purchases.
+        Assert.Equal(1452, (await Assert.ThrowsAsync<MySqlException>(
+            () => database.Run(LineSql, ["b", 0, "LECHE", 1m, "ud", null, 0L], Token))).Number);
+        Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+    }
+
     [Fact]
     public async Task Los_JSON_y_los_instantes_se_guardan_como_texto_exacto()
     {

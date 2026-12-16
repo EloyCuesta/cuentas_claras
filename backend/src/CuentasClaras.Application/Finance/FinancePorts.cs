@@ -9,7 +9,7 @@ namespace CuentasClaras.Application.Finance;
 /// </summary>
 public interface IFinanceStore
 {
-    /// <summary>Todo, ordenado por id; cada recurrente con sus fechas excluidas.</summary>
+    /// <summary>Todo, ordenado por id; cada recurrente con sus fechas excluidas y cada compra con su detalle.</summary>
     Task<FinanceData> ReadAll();
     /// <summary>Borra las finanzas y escribe <paramref name="data"/>, sin transacción propia (la abre quien llama).</summary>
     Task WriteAll(FinanceData data);
@@ -25,11 +25,18 @@ public interface IFinanceStore
     Task ReassignCategories(IReadOnlyList<string> categoryIds, string replacementId, string now);
     Task DeleteCategories(IReadOnlyList<string> categoryIds);
 
+    /// <summary>El movimiento; si tiene compra, con su detalle y su revisión.</summary>
     Task<Movement?> GetMovement(string id);
+    /// <summary>Los gastos con esa lectura o esa huella: solo la cabecera de la compra y su revisión, sin el detalle.</summary>
     Task<IReadOnlyList<Movement>> FindPurchases(Purchase purchase);
     Task<bool> HasPaidExpense(string paidDate, long amountCents);
     Task InsertMovement(Movement movement);
+    /// <summary>Crea la compra del movimiento con su detalle (si lo trae) y su revisión.</summary>
     Task InsertPurchase(string movementId, Purchase purchase);
+    /// <summary>La compra del movimiento con su detalle, bloqueada con FOR UPDATE; null si no tiene.</summary>
+    Task<Purchase?> LockPurchase(string movementId);
+    /// <summary>Sustituye las líneas y los ajustes de la compra (null: sin detalle) y fija su revisión.</summary>
+    Task ReplacePurchaseDetail(string movementId, PurchaseDetail? detail, int revision);
     /// <summary>Movimientos de un recurrente (sus vencimientos), por id.</summary>
     Task<IReadOnlyList<Movement>> MovementsOfRule(string ruleId);
     /// <summary>Crea un vencimiento. Lanza AppError CONFLICT si ya existe (índice único recurrente + fecha).</summary>

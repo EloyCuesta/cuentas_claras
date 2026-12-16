@@ -11,6 +11,7 @@ El backend .NET aplica los archivos SQL y mantiene el historial en `schema_migra
 | `schema_migrations.sql` | El historial: `CREATE TABLE IF NOT EXISTS`, antes de aplicar nada. `applied_at` NULL = migración a medias |
 | `migrations/005-esquema-inicial.sql` | Versión 5: el esquema final de SQLite tras sus migraciones 001–005, más `app_locks` |
 | `migrations/006-compras.sql` | Versión 6. Vínculos privados de Finance sin importar tickets compartidos. |
+| `migrations/007-productos.sql` | Versión 7. El detalle privado de la compra (líneas y ajustes) y su revisión. |
 
 El historial de MySQL empieza en 5. Las migraciones de SQLite se retiraron con el importador en RET-04.
 
@@ -31,6 +32,7 @@ El historial de MySQL empieza en 5. Las migraciones de SQLite se retiraron con e
 - `key` es palabra reservada: va entre comillas invertidas también en las consultas.
 - Un `MEDIUMTEXT` no admite `DEFAULT '[]'` literal: se escribe `DEFAULT ('[]')`.
 - Un DECIMAL con decimales de más se redondea sin error: los validadores (y el importador) lo impiden antes.
+- Un texto más largo que su VARCHAR da el error 1406, no el 3819 de un CHECK: una unidad desconocida de más de 3 letras no llega al CHECK de `purchase_lines.unit`.
 
 ## Cómo añadir una migración
 

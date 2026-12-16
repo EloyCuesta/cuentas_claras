@@ -37,7 +37,7 @@ Todo con sesión: sus rutas se registran con `RouteAccess.Session`, y sin sesió
 ## Puertos
 | Puerto | Para qué | Adaptador real | En las pruebas |
 | --- | --- | --- | --- |
-| IFinanceStore (`FinancePorts.cs`) | Guardar y leer categorías, movimientos, recurrentes y metadatos | MySqlFinanceStore | una base MySQL `cuentas_test_*` (`backend/tests/CuentasClaras.Tests/TestApi.cs`) |
+| IFinanceStore (`FinancePorts.cs`) | Guardar y leer categorías, movimientos (con la compra y su detalle), recurrentes y metadatos | MySqlFinanceStore | una base MySQL `cuentas_test_*` (`backend/tests/CuentasClaras.Tests/TestApi.cs`) |
 | IClock, IIdGenerator, IUnitOfWork (comunes) | Fechas de los cambios, ids de los vencimientos y transacciones con el bloqueo finance | SystemClock, UuidGenerator y MySqlUnitOfWork | reloj e ids fijos |
 
 ## Reglas que no se rompen
@@ -55,7 +55,7 @@ Todo con sesión: sus rutas se registran con `RouteAccess.Session`, y sin sesió
 - Las listas `IN (...)` (borrar categorías) siempre con parámetros.
 
 ## Datos
-Tablas `categories`, `movements`, `recurring_rules`, `recurring_excluded_dates` y `meta`, de `database/mysql/migrations/005-esquema-inicial.sql`. `movements.recurring_id` no es clave foránea a propósito. Una base nueva recibe las 27 categorías iniciales en la transacción que completa la migración 5. La migración 006 añade [purchases](../../../../docs/base-de-datos.md#tablas).
+Tablas `categories`, `movements`, `recurring_rules`, `recurring_excluded_dates` y `meta`, de `database/mysql/migrations/005-esquema-inicial.sql`. `movements.recurring_id` no es clave foránea a propósito. Una base nueva recibe las 27 categorías iniciales en la transacción que completa la migración 5. La migración 006 añade [purchases](../../../../docs/base-de-datos.md#tablas) y la 007, su `revision` y el detalle privado (`purchase_lines` y `purchase_adjustments`). MySqlFinanceStore lee el detalle con una consulta por tabla, ordenada por `movement_id` y `position`, y lo reparte en memoria; una compra sin líneas ni ajustes no tiene detalle. `GetMovement`, `ReadAll` y `LockPurchase` devuelven el detalle; `FindPurchases`, solo la cabecera y la revisión.
 
 ## Pruebas
 - `backend/tests/CuentasClaras.Tests/PurchaseHttpTests.cs` cubre acceso, dos móviles, reintento, fotos distintas, vinculación explícita y reversión del pago si falla el vínculo.
@@ -63,6 +63,7 @@ Tablas `categories`, `movements`, `recurring_rules`, `recurring_excluded_dates` 
 - `backend/tests/CuentasClaras.Tests/ImportHttpTests.cs` (MySql): la importación, y que restaurar e importar dejan intactas (CHECKSUM TABLE) la despensa y sus tickets compartidos.
 - `backend/tests/CuentasClaras.Tests/SummaryHttpTests.cs` (MySql): los resúmenes responden lo que calculó TypeScript (los casos «api-*» del corpus).
 - `backend/tests/CuentasClaras.Tests/FinanceRulesCorpusTests.cs`: la validación, los vencimientos y los resúmenes dan exactamente `fixtures/migration/rules-finance.json`, en es-ES y en la invariante.
+- `backend/tests/CuentasClaras.Tests/MySqlFinanceStoreTests.cs` (MySql): el detalle de la compra vuelve en su orden y con sus decimales por `WriteAll`, `ReadAll` y `GetMovement`, y `LockPurchase` y `ReplacePurchaseDetail` cambian las líneas y la revisión sin tocar el gasto.
 - `fixtures/migration/http-finance.json`, en HttpContractTests; y en el navegador, `e2e/app.spec.ts`.
 
 ## Trampas y decisiones

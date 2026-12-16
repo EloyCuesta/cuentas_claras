@@ -7,7 +7,7 @@ using MySqlConnector;
 namespace CuentasClaras.Infrastructure.Finance;
 
 /// <summary>
-/// Las finanzas en MySQL (categories, movements, purchases, recurring_rules, recurring_excluded_dates y meta), con el SQL de
+/// Las finanzas en MySQL (categories, movements, purchases con purchase_lines y purchase_adjustments, recurring_rules, recurring_excluded_dates y meta), con el SQL de
 /// server/modules/finance/adapters/mysql/MysqlFinanceStore.ts. Solo SQL y conversión de filas: las reglas, las
 /// transacciones y el bloqueo «finance» están en los casos de uso. Todo con parámetros, también las listas IN (...);
 /// «key» va entre comillas invertidas.
@@ -17,8 +17,13 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     private const string CategoryColumns = "id, name, type, parent_id, order_index, budget_cents";
     private const string MovementColumns =
         "id, concept, amount_cents, type, category_id, status, paid_date, due_date, notes, recurring_id, occurrence_date, installment_number, created_at, updated_at";
-    private const string ReadMovementsSql = $"SELECT {MovementColumns}, import_id, source_fingerprint, store_name " +
+    private const string ReadMovementsSql = $"SELECT {MovementColumns}, import_id, source_fingerprint, store_name, revision " +
         "FROM movements LEFT JOIN purchases ON movement_id = id";
+    private const string LineColumns =
+        "movement_id, position, raw_name, alias, quantity, unit, content, unit_price_cents, amount_cents, discount_cents, needs_review";
+    private const string AdjustmentColumns = "movement_id, position, label, amount_cents, needs_review";
+    private static readonly string InsertLineSql = $"INSERT INTO purchase_lines ({LineColumns}) VALUES ({Placeholders(11)})";
+    private static readonly string InsertAdjustmentSql = $"INSERT INTO purchase_adjustments ({AdjustmentColumns}) VALUES ({Placeholders(5)})";
     private const string RuleColumns = "id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at";
 
     /// <summary>INSERT … AS new ON DUPLICATE KEY UPDATE de todas las columnas menos el id: solo para tablas sin otra clave única.</summary>
@@ -61,13 +66,69 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         MySqlRead.Text(row, "id"), MySqlRead.Text(row, "name"), MySqlRead.Text(row, "type"), MySqlRead.NullableText(row, "parent_id"),
         row.GetDouble(row.GetOrdinal("order_index")), MySqlRead.NullableInteger(row, "budget_cents"));
 
+    /// <summary>El movimiento con la cabecera de su compra; el detalle se añade después (WithDetails).</summary>
     private static Movement ToMovement(MySqlDataReader row) => new(
         MySqlRead.Text(row, "id"), MySqlRead.Text(row, "concept"), MySqlRead.Integer(row, "amount_cents"), MySqlRead.Text(row, "type"),
         MySqlRead.Text(row, "category_id"), MySqlRead.Text(row, "status"), MySqlRead.NullableDate(row, "paid_date"),
         MySqlRead.NullableDate(row, "due_date"), MySqlRead.Text(row, "notes"), MySqlRead.NullableText(row, "recurring_id"),
         MySqlRead.NullableDate(row, "occurrence_date"), (int?)MySqlRead.NullableInteger(row, "installment_number"),
         MySqlRead.Text(row, "created_at"), MySqlRead.Text(row, "updated_at"), MySqlRead.NullableText(row, "import_id") is { } import
-            ? new Purchase(import, MySqlRead.Text(row, "source_fingerprint"), MySqlRead.Text(row, "store_name")) : null);
+            ? new Purchase(import, MySqlRead.Text(row, "source_fingerprint"), MySqlRead.Text(row, "store_name"),
+                Revision: (int)MySqlRead.Integer(row, "revision")) : null);
+
+    private static PurchaseLine ToLine(MySqlDataReader row) => new(
+        MySqlRead.Text(row, "raw_name"), MySqlRead.NullableText(row, "alias"), MySqlRead.Decimal(row, "quantity"), MySqlRead.Text(row, "unit"),
+        MySqlRead.NullableDecimal(row, "content"), MySqlRead.NullableInteger(row, "unit_price_cents"),
+        MySqlRead.NullableInteger(row, "amount_cents"), MySqlRead.Integer(row, "discount_cents"), MySqlRead.Integer(row, "needs_review") != 0);
+
+    private static PurchaseAdjustment ToAdjustment(MySqlDataReader row) => new(
+        MySqlRead.Text(row, "label"), MySqlRead.NullableInteger(row, "amount_cents"), MySqlRead.Integer(row, "needs_review") != 0);
+
+    /// <summary>
+    /// Las líneas y los ajustes de esas compras (todas si <paramref name="movementId"/> es null), con una consulta por
+    /// tabla en orden de movement_id y position, repartidos en memoria. Una compra sin líneas ni ajustes no tiene detalle.
+    /// </summary>
+    private async Task<Dictionary<string, PurchaseDetail>> Details(string? movementId, bool forUpdate = false)
+    {
+        var where = movementId is null ? "" : " WHERE movement_id = ?";
+        var locking = forUpdate ? " FOR UPDATE" : "";
+        object?[] parameters = movementId is null ? [] : [movementId];
+        var lines = await database.Rows($"SELECT {LineColumns} FROM purchase_lines{where} ORDER BY movement_id, position{locking}", parameters,
+            row => (Id: MySqlRead.Text(row, "movement_id"), Line: ToLine(row)));
+        var adjustments = await database.Rows($"SELECT {AdjustmentColumns} FROM purchase_adjustments{where} ORDER BY movement_id, position{locking}",
+            parameters, row => (Id: MySqlRead.Text(row, "movement_id"), Adjustment: ToAdjustment(row)));
+        var details = new Dictionary<string, (List<PurchaseLine> Lines, List<PurchaseAdjustment> Adjustments)>(StringComparer.Ordinal);
+        (List<PurchaseLine> Lines, List<PurchaseAdjustment> Adjustments) Of(string id) =>
+            details.TryGetValue(id, out var detail) ? detail : details[id] = ([], []);
+        foreach (var (id, line) in lines) Of(id).Lines.Add(line);
+        foreach (var (id, adjustment) in adjustments) Of(id).Adjustments.Add(adjustment);
+        return details.ToDictionary(pair => pair.Key, pair => new PurchaseDetail(pair.Value.Lines, pair.Value.Adjustments), StringComparer.Ordinal);
+    }
+
+    /// <summary>Los movimientos con el detalle de sus compras.</summary>
+    private async Task<IReadOnlyList<Movement>> WithDetails(List<Movement> movements, string? movementId = null)
+    {
+        if (!movements.Any(movement => movement.Purchase is not null)) return movements;
+        var details = await Details(movementId);
+        return [.. movements.Select(movement => movement.Purchase is { } purchase && details.TryGetValue(movement.Id, out var detail)
+            ? movement with { Purchase = purchase with { Detail = detail } } : movement)];
+    }
+
+    private async Task InsertDetail(string movementId, PurchaseDetail? detail)
+    {
+        if (detail is null) return;
+        for (var position = 0; position < detail.Lines.Count; position++)
+        {
+            var line = detail.Lines[position];
+            await database.Run(InsertLineSql, [movementId, position, line.RawName, line.Alias, line.Quantity, line.Unit, line.Content,
+                line.UnitPriceCents, line.AmountCents, line.DiscountCents, line.NeedsReview ? 1 : 0]);
+        }
+        for (var position = 0; position < detail.Adjustments.Count; position++)
+        {
+            var adjustment = detail.Adjustments[position];
+            await database.Run(InsertAdjustmentSql, [movementId, position, adjustment.Label, adjustment.AmountCents, adjustment.NeedsReview ? 1 : 0]);
+        }
+    }
 
     private static object?[] CategoryValues(Category category) =>
         [category.Id, category.Name, category.Type, category.ParentId, category.Order, category.BudgetCents];
@@ -116,7 +177,7 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     public async Task<FinanceData> ReadAll()
     {
         var categories = await ListCategories();
-        var movements = await database.Rows($"{ReadMovementsSql} ORDER BY id", [], ToMovement);
+        var movements = await WithDetails(await database.Rows($"{ReadMovementsSql} ORDER BY id", [], ToMovement));
         var recurring = await AllRules();
         return new FinanceData(categories, movements, recurring);
     }
@@ -185,7 +246,7 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     /* Movimientos ----------------------------------------------------------- */
 
     public async Task<Movement?> GetMovement(string id) =>
-        (await database.Rows($"{ReadMovementsSql} WHERE id = ?", [id], ToMovement)).FirstOrDefault();
+        (await WithDetails(await database.Rows($"{ReadMovementsSql} WHERE id = ?", [id], ToMovement), id)).FirstOrDefault();
 
     public async Task<IReadOnlyList<Movement>> FindPurchases(Purchase purchase) =>
         await database.Rows($"{ReadMovementsSql} WHERE import_id = ? OR source_fingerprint = ?",
@@ -197,9 +258,30 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
 
     public Task InsertMovement(Movement movement) => database.Run(InsertMovementSql, MovementValues(movement));
 
-    public Task InsertPurchase(string movementId, Purchase purchase) => database.Run(
-        "INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name) VALUES (?, ?, ?, ?)",
-        [movementId, purchase.ImportId, purchase.SourceFingerprint, purchase.StoreName]);
+    public async Task InsertPurchase(string movementId, Purchase purchase)
+    {
+        await database.Run("INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name, revision) VALUES (?, ?, ?, ?, ?)",
+            [movementId, purchase.ImportId, purchase.SourceFingerprint, purchase.StoreName, purchase.Revision]);
+        await InsertDetail(movementId, purchase.Detail);
+    }
+
+    public async Task<Purchase?> LockPurchase(string movementId)
+    {
+        var purchase = (await database.Rows(
+            "SELECT import_id, source_fingerprint, store_name, revision FROM purchases WHERE movement_id = ? FOR UPDATE", [movementId],
+            row => new Purchase(MySqlRead.Text(row, "import_id"), MySqlRead.Text(row, "source_fingerprint"), MySqlRead.Text(row, "store_name"),
+                Revision: (int)MySqlRead.Integer(row, "revision")))).FirstOrDefault();
+        if (purchase is null) return null;
+        return (await Details(movementId, forUpdate: true)).TryGetValue(movementId, out var detail) ? purchase with { Detail = detail } : purchase;
+    }
+
+    public async Task ReplacePurchaseDetail(string movementId, PurchaseDetail? detail, int revision)
+    {
+        await database.Run("DELETE FROM purchase_lines WHERE movement_id = ?", [movementId]);
+        await database.Run("DELETE FROM purchase_adjustments WHERE movement_id = ?", [movementId]);
+        await InsertDetail(movementId, detail);
+        await database.Run("UPDATE purchases SET revision = ? WHERE movement_id = ?", [revision, movementId]);
+    }
 
     public Task UpsertMovement(Movement movement) => TranslatingOccurrences(async () =>
     {
