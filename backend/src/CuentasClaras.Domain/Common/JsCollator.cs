@@ -4,8 +4,8 @@ namespace CuentasClaras.Domain.Common;
 
 /// <summary>
 /// localeCompare de JavaScript con la colación «es» de ICU: la ñ después de la n, las tildes y las mayúsculas como
-/// diferencias menores y los signos sin ignorar. Ordena categorías y totales del resumen (FIN-04) y los productos y las
-/// personas de la despensa (PAN-01). Lo comprueba el corpus fixtures/migration/rules-finance.json contra Node.
+/// diferencias menores y los signos sin ignorar. Ordena categorías y totales del resumen (FIN-04). Lo comprueba el
+/// corpus fixtures/migration/rules-finance.json contra Node.
 /// Necesita la globalización de ICU (la de Windows 10 1903 en adelante, o la de Linux); en modo invariante .NET
 /// compararía por códigos y el corpus lo detectaría.
 /// </summary>

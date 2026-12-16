@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Http.Features;
 namespace CuentasClaras.Api.Composition;
 
 /// <summary>
-/// Ordena el transporte como server/app.ts: JSON, salud y acceso, las rutas públicas de la despensa y los tickets,
-/// la sesión y las rutas privadas.
+/// Ordena el transporte como server/app.ts de Express: JSON, salud y acceso, y después las rutas de los módulos, cada
+/// una con la sesión que declara (desde que se retiró la Despensa, todas).
 /// </summary>
 public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSession, CheckHealth health,
     ApiRouteTable routes, Func<Exception, bool>? isConstraintViolation = null)

@@ -1,7 +1,7 @@
 # Cuentas claras — Guía para agentes
 
 ## Qué es
-Una app web de cuentas personales y despensa compartida. Con sesión permite registrar ingresos, gastos y próximos pagos y confirmar tickets en Compras para ver el presupuesto del mes. Sin código se puede usar la Despensa de casa, sus productos, tickets, repaso y lista. El OCR es local. Se usa desde el ordenador o el móvil por la red de casa. Los recorridos están en `README.md`.
+Una app web de cuentas personales. Con sesión permite registrar ingresos, gastos y próximos pagos, y confirmar tickets en Compras para ver el presupuesto del mes y comparar precios en Productos. Sin código solo se ve la pantalla de entrada. El OCR es local. Se usa desde el ordenador o el móvil por la red de casa. Los recorridos están en `README.md`.
 
 ## Antes de tocar nada
 1. Este archivo.
@@ -10,8 +10,8 @@ Una app web de cuentas personales y despensa compartida. Con sesión permite reg
 4. Sus tests.
 5. `npm run check`, para saber de qué estado partes.
 
-## De Despensa a Compras
-Para este cambio sigue el [plan de Compras](docs/compras.md). Autoriza los textos, la navegación y los contratos privados necesarios para registrar la compra con sesión. Conserva los enlaces y contratos públicos existentes. El responsable de directrices mantiene las guías y el integrador de Compras implementa con la sesión principal. Ambos perfiles existen en Claude y Codex.
+## Compras
+Compras y Productos siguen el [plan de Compras](docs/compras.md) y su registro. La Despensa compartida se retiró el 16 de diciembre de 2026 ([decisiones](docs/decisiones.md)): sus enlaces y contratos públicos ya no se conservan, y sus tablas siguen en la base, sin uso, hasta que la persona autorice la [migración propuesta](docs/base-de-datos.md#tablas-retiradas-de-la-despensa). El responsable de directrices mantiene las guías y el integrador de Compras implementa con la sesión principal. Ambos perfiles existen en Claude y Codex.
 
 ## Migración a ASP.NET Core y MySQL
 La app usa .NET sobre MySQL. Express, el importador y el esquema SQLite se quitaron en RET-04; la vuelta atrás es la etiqueta git express-final. Para el contexto y la verificación del corte, lee [la entrada de migración](docs/migration/README.md) y [STATUS.md](docs/migration/STATUS.md), y después arquitectura, datos y módulos según la tarea. Elige la primera tarea pendiente con dependencias verificadas y contrasta siempre el diseño con el código de esta rama. Registra resultados reales y validaciones pendientes; no confundas el destino propuesto con una implementación disponible. Las reglas actuales de este archivo siguen vigentes.
@@ -87,7 +87,7 @@ npm run dev                      # web en :5173 y API .NET en :3201 (con TUS dat
 npm run check                    # tipos + oxlint + Vitest (sin MySQL): siempre en verde
 npm run build:dotnet && npm run test:dotnet   # la API .NET y sus pruebas, contra MySQL
 npm test                         # solo Vitest
-npx vitest run shared/tickets    # una carpeta, un archivo o, con -t "nombre", un test
+npx vitest run shared/finance    # una carpeta, un archivo o, con -t "nombre", un test
 npm run build                    # tipos y la web en dist/
 npm run test:e2e                 # navegador (CUENTAS_E2E_CHANNEL=chrome si no hay Chromium)
 npm run generar:tickets && npm run medir:tickets    # el banco de medida de la lectura de tickets (tools/banco-tickets/)

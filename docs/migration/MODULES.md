@@ -2,6 +2,8 @@
 
 Referencia actual: main, que desde el 4 de noviembre de 2026 contiene refactor/arquitectura-hexagonal (BASE-01 partió de `7eebed2`) y la fase MYSQL. El documento inicial de `9d1df17` describía `91832a5`; las fuentes siguientes corresponden a main. Las rutas de esta página existían en Express y hoy las atiende .NET (todas las tareas están `verificado` en [STATUS.md](STATUS.md); Express se quitó en RET-04). Las menciones a Express y a «hoy» de las tablas son del punto de partida. Toda ruta lleva el prefijo `/api`. Los cuerpos y respuestas exactos se caracterizan desde tipos, validadores, rutas y consumidores en `BASE-01`; estas tablas no sustituyen esa comprobación.
 
+> **La Despensa se retiró el 16 de diciembre de 2026** ([decisiones](../decisiones.md)). Las secciones «Pantry» y «Tickets» de abajo son historia: Pantry y sus rutas ya no existen, y de Tickets queda la lectura de Compras ([el módulo](../../backend/src/CuentasClaras.Application/Tickets/AGENTS.md)).
+
 El [índice de la API actual](../api.md) contiene 39 pares método/ruta de aplicación (health 1, auth 3, finance 12, pantry 16 y tickets 7), más `POST /api/test/reset`, exclusivo de pruebas. Las descripciones detalladas siguen en los AGENTS de cada módulo; aquí se asignan a las entregas de migración.
 
 Cada ID corresponde a una unidad de trabajo en [STATUS.md](STATUS.md). Completar una funcionalidad exige sus reglas, caso de uso, adaptadores, consumidor afectado y comprobaciones, no solo una nueva carpeta.

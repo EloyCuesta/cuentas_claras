@@ -268,6 +268,8 @@ Lo contrario también se cuida:
 
 **Dos recorridos con distinto acceso.** Cualquiera de casa puede seguir usando la Despensa y sus tickets. Para que eso no exponga las cuentas, solo con sesión se puede ver el efecto de la compra y decidir si crear un gasto o vincular uno existente. Escanear en Compras no publica el ticket. Movimientos ya reúne el gasto manual y el pagado en las subcategorías de Alimentación. Es la fuente del presupuesto, independiente de la estimación de la Despensa. El [plan de Compras](compras.md) recoge los casos de aceptación y su estado.
 
+*Sustituida el 16 de diciembre de 2026 por «Retirar la Despensa» (abajo): ya no hay recorrido compartido.*
+
 ## De Productos y precios (16 de diciembre de 2026)
 
 **Un detalle vacío es no tener detalle, y la revisión 0 es no tener revisión.** MySQL no puede distinguir una compra sin líneas ni ajustes de una sin detalle, y la revisión de C# es un entero. Por eso las dos formas se tratan igual en C# y en TypeScript: GET /api/data omite el detalle vacío y la copia no escribe la revisión 0. Así, restaurar lo que devuelve GET da lo mismo y el corpus de finanzas coincide exactamente. El coste es que «guardar sin artículos» y «no guardar» no se distinguen.
@@ -278,7 +280,18 @@ Lo contrario también se cuida:
 
 **Productos y precios se calculan en la web, sin versión en C#.** Las agrupaciones, los filtros, los precios por unidad y la cesta salen de GET /api/data en `shared/finance/products.ts` y `shared/finance/prices.ts`. El servidor no necesita esas reglas: no hay rutas de consulta nuevas ni corpus que mantener en dos lenguajes. El servidor solo valida y guarda el detalle, con las reglas de `shared/finance/backup.ts` portadas a C#. Si algún día el servidor tuviera que calcular precios, habría que portarlas con su corpus.
 
+## De la retirada de la Despensa (16 de diciembre de 2026)
+
+**Retirar la Despensa.** La persona pidió quitar la Despensa compartida por completo. Desde la primera fase de Compras, el recorrido tras comprar es Compras y Productos ([plan de Compras](compras.md)); la Despensa había quedado como vía compartida aparte, y la persona ya no la quiere en la app. Se eligió borrar el módulo Pantry y dejar Tickets en la lectura que usa Compras. Las otras dos opciones se descartaron: pasar la lectura a Finance mezclaba el OCR con las finanzas y rompía la frontera entre módulos, y solo ocultarla dejaba rutas públicas y código huérfano.
+- **Lo que se quitó**: la vista sin código de la Despensa y `#despensa` (sin el código solo queda la pantalla de entrada; un `#despensa` antiguo lleva allí o, con sesión, al Resumen); las rutas /api/despensa/*, que ahora son rutas desconocidas (401 sin sesión, 404 con ella); el módulo Pantry de .NET; guardar un ticket compartido, emparejar sus líneas con productos y lo aprendido; el ritmo, el repaso y la lista; shared/pantry/ y sus corpus. Solo la salud y el acceso siguen siendo públicos.
+- **Lo que se conservó**: la lectura de un ticket (POST /api/compras/leer, con sesión) con la misma respuesta (`suggestions`, `duplicate` y `possibleDuplicate` siguen, vacíos) y la huella del origen, que Compras guarda en `purchases.source_fingerprint` y no puede cambiar. Las pruebas del escáner pasaron a Compras.
+- **Por qué los datos se quedan**: borrarlos no tiene vuelta atrás y la persona no lo ha autorizado. Las siete tablas `pantry_*` y la fila `tickets` de `app_locks` siguen en la base, sin uso, y la copia completa de MySQL las incluye. Borrarlas es la migración 008, [propuesta en base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
+- **El coste**: quien usaba la Despensa sin el código ya no puede usar nada de la app.
+
 ## Pendiente
+
+**Borrar las tablas de la Despensa retirada** (la migración 008), si la persona lo autoriza, después de una copia comprobada: la propuesta está en [base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
+
 
 **Retirar la migración de los datos del navegador** (IndexedDB → la base de datos del servidor), en un PR aparte, cuando se confirme que ningún navegador (el móvil, por ejemplo) tiene datos antiguos sin pasar. Se ganaría:
 - unas 700 líneas menos: `src/features/finance/browserMigration/` y sus tests;

@@ -2,7 +2,7 @@
 
 Estos prompts se dirigen a Codex o a un agente de programación en VS Code con acceso al repositorio. La documentación ya está en el proyecto; no hace falta volver a pegar el informe completo en cada sesión.
 
-La migración está terminada: todas las tareas de [STATUS.md](STATUS.md), incluida CUT-01, están `verificado` (15 de diciembre de 2026), y Express ya no está en main. Estos prompts sirven para repetir o revisar una tarea concreta; el texto que sigue describe el punto de partida de entonces.
+La migración está terminada: todas las tareas de [STATUS.md](STATUS.md), incluida CUT-01, están `verificado` (15 de diciembre de 2026), y Express ya no está en main. Estos prompts sirven para repetir o revisar una tarea concreta; el texto que sigue describe el punto de partida de entonces. La Despensa (PAN-01…03 y su parte de TIC-01…04) se retiró el 16 de diciembre de 2026 ([decisiones](../decisiones.md)): esos prompts ya no se repiten.
 
 ## Prompt principal reutilizable
 

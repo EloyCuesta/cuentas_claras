@@ -11,7 +11,7 @@ Antes de MySQL los datos estaban en un archivo SQLite, server/data/cuentas.db. S
 
 ## Tablas
 
-Quince tablas de la aplicación y dos técnicas. Cada módulo accede a sus tablas mediante su adaptador MySQL.
+Ocho tablas de la aplicación, siete de la Despensa retirada (abajo) y dos técnicas. Cada módulo accede a sus tablas mediante su adaptador MySQL.
 
 | Tabla | Módulo | Contenido |
 | --- | --- | --- |
@@ -23,15 +23,8 @@ Quince tablas de la aplicación y dos técnicas. Cada módulo accede a sus tabla
 | `recurring_rules` | finance | Pagos y cobros recurrentes. Las financiaciones son recurrentes con un número de cuotas (`installments`). |
 | `recurring_excluded_dates` | finance | Vencimientos eliminados que no deben volver a crearse. |
 | `meta` | finance | Datos auxiliares: fecha de la última copia y de la importación desde el navegador. |
-| `pantry_people` | pantry | Personas de la despensa. |
-| `pantry_items` | pantry | Productos: dueño (`owner_id`, `NULL` = Compartido, borrado restringido), unidad, cantidades, frecuencia, precio en céntimos (`NULL` = desconocido), cómo se sigue (`tracking`: `compras` o `cantidad`) y `version`, que sube en cada escritura para poder deshacer sin pisar cambios. |
-| `pantry_settings` | pantry | Una sola fila con el presupuesto mensual de la despensa y el día del último repaso de la semana (`last_review_date`, `NULL` = ninguno todavía). |
-| `pantry_events` | pantry | «Queda», «Queda poco», «Se acabó» y «Lo he comprado» de cada producto, con su fecha. Se borran con el producto. |
-| `pantry_tickets` | tickets | Tickets guardados: tienda, dirección, fecha, hora, total, ajustes, avisos y una huella única (`fingerprint`) para no guardarlos dos veces. También el `import_id` de la lectura y la huella del origen (`source_fingerprint`), únicos si están. Sin imágenes. |
-| `pantry_ticket_lines` | tickets | Las líneas de cada ticket tal como venían (nombre, cantidad, importes, descuento, peso, letra del IVA, «para una ocasión»), si están verificadas o pendientes (`review_status`), si se confirmaron, la evidencia de la lectura y su producto (`NULL` = no se sigue; si se borra el producto, la línea se queda). Se borran con su ticket. |
-| `pantry_aliases` | tickets | Lo aprendido: qué producto es cada nombre de ticket en cada tienda, o que no se sigue. Se borra con su producto. |
 | `schema_migrations` | migraciones | Migraciones de MySQL aplicadas: versión, nombre, cuándo empezó y cuándo terminó (`applied_at` NULL = a medias). |
-| `app_locks` | transacciones | Dos filas, `finance` y `tickets`, que ponen en serie las escrituras de cada zona (`docs/arquitectura.md`). No son datos de la persona. |
+| `app_locks` | transacciones | Dos filas, `finance` y `tickets`, que ponen en serie las escrituras de cada zona (`docs/arquitectura.md`). La de `tickets` era de la Despensa y queda sin uso. No son datos de la persona. |
 
 ## Decisiones del modelo
 
@@ -49,6 +42,43 @@ Quince tablas de la aplicación y dos técnicas. Cada módulo accede a sus tabla
   - InnoDB protege la base de datos ante un corte; la copia completa se hace con MySQL Workbench o mysqldump (README);
   - todas las consultas usan parámetros, también las listas `IN (...)`, y una sentencia por llamada, así que el SQL no se puede inyectar.
 
+## Tablas retiradas de la Despensa
+
+La Despensa se retiró el 16 de diciembre de 2026 ([decisiones](decisiones.md)). Sus siete tablas siguen en la base con sus datos, tal como las creó la migración 5: la app no las lee ni las escribe, restaurar una copia o importar los datos del navegador no las toca (lo comprueba `backend/tests/CuentasClaras.Tests/ImportHttpTests.cs`), y la copia completa de MySQL las incluye.
+
+| Tabla | Contenido |
+| --- | --- |
+| `pantry_people` | Personas de la despensa. |
+| `pantry_items` | Productos: dueño (`owner_id`, `NULL` = Compartido, borrado restringido), unidad, cantidades, frecuencia, precio en céntimos (`NULL` = desconocido), cómo se sigue (`tracking`: `compras` o `cantidad`) y `version`, que sube en cada escritura para poder deshacer sin pisar cambios. |
+| `pantry_settings` | Una sola fila con el presupuesto mensual de la despensa y el día del último repaso de la semana (`last_review_date`, `NULL` = ninguno todavía). |
+| `pantry_events` | «Queda», «Queda poco», «Se acabó» y «Lo he comprado» de cada producto, con su fecha. Se borran con el producto. |
+| `pantry_tickets` | Tickets guardados: tienda, dirección, fecha, hora, total, ajustes, avisos y una huella única (`fingerprint`) para no guardarlos dos veces. También el `import_id` de la lectura y la huella del origen (`source_fingerprint`), únicos si están. Sin imágenes. |
+| `pantry_ticket_lines` | Las líneas de cada ticket tal como venían (nombre, cantidad, importes, descuento, peso, letra del IVA, «para una ocasión»), si están verificadas o pendientes (`review_status`), si se confirmaron, la evidencia de la lectura y su producto (`NULL` = no se sigue; si se borra el producto, la línea se queda). Se borran con su ticket. |
+| `pantry_aliases` | Lo aprendido: qué producto es cada nombre de ticket en cada tienda, o que no se sigue. Se borra con su producto. |
+
+### Propuesta: la migración 008 (pendiente)
+
+Borrarlas destruye datos, así que no se hace sin la autorización expresa de la persona. Si la da:
+
+1. **Antes, una copia comprobada** de `cuentas_claras` con mysqldump (README, «Copias de MySQL»), restaurada en una base de ensayo `cuentas_test_*` para ver que trae estas siete tablas con sus filas. Sin esa copia no hay vuelta atrás.
+2. **La migración**, 008-retirar-despensa.sql en `database/mysql/migrations/`, con las tablas en este orden (primero las que apuntan a otras) y la fila de bloqueo que ya no se usa:
+
+   ```sql
+   DROP TABLE pantry_ticket_lines;
+   DROP TABLE pantry_aliases;
+   DROP TABLE pantry_tickets;
+   DROP TABLE pantry_events;
+   DROP TABLE pantry_items;
+   DROP TABLE pantry_people;
+   DROP TABLE pantry_settings;
+   DELETE FROM app_locks WHERE name = 'tickets';
+   ```
+
+   El esquema pasa a la versión 8. MySQL confirma cada DROP por su cuenta: una 008 a medias se explica como cualquier otra (abajo) y se termina a mano.
+3. **Las pruebas** que usan esas tablas cambian en la misma tarea: `backend/tests/CuentasClaras.Tests/ImportHttpTests.cs` (las deja intactas), `backend/tests/CuentasClaras.Tests/MySqlSchemaTests.cs` (sus restricciones), `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` (la huella de la 008 y una base de la versión 7 con datos) y `backend/tests/CuentasClaras.Tests/MySqlUnitOfWorkTests.cs` (el bloqueo por filas usa `pantry_items`), con esta página y `database/mysql/AGENTS.md`.
+
+Es la única excepción a «Nunca se borran datos» (abajo).
+
 ## Migraciones
 
 Están en `database/mysql/migrations/`, como archivos `.sql` que aplica igual el backend .NET (`database/mysql/AGENTS.md`). Cada una se aplica una sola vez y queda anotada en `schema_migrations`. Una base de datos de una versión más nueva no se abre, y una migración a medias se explica en vez de continuar (el DDL de MySQL se confirma solo).
@@ -61,7 +91,7 @@ Están en `database/mysql/migrations/`, como archivos `.sql` que aplica igual el
 
 Reglas:
 - **Una migración publicada no se edita**: los cambios van en una migración nueva. `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` guarda la huella de cada archivo y falla si cambia.
-- Nunca se borran datos: `ALTER TABLE`, tablas nuevas o copias de datos.
+- Nunca se borran datos: `ALTER TABLE`, tablas nuevas o copias de datos. La única excepción es la propuesta de la 008 (arriba), y solo con la autorización expresa de la persona.
 
 ### Cómo añadir una
 

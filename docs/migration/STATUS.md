@@ -773,6 +773,10 @@ Registro histórico del commit `9d1df17`, referido a su árbol de código. Sus r
 - **Lo que no se ha comprobado**: el uso en el móvil físico por la red de casa, `npm run dev` con la base `cuentas_claras` de la persona (ningún agente la toca) y las suites en su MySQL 8.0.36. La copia del 14 de diciembre (14 tablas iguales) es la última evidencia sobre su instalación.
 - **Comandos**: los de la entrada del plan.
 
+### Retirada de la Despensa, 16 de diciembre de 2026 (no es un ID de la migración)
+
+Lo que hicieron PAN-01…03 y la parte de la Despensa de TIC-01…04 queda retirado: el módulo Pantry, las rutas /api/despensa/* y sus corpus se quitaron, y sus tablas se conservan. El porqué y el alcance están en [decisiones](../decisiones.md), y la propuesta para borrar las tablas, en [base de datos](../base-de-datos.md#tablas-retiradas-de-la-despensa).
+
 ### Plantilla para la siguiente tarea
 
 Al trabajar en un ID, añade una entrada con fecha, commit base, alcance, archivos modificados, decisiones, contratos afectados y comandos ejecutados con resultados. Si algo no se ejecutó, indica el motivo y el efecto sobre la aceptación. Anota dependencias temporales, datos reales pendientes y el siguiente ID elegible. No rellenes esta plantilla con resultados hipotéticos.

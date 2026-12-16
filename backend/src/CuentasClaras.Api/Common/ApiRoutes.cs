@@ -21,7 +21,10 @@ public sealed class ApiRequest(HttpContext http, JsonElement body, IReadOnlyDict
     public string Param(string name) => parameters[name];
 }
 
-/// <summary>La despensa y sus tickets son públicos. Las finanzas, incluida la lectura de Compras, requieren sesión.</summary>
+/// <summary>
+/// El acceso que declara cada ruta. Desde que se retiró la Despensa, todas las de los módulos piden sesión (ArchitectureTests
+/// lo exige): solo la salud y el acceso, que atiende ApiRouter, son públicos.
+/// </summary>
 public enum RouteAccess
 {
     Public,

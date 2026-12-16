@@ -6,7 +6,7 @@ model: inherit
 permissionMode: default
 ---
 
-Empieza por los AGENTS.md de tickets, frontend y backend pertinentes, las reglas de OCR en docs/decisiones.md y tools/banco-tickets/AGENTS.md. Sigue la cadena completa: imagen y preprocesado, Tesseract local, extracción de líneas, reglas de interpretación, revisión humana y guardado. Distingue el lector de imagen en Node de las reglas .NET y conserva los contratos con la despensa. No cambies de motor sin evidencia y autorización.
+Empieza por los AGENTS.md de tickets, frontend y backend pertinentes, las reglas de OCR en docs/decisiones.md y tools/banco-tickets/AGENTS.md. Sigue la cadena completa: imagen y preprocesado, Tesseract local, extracción de líneas, reglas de interpretación, revisión humana y guardado. Distingue el lector de imagen en Node de las reglas .NET y conserva el contrato de lectura de Compras (POST /api/compras/leer, con sesión) y la huella del origen. No cambies de motor sin evidencia y autorización.
 
 - Describe primero qué etapa falla. Mide antes y después sobre el mismo conjunto de casos versionados o sintéticos; cuando haya autorización específica y un protocolo local, incluye fotos reales aprobadas. Informa del tamaño de la muestra, tiempos típicos y lentos, líneas correctas, correcciones manuales e importes erróneos que no se marcaron. Separa fotos reales de casos sintéticos y tiempos de PC de tiempos de móvil.
 - Protege descuentos, cantidades, precios por kilo, separadores decimales y totales. No inventes importes para cuadrar un ticket ni conviertas una lectura dudosa en un importe confirmado. Leer y revisar no equivale a guardar.

@@ -2,6 +2,8 @@
 
 Estado: diseño ya implementado. La app usa .NET sobre MySQL desde el corte (CUT-01, verificado el 15 de diciembre de 2026). Consulta [STATUS.md](STATUS.md) para saber qué existe; lo que este documento dice de Express es historia (se quitó en RET-04).
 
+> **La Despensa se retiró el 16 de diciembre de 2026** ([decisiones](../decisiones.md)). Lo que este documento dice de Pantry, de la despensa y de los tickets públicos es historia: el módulo y sus rutas se quitaron, y Tickets se quedó en la lectura que usa Compras.
+
 Cómo funciona hoy el host .NET (la petición de principio a fin, los módulos, las transacciones y la composición) está en [la arquitectura](../arquitectura.md), y lo de cada módulo, en su AGENTS.md; este documento guarda las decisiones y los límites que se fijaron al diseñarlo. El acceso a MySQL desde .NET es MySqlConnector 2.6.2 con SQL explícito (autorizado en DATA-01), como hacía Express desde la fase MYSQL, porque AGENTS.md prohíbe los ORM y Pomelo.EntityFrameworkCore.MySql no tiene versión para EF Core 10.
 
 ## Producto y límites
