@@ -10,7 +10,7 @@ src/
 ├── Root.tsx       con el código, AdminApp (se descarga aparte); sin él, GuestApp
 ├── AdminApp.tsx   FinanceProvider + App (y la migración del navegador), en su propio archivo JS
 ├── App.tsx        la app completa: menú, páginas y diálogos de movimientos
-├── GuestApp.tsx   la pantalla de entrada, sin el código: «Tengo el código»
+├── GuestApp.tsx   la pantalla de entrada (la landing), sin el código: «Iniciar sesión» y un ticket de ejemplo
 ├── styles.css     todos los estilos
 ├── api/           el cliente de la API y los mensajes de sus errores
 ├── ui/            componentes y utilidades genéricos
@@ -79,6 +79,7 @@ El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En l
   - el ojal, en las filas con un estado que dice su texto: vencimientos, movimientos, meses del año, productos, tickets guardados, el pago que se confirma (siempre pendiente: su texto no dice «vencido») y las líneas y los ajustes de un ticket, al revisarlo y ya guardado;
   - un aviso que lleva a un estado usa la etiqueta de lo que señala: «N vencidos», vencida;
   - el chaflán sin ojal, en nombres y reglas: recurrentes, categorías, presupuestos (su página y los bloques del Resumen y del Año), personas, «Más usadas» y el número de cada captura de un ticket;
+  - en la landing, la fila del gasto del ticket de ejemplo lleva la etiqueta con el ojal lleno, como un movimiento pagado; el ticket de papel y el medidor, no;
   - sin etiqueta: gráficos y tablas (lo pendiente va con el rayado del ojal en barras y medidores y, en las celdas del año, gris con subrayado discontinuo), formularios y el acceso (la identidad la pone la acción principal) y los totales de una página, que siguen en hoja para no parecer una fila más.
 - **Color «Ticket»**: lo impreso en negro sobre blanco y lo que haces tú en azul de bolígrafo. Papel neutro, hojas planas y blancas, tinta negra y azul para acciones y enlaces. Amarillo subrayador solo para Hoy, rojo para vencimientos atrasados, negativos y errores. La acción no pinta datos: lo pagado y los gastos van en tinta, los ingresos en verde con contorno y lo pendiente en un tono más claro con su rayado. `tests/contraste.test.ts` vigila el contraste de los tokens en claro y en oscuro. La acción principal lleva el corte y un punto claro. Solo flotan acciones móviles, diálogos y avisos. El foco azul queda fuera del recorte.
 - **Respuesta al pulsar «Tinta»**: al pulsar, el fondo de los botones, de la barra y de las etiquetas pulsables se tiñe al instante hacia el color de su texto y el botón se hunde un poco (más en los pequeños y en las pestañas, menos en las filas); al soltar vuelve en 160 ms. Con el ratón, salir del botón sin soltar lo devuelve a reposo. El resto de lo pulsable se oscurece un poco al pulsar. Pasar por encima solo cambia algo con ratón: en el móvil, tras tocar, nada se queda resaltado (todo `:hover` va en `@media (hover: hover) and (pointer: fine)`, lo vigila `tests/hover.test.ts`). Una etiqueta ya elegida (un chip de «Más usadas») se tiñe hacia su propio texto. Mientras guarda, el ojal de la acción principal gira y el botón no cambia de ancho; en los demás, el círculo aparece a los 150 ms. Los diálogos sin foco visible se asientan en 200 ms. Escape, cerrar y cancelar devuelven el control sin temporizadores. Con movimiento reducido solo cambia el estado.
