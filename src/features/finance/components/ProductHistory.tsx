@@ -20,7 +20,7 @@ export function ProductHistory({ products, onEdit }: { products: boolean; onEdit
   const subtotal = rows.reduce((sum, r) => sum + (net(r.line) ?? 0), 0)
   function filter(field: keyof typeof all, label: string, values: string[]) {
     const options = new Map(values.map(v => [key(v), v]))
-    return <label>{label}<select className="select" value={filters[field]}
+    return <label>{label}<select aria-label={label} className="select" value={filters[field]}
       onChange={e => setFilters({ ...filters, [field]: e.target.value })}>
       <option value="">Todos</option>
       {[...options].sort().map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -61,6 +61,6 @@ export function ProductHistory({ products, onEdit }: { products: boolean; onEdit
         <button type="button" className="link-btn" onClick={() => onEdit(movement)}>Editar gasto</button>
       </div>
     </article>)}
-    {editing && <ReviewDialog movement={editing} close={() => { edit(null); setFilters(all) }} />}
+    {editing && <ReviewDialog movement={editing} close={saved => { edit(null); if (saved) setFilters(all) }} />}
   </section>
 }

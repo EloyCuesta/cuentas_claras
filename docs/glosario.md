@@ -16,7 +16,10 @@ Lo que ve la persona en la interfaz, cómo se llama en el código y qué es.
 | Copia de seguridad | backup (`serializeBackup`, `parseBackup`) | El JSON con todas las finanzas (no la despensa). |
 | Código de acceso | `CUENTAS_CODIGO`, `checkAccessCode` | El código de la casa que da acceso a las finanzas. |
 | Invitado / Con código | `Role`: `invitado` / `admin` | Sin sesión, solo la Despensa; con sesión, todo. |
-| Compras | `PurchasesPage` | Vista privada de lo pagado en una categoría principal y sus subcategorías durante el mes elegido. |
+| Compras | `PurchasesPage` | Vista privada de lo pagado en una categoría principal y sus subcategorías durante el mes elegido y consulta de tickets. |
+| Productos | `#productos` | Historial privado de artículos por fecha de pago y supermercado. |
+| Alias privado | `alias` | Nombre común editable que agrupa líneas de distintos tickets sin sustituir el texto original. |
+| Cesta fija | [Criterios](compras.md#cómo-comprobar-los-precios) | Coste de las mismas cantidades en dos periodos para los productos con precios comparables en ambos. |
 | Vincular sin sumar | `Movement.purchase` | Asociar el ticket a un gasto manual compatible que ya cuenta en el presupuesto. |
 | Despensa | pantry | Lo que se compra en casa, por persona. |
 | Persona | `PantryPerson` | Un apartado de la despensa, no una cuenta de usuario. |

@@ -23,19 +23,21 @@ export function DetailEditor({ detail, total, change }: {
   change: (value: PurchaseDetail) => void
 }) {
   const { lines, adjustments } = detail
+  const [originals] = useState(() => lines.map(l => l.rawName))
   const { data } = useFinance()
   const aliases = new Set(data.movements.flatMap(m => m.purchase?.detail?.lines.map(l => l.alias || l.rawName) ?? []))
   return <div className="stack stack--tight receipt">
     <strong>Revisar detalle del ticket ({lines.length})</strong>
-    <p className="muted small">Abre un artículo para corregirlo. Usa el mismo alias entre tiendas o uno distinto para separar productos. Las dudas quedan fuera de la comparación.</p>
+    <p className="muted small">Abre un artículo para corregirlo. Corrige el nombre con un alias. Usa el mismo alias entre tiendas o uno distinto para separar productos. Las dudas quedan fuera de la comparación.</p>
     <datalist id="product-names">{[...aliases].map(name => <option key={name} value={name} />)}</datalist>
     {lines.map((l, i) => {
       const patch = (fields: Partial<PurchaseLine>) => change({ ...detail, lines: lines.map((row, j) => i === j ? { ...row, ...fields } : row) })
       return <details key={i} className="more-options">
         <summary>{l.rawName || 'Artículo nuevo'} · {formatQuantity(l)} · {l.amountCents == null ? 'Sin importe' : formatEuros(l.amountCents)}
+          {l.unitPriceCents != null && ' · Precio unitario ' + formatEuros(l.unitPriceCents)}
           {l.discountCents > 0 && ' − ' + formatEuros(l.discountCents)}{l.needsReview && ' · Por revisar'}</summary>
         <div className="purchase-fields">
-          <label>Nombre del ticket<input className="input" maxLength={200} value={l.rawName}
+          <label>Nombre del ticket<input className="input" readOnly={!!originals[i]} maxLength={200} value={l.rawName}
             onChange={e => patch({ rawName: e.target.value })} /></label>
           <label>Alias privado<input className="input" list="product-names" maxLength={200} value={l.alias ?? ''}
             onChange={e => patch({ alias: e.target.value || null })} /></label>
@@ -51,7 +53,11 @@ export function DetailEditor({ detail, total, change }: {
         </div>
       </details>
     })}
-    <button className="btn btn--small" type="button" onClick={() => change({ ...detail, lines: [...lines, empty] })}>Añadir artículo</button>
+    <div className="page-header">
+      <button className="btn btn--small" type="button" onClick={() => change({ ...detail, lines: [...lines, empty] })}>Añadir artículo</button>
+      {lines.length > originals.length && <button className="link-btn" type="button"
+        onClick={() => change({ ...detail, lines: lines.slice(0, -1) })}>Quitar último añadido</button>}
+    </div>
     {adjustments.map((a, i) => {
       const patch = (fields: Partial<typeof a>) => change({ ...detail, adjustments: adjustments.map((row, j) => i === j ? { ...row, ...fields } : row) })
       return <div className="purchase-fields" key={i}>
@@ -63,7 +69,7 @@ export function DetailEditor({ detail, total, change }: {
   </div>
 }
 
-export function ReviewDialog({ movement, close }: { movement: Movement; close: () => void }) {
+export function ReviewDialog({ movement, close }: { movement: Movement; close: (saved?: boolean) => void }) {
   const { actions } = useFinance()
   const purchase = movement.purchase!
   const [detail, setDetail] = useState<PurchaseDetail>(purchase.detail ?? { lines: [], adjustments: [] })
@@ -76,7 +82,7 @@ export function ReviewDialog({ movement, close }: { movement: Movement; close: (
       setBusy(true)
       try {
         await actions.updatePurchase(movement.id, { importId: purchase.importId, revision: purchase.revision ?? 0, detail })
-        close()
+        close(true)
       } catch (failure) {
         setError(describeStorageError(failure))
         setBusy(false)
@@ -88,7 +94,7 @@ export function ReviewDialog({ movement, close }: { movement: Movement; close: (
         <DialogError message={error} />
       </div>
       <div className="dialog__footer">
-        <button className="btn" type="button" disabled={busy} onClick={close}>Cancelar</button>
+        <button className="btn" type="button" disabled={busy} onClick={() => close()}>Cancelar</button>
         <button className="btn btn--primary" disabled={busy}>Guardar detalle</button>
       </div>
     </form>

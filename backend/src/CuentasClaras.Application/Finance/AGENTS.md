@@ -22,7 +22,8 @@ Todo con sesión: sus rutas se registran con `RouteAccess.Session`, y sin sesió
 | GET /api/data | FinanceQueries (LoadAll, en una transacción sin bloqueo) | → `{ categories, movements, recurring }`, por id | — |
 | PUT /api/data | RestoreBackup | FinanceData → `null`; sustituye las finanzas, sin tocar metadatos ni despensa | 400 (validación de la copia, entera) · 409 si algo no encaja |
 | POST /api/import | ImportBrowserData | `{ data, lastBackupAt }` (IndexedDB) → 201 con los recuentos; conserva la fecha de copia que hubiera y anota browserImportAt | 400 · 409 si ya hay datos del usuario (la despensa no cuenta) |
-| POST /api/compras | ConfirmPurchase | `{ importId, sourceFingerprint, storeName, paidDate, amountCents, categoryId, movementId?, separate? }` → 200 `{ movementId, result, movement }` | 400 datos inválidos · 409 coincidencia sin resolver o vínculo incompatible |
+| POST /api/compras | ConfirmPurchase | `{ importId, sourceFingerprint, storeName, paidDate, amountCents, categoryId, movementId?, separate?, detail? }` → 200 `{ movementId, result, movement }` | 400 datos inválidos · 409 coincidencia sin resolver o vínculo incompatible |
+| PUT /api/compras/:id | ConfirmPurchase.Review | Id de movimiento y `{ importId, revision, detail }` → 200 movimiento actualizado | 400 datos inválidos · 409 ticket ausente, sustituido o modificado |
 | PUT /api/movements/:id | SaveMovement | Movement → `null`; actualiza por id y, si no existía, inserta | 400 (también categoría inexistente o de otro tipo, id distinto) · 409 vencimiento duplicado o vínculo incompatible |
 | DELETE /api/movements/:id | DeleteMovement | → `null`; si era un vencimiento de un recurrente que existe, su fecha queda excluida | — (si no existe, no hace nada) |
 | PUT /api/categories/:id | SaveCategory | Category → `null`; valida el cuerpo antes del id de la URL | 400 (un nivel de subcategorías, del mismo tipo) · 409 cambiar de tipo |
@@ -42,6 +43,8 @@ Todo con sesión: sus rutas se registran con `RouteAccess.Session`, y sin sesió
 
 ## Reglas que no se rompen
 - En los datos privados y las copias, un movimiento admite `purchase` opcional con `importId` (1–100 caracteres), `sourceFingerprint` (64 dígitos hexadecimales en minúscula) y `storeName` (1–200 caracteres). Solo en un gasto realizado con fecha de pago, sin recurrente, vencimiento asociado ni cuota. Restaurar valida la copia completa y rechaza identificadores de importación o huellas repetidos. Una copia antigua sin vínculos sustituye los actuales sin reconstruirlos.
+- `purchase.detail` es opcional. Contiene `lines` (hasta 500) y `adjustments` (hasta 100). Cada línea incluye `rawName`, `alias`, `quantity`, `unit` (ud, kg, g, l o ml), `content` por envase, `unitPriceCents`, `amountCents` antes de descuento, `discountCents` y `needsReview`. Alias, contenido y precios desconocidos admiten null. Cada ajuste lleva `label`, `amountCents` (puede ser null) y `needsReview`.
+- `purchase.revision` empieza en 0 y se omite en la respuesta cuando vale 0. La revisión exige su valor explícito, comprueba el identificador de importación bajo el bloqueo `finance`, sustituye todo el detalle e incrementa la revisión sin modificar el pago. Reintentar el alta nunca sobrescribe las correcciones. Las copias anteriores sin detalle siguen siendo válidas.
 - SaveMovement conserva el vínculo aunque se omita. No permite inventarlo, cambiarlo o convertir el gasto vinculado en ingreso, pendiente o recurrente. Borrar el movimiento quita el vínculo. La Despensa compartida queda intacta.
 - ConfirmPurchase toma el bloqueo `finance` antes de buscar por importación o huella. Devuelve `existing` si la huella, tienda, fecha, importe, categoría y destino solicitado coinciden con un único gasto, incluso al releer el archivo con otro importId. Claves enfrentadas o datos distintos dan 409.
 - Para vincular (`linked`), envía el `movementId` de un gasto manual pagado, sin ticket ni recurrente, de la misma fecha, importe y categoría. Para crear (`created`), si hay un gasto pagado de igual fecha e importe se requiere `separate: true` y un origen distinto. Esta opción es incompatible con indicar movimiento. Si falla el vínculo, se revierte también el alta.
@@ -55,7 +58,7 @@ Todo con sesión: sus rutas se registran con `RouteAccess.Session`, y sin sesió
 - Las listas `IN (...)` (borrar categorías) siempre con parámetros.
 
 ## Datos
-Tablas `categories`, `movements`, `recurring_rules`, `recurring_excluded_dates` y `meta`, de `database/mysql/migrations/005-esquema-inicial.sql`. `movements.recurring_id` no es clave foránea a propósito. Una base nueva recibe las 27 categorías iniciales en la transacción que completa la migración 5. La migración 006 añade [purchases](../../../../docs/base-de-datos.md#tablas).
+Tablas `categories`, `movements`, `recurring_rules`, `recurring_excluded_dates` y `meta`, de `database/mysql/migrations/005-esquema-inicial.sql`. `movements.recurring_id` no es clave foránea a propósito. Una base nueva recibe las 27 categorías iniciales en la transacción que completa la migración 5. Las migraciones 006 y 007 crean y amplían [purchases](../../../../docs/base-de-datos.md#tablas).
 
 ## Pruebas
 - `backend/tests/CuentasClaras.Tests/PurchaseHttpTests.cs` cubre acceso, dos móviles, reintento, fotos distintas, vinculación explícita y reversión del pago si falla el vínculo.

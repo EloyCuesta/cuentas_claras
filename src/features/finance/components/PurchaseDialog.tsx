@@ -74,7 +74,7 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
   const delta = target ? 0 : input.amountCents
   const change = () => { setChoice(''); setError(null) }
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (saving.current || existing) return
     setSubmitted(true)
@@ -83,6 +83,7 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onClose }: Props & {
         ['category', 'buy-category'], ['choice', 'buy-choice'], ['check', 'buy-check']])
       return
     }
+    if (!event.currentTarget.reportValidity()) return
     if (!importId || !sourceFingerprint) return setError('Falta la identificación del ticket. Vuelve a leerlo.')
     saving.current = true
     setBusy(true)

@@ -26,7 +26,9 @@ async function prepare(page: Page, data: FinanceData) {
 test('editar, borrar y restaurar el vínculo, con aviso al volver a una copia anterior', async ({ page }) => {
   const original = movement({ concept: 'Compra del sábado' })
   const before = { categories: categories(), movements: [original], recurring: [] }
-  const purchase = { storeName: 'Tienda del barrio', importId: 'lectura', sourceFingerprint: 'ab'.repeat(32) }
+  const purchase = { storeName: 'Tienda del barrio', importId: 'lectura', sourceFingerprint: 'ab'.repeat(32),
+    detail: { lines: [{ rawName: 'Arroz', quantity: 1, unit: 'kg' as const, alias: 'Arroz largo', content: null,
+      unitPriceCents: 5430, amountCents: 5430, discountCents: 0, needsReview: true }], adjustments: [] } }
   await prepare(page, { ...before, movements: [{ ...original, purchase }] })
   await page.goto('/#movimientos')
   await page.getByRole('button', { name: /Ticket de Tienda del barrio/ }).click()
@@ -35,6 +37,8 @@ test('editar, borrar y restaurar el vínculo, con aviso al volver a una copia an
   await edit.getByLabel('Importe').fill('54,32')
   await edit.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(edit).toBeHidden()
+  await page.goto('/#productos')
+  await expect(page.getByText('El detalle no coincide con el total pagado.')).toBeVisible()
   await page.goto('/#ajustes')
   const [backup] = await Promise.all([
     page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar copia (JSON)' }).click(),
@@ -127,8 +131,10 @@ test('desde Añadir movimiento vincula el gasto manual, conserva 70 € y distin
   await page.getByRole('button', { name: 'Ver compra' }).click()
   await scan(page, text.replace('19:24', '20:00'))
   await page.getByLabel(/Ya hay gastos/).selectOption('new')
+  await page.getByLabel('Guardar solo la cabecera').check()
   await confirm(page)
   await expect(page.getByText('120,00 €', { exact: true })).toBeVisible()
+  expect((await accounts(page)).movements.filter(m => m.purchase && !m.purchase.detail)).toHaveLength(1)
   await page.getByRole('button', { name: 'Fijar presupuesto' }).click()
   await page.getByLabel(/Presupuesto mensual para/).fill('0')
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
@@ -221,7 +227,7 @@ test('Productos compara formatos y conserva filtros y alias privados al revisar'
   await expect(compare).toContainText('1,50 €/l')
   await expect(compare).toContainText('1,70 €/l (+0,20 € +13,3 %)')
   await expect(compare).toContainText('1,10 €')
-  await history.getByLabel('Producto', { exact: true }).selectOption('coca cola original')
+  await history.getByRole('combobox', { name: 'Producto', exact: true }).selectOption('coca cola original')
   await history.getByLabel('Supermercado').selectOption('barrio')
   await history.getByLabel('Mes de pago').selectOption('03')
   await history.getByLabel('Año de pago').selectOption('2026')
@@ -233,4 +239,24 @@ test('Productos compara formatos y conserva filtros y alias privados al revisar'
   await expect(compare).toContainText('0 de 1')
   expect((await accounts(page)).movements.find(m => m.id === 'marzo')?.amountCents).toBe(340)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('cesta fija anual con descuento por línea, cupón general y cobertura parcial', async ({ page }) => {
+  const rice = { rawName: 'Arroz', alias: null, quantity: 2, content: 500, unit: 'g' as const,
+    amountCents: 450, discountCents: 50, unitPriceCents: 225, needsReview: false }
+  const old = movement({ id: 'antes', paidDate: '2025-01-03', amountCents: 1100, purchase: {
+    importId: 'antes', sourceFingerprint: 'aa'.repeat(32), storeName: 'Mercado',
+    detail: { lines: [rice, rice, { ...rice, rawName: 'Harina' }],
+      adjustments: [{ label: 'Cupón', amountCents: -100, needsReview: false }] } } })
+  const current = movement({ id: 'ahora', paidDate: '2026-03-08', amountCents: 500, purchase: {
+    importId: 'ahora', sourceFingerprint: 'bb'.repeat(32), storeName: 'Mercado',
+    detail: { lines: [{ ...rice, quantity: 1, content: 1000, amountCents: 500, unitPriceCents: 500, discountCents: 0 }], adjustments: [] } } })
+  await prepare(page, { categories: categories(), movements: [old, current], recurring: [] })
+  await page.goto('/#productos')
+  await page.getByRole('combobox', { name: 'Agrupar precios' }).selectOption('4')
+  const comparison = page.getByRole('region', { name: 'Comparar precios' })
+  await expect(comparison).toContainText('Cesta fija · 1 de 2')
+  await expect(comparison).toContainText('8,00 € → 10,00 € (+2,00 € +25 %)')
+  await expect(comparison).toContainText('5,00 €/kg (+1,00 € +25 %)')
+  await expect(page.getByText(/Ajuste general · Cupón/)).toBeVisible()
 })

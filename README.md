@@ -5,6 +5,7 @@ Aplicación web para apuntar ingresos, gastos y próximos pagos, y responder de 
 - ¿Cuánto dinero he ingresado y gastado este mes?
 - ¿En qué se me va el dinero?
 - ¿Cuánto me queda de Alimentación después de la compra?
+- ¿Dónde me salió más barato el litro aunque compré envases distintos?
 - ¿Qué pagos tengo pendientes?
 - ¿Cuánto me quedará después de pagar los gastos previstos?
 - ¿Cómo va el año, mes a mes y por categoría?
@@ -139,7 +140,7 @@ Las cuentas solo se ven con un código que pones tú. Sin él, cualquiera de cas
 Cómo funciona:
 
 - **Invitado** (sin código): ve y edita la Despensa (personas, productos, tickets, presupuesto y lista de la compra). No ve Compras, el resumen, los movimientos, los recurrentes, los presupuestos ni los ajustes. Un enlace como `#resumen` también lleva a la Despensa.
-- **Con el código** («Tengo el código») puedes abrir Compras y, desde allí, la Despensa compartida.
+- **Con el código** («Tengo el código») puedes abrir Compras y, desde allí, Productos. La Despensa compartida sigue accesible desde Ajustes.
 - La protección está en el **servidor**: cualquier petición a una ruta financiera sin sesión responde `401`, aunque alguien la escriba a mano. Ocultar botones no bastaría, porque Vite reenvía `/api` al servidor.
 - Al acertar el código, el servidor da una **sesión de 12 horas** en una cookie `HttpOnly` (el JavaScript de la página no la puede leer). Sobrevive a recargar la página. El código no se guarda en el navegador.
 - **Cerrar sesión** está en *Ajustes › Sesión*. También se pierde al **reiniciar el servidor** (las sesiones viven en memoria): hay que volver a escribir el código.
@@ -164,16 +165,26 @@ Al guardar, el formulario se cierra en cuanto el servidor lo confirma.
 
 1. Entra con tu código y abre **Compras → Escanear ticket**. También puedes pulsar «Escanear ticket» al añadir un gasto nuevo.
 2. Elige la foto, las capturas o el texto del ticket. La lectura se hace en este equipo. Antes de confirmar puedes cancelar sin apuntar nada.
-3. Revisa la tienda, la fecha de pago, el **total pagado** después de cupones y descuentos y la categoría. Si falta el importe, escríbelo. Si aparece una duda, corrígelo o confirma que lo has comprobado. Puedes abrir «Revisar detalle del ticket» aunque solo se haya leído la cabecera.
+3. Revisa la tienda, la fecha de pago, el **total pagado** después de cupones y descuentos y la categoría. Si falta el importe, escríbelo. Si aparece una duda, corrígelo o confirma que lo has comprobado. Comprueba los artículos, las cantidades y los descuentos. Puedes corregirlos, dejar dudas para después o guardar solo la cabecera.
 4. Pulsa **Confirmar compra**. Todo el ticket, incluidos limpieza e higiene, queda en un solo gasto. Se propone Supermercado si conservas esa subcategoría inicial, incluso si la has renombrado. También puedes elegir otra categoría.
 
 **Si ya lo apuntaste a mano**, elige el gasto de la misma fecha e importe y pulsa «Vincular sin sumar». Se conserva su categoría. Si son dos pagos distintos, elige «Es otra compra distinta». Al volver a leer el mismo archivo puedes ver la compra ya registrada.
 
 **Cuánto te queda.** Compras abre el mes de pago y muestra el presupuesto de la categoría principal. Con 300 € en Alimentación, 160 € pagados en Supermercado y 40 € en Comidas fuera, un ticket de 52,51 € deja **47,49 €**. Los 252,51 € pagados incluyen los gastos a mano. Los pendientes se muestran aparte. Si aún no tienes límite, verás cuánto llevas y podrás pulsar «Fijar presupuesto».
 
-En «Historial de compras» puedes editar el gasto. Si lo borras también se elimina el vínculo con el ticket. La copia JSON de Ajustes conserva estos vínculos y te avisa antes de restaurar una copia a la que le falte alguno.
+Puedes revisar los artículos después de confirmar sin alterar el gasto. Si cambias la fecha de pago, el historial sigue esa fecha. Si corriges el total, las líneas se conservan aunque la suma difiera. Borrar el gasto también retira sus artículos del historial. La copia JSON de Ajustes incluye el detalle privado. Restaurar una copia antigua sustituye las cuentas y puede dejar compras sin detalle.
 
-**Privacidad.** Compras descarta las imágenes y el detalle de productos. Si quieres consultar la lista o seguir las existencias, abre «Despensa compartida» junto al historial. Se conservan el enlace `#despensa`, los productos y los tickets anteriores. Guardar o borrar un ticket allí no modifica las cuentas.
+### Productos y precios
+
+En móvil y ordenador, abre **Compras → Productos**. Combina los filtros de producto, supermercado, mes y año de pago. El subtotal de los artículos seleccionados puede ser menor que el total de sus tickets. El presupuesto mensual sigue contando también los gastos a mano.
+
+Si dos tiendas llaman de forma distinta al mismo artículo, usa el mismo alias en ambas líneas. Para separar una asociación equivocada, cambia el alias de esa línea. Mantén separadas las distintas variedades, por ejemplo Original y Zero.
+
+**Compara formatos.** Dos botellas de 1,5 litros por 4,50 € salen a 1,50 € por litro. Una de 2 litros por 3,40 € sale a 1,70 € por litro. Pagaste 1,10 € menos, pero el litro costó un 13,3 % más. Si cambiaste de tienda, la diferencia por sí sola no indica que la primera haya subido sus precios.
+
+**Cesta fija.** Compara dos periodos manteniendo las cantidades del primero. Comprueba qué productos tienen precio en ambos. Los que faltan quedan fuera de los dos importes. El gasto real puede variar también por las cantidades que compraste.
+
+**Privacidad.** Compras descarta las imágenes. El detalle y los alias se guardan en tus cuentas. La Despensa compartida conserva su enlace `#despensa`, sus productos y sus tickets. Guardar o borrar un ticket allí no modifica las cuentas.
 
 ## Despensa
 

@@ -58,7 +58,8 @@ Los casos de uso lanzan `AppError(código, mensaje)` (`backend/src/CuentasClaras
 | PUT /api/despensa/tickets/:id/lineas/:lineId | `{ itemId }` (o `null`): cambia el producto de esa línea y de las iguales, y lo aprendido | tickets |
 | GET /api/despensa/actividad?hoy= | Compras compartidas y revisiones de los últimos 400 días para el ritmo de compra | pantry |
 | POST /api/compras/leer | Con sesión. [Vista previa privada](../backend/src/CuentasClaras.Application/Tickets/AGENTS.md#casos-de-uso-y-rutas) sin guardar, incluso sin productos reconocidos. | tickets |
-| POST /api/compras | Con sesión. [Confirmar](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#casos-de-uso-y-rutas) el total pagado, vincular un gasto compatible o recuperar el resultado de un reintento. | finance |
+| POST /api/compras | Con sesión. [Confirmar](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#casos-de-uso-y-rutas) el total pagado, vincular un gasto compatible o recuperar el resultado de un reintento. Admite detalle opcional. | finance |
+| PUT /api/compras/:id | Con sesión. [Revisar el detalle](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#casos-de-uso-y-rutas) por id de movimiento, sin cambiar el gasto. | finance |
 | GET, PUT /api/data | Todos los datos financieros; PUT los sustituye (restaurar una copia, validada entera antes de tocar nada) | finance |
 | PUT, DELETE /api/movements/:id | Guardar conserva el [vínculo privado del ticket](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#reglas-que-no-se-rompen). Borrar elimina el vínculo y excluye el vencimiento si corresponde. | finance |
 | PUT /api/categories/:id | Crea o actualiza una categoría | finance |

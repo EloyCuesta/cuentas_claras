@@ -72,10 +72,10 @@ export function PurchasesPage({ products, month, years, onMonthChange, categoryI
       </div>
       <ProductHistory products={products} onEdit={onEdit} />
       {!products && <>
-      <h2 className="section-title">Movimientos de {name}</h2>
-      {history.length ? <MovementList movements={history} today={today} categories={map}
-        rules={new Map(data.recurring.map(r => [r.id, r]))} onEdit={onEdit} onPay={onEdit} />
-        : <p className="muted">Sin compras en {name}. Aquí verás los tickets y los gastos pagados a mano.</p>}
+        <h2 className="section-title">Movimientos de {name}</h2>
+        {history.length ? <MovementList movements={history} today={today} categories={map}
+          rules={new Map(data.recurring.map(r => [r.id, r]))} onEdit={onEdit} onPay={onEdit} />
+          : <p className="muted">Sin compras en {name}. Aquí verás los tickets y los gastos pagados a mano.</p>}
       </>}
     </div>
   )

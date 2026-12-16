@@ -268,6 +268,8 @@ Lo contrario también se cuida:
 
 **Dos recorridos con distinto acceso.** Cualquiera de casa puede seguir usando la Despensa y sus tickets. Para que eso no exponga las cuentas, solo con sesión se puede ver el efecto de la compra y decidir si crear un gasto o vincular uno existente. Escanear en Compras no publica el ticket. Movimientos ya reúne el gasto manual y el pagado en las subcategorías de Alimentación. Es la fuente del presupuesto, independiente de la estimación de la Despensa. El [plan de Compras](compras.md) recoge los casos de aceptación y su estado.
 
+**Comparar precios sin modificar el pago.** Finance conserva el nombre leído y el alias privado de cada línea. Cambiar una asociación permite corregir el historial sin modificar la Despensa ni el gasto. Los [ejemplos de precios](compras.md#cómo-comprobar-los-precios) fijan cómo ponderar cantidades y cómo comparar una cesta cuando faltan precios.
+
 ## Pendiente
 
 **Retirar la migración de los datos del navegador** (IndexedDB → la base de datos del servidor), en un PR aparte, cuando se confirme que ningún navegador (el móvil, por ejemplo) tiene datos antiguos sin pasar. Se ganaría:

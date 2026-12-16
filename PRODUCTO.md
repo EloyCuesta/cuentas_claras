@@ -9,7 +9,7 @@ Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los 
 - **Una persona y su casa** (decisión). Una instalación en un ordenador de casa, usada desde ese ordenador y desde los móviles por la wifi. Un solo código de acceso para las cuentas; sin usuarios ni permisos por persona.
 - **Las cuentas** responden de un vistazo: cuánto entra y sale este mes, en qué se va, qué pagos quedan, cuánto quedará después de lo previsto y cómo va el año (hecho).
 - **Compras** (hecho). Con el código puedes confirmar el total del ticket y ver cuánto queda de Alimentación en el mes de pago. El [recorrido probado](docs/compras.md#comprobaciones-y-registro) incluye compras a mano y con ticket.
-- **Productos** (decisión pendiente de implementación). Al confirmar en Compras se guardarán los artículos y cantidades para comparar el mismo producto por supermercado, mes y año. [Segunda fase de Compras](docs/compras.md#productos-y-precios).
+- **Productos** (segunda fase aprobada). Al confirmar en Compras se guardan los artículos y cantidades para comparar el mismo producto por supermercado, mes y año. [Segunda fase de Compras](docs/compras.md#productos-y-precios).
 - **La despensa** la usa cualquiera de casa, sin el código: qué hay, qué se está acabando (con los tickets), el repaso de la semana y la lista de la compra para WhatsApp (hecho).
 - **Fácil y rápida en el móvil** (decisión, medida en UX-00 a UX-07 de [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)): apuntar un gasto con una categoría habitual en 3 toques más el importe y el concepto, + / − del producto a la vista, y nada de esperas innecesarias.
 

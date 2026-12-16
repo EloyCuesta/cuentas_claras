@@ -11,6 +11,7 @@ El backend .NET aplica los archivos SQL y mantiene el historial en `schema_migra
 | `schema_migrations.sql` | El historial: `CREATE TABLE IF NOT EXISTS`, antes de aplicar nada. `applied_at` NULL = migración a medias |
 | `migrations/005-esquema-inicial.sql` | Versión 5: el esquema final de SQLite tras sus migraciones 001–005, más `app_locks` |
 | `migrations/006-compras.sql` | Versión 6. Vínculos privados de Finance sin importar tickets compartidos. |
+| `migrations/007-detalle-compras.sql` | Versión 7. Detalle opcional y revisión por compra, sin completar las antiguas. |
 
 El historial de MySQL empieza en 5. Las migraciones de SQLite se retiraron con el importador en RET-04.
 

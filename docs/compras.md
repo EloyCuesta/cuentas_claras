@@ -10,7 +10,7 @@ Quiero confirmar el ticket, dejar apuntado el gasto una sola vez y saber cuánto
 
 ## Productos y precios
 
-**Segunda fase aprobada el 16 de diciembre de 2026, pendiente de implementación.** En `07d124a` la compra privada conserva el gasto y su vínculo, pero descarta los artículos. El registro COM-01 a COM-06 describe la primera fase. Ahora se aprueban el historial por producto y la comparación de precios. Las previsiones y otros sectores siguen como propuestas.
+**Segunda fase aprobada el 16 de diciembre de 2026.** [Registro de ejecución](#registro-de-productos-y-precios). En `07d124a` la compra privada conserva el gasto y su vínculo, pero descarta los artículos. El registro COM-01 a COM-06 describe la primera fase. Ahora se aprueban el historial por producto y la comparación de precios. Las previsiones y otros sectores siguen como propuestas.
 
 ### Prompt para la nueva sesión
 
@@ -46,6 +46,15 @@ qué funciona, qué queda pendiente y cómo probarlo en móvil y escritorio.
 - Por producto, supermercado y periodo, dividir la suma de importes netos fiables por la cantidad total comparable en litros, kilos o unidades equivalentes. Aplicar cada descuento de línea una sola vez. Mostrar aparte los cupones generales sin asignación fiable. Excluir dudas, devoluciones y unidades incompatibles del cálculo. Sin referencia válida o con base cero, omitir el porcentaje.
 - En enero, dos botellas de Coca-Cola Original de 1,5 l por 4,50 € en Lidl cuestan 1,50 €/l. En marzo, una de 2 l por 3,40 € en otra tienda cuesta 1,70 €/l. El ticket baja 1,10 € y el litro sube 0,20 € (+13,3 %). Mostrar ambas tiendas y fechas. El cambio entre tiendas no demuestra una subida en Lidl.
 - Separar el gasto real de la comparación de una cesta fija. Usar las cantidades del periodo de referencia y los mismos productos en ambos cálculos. Dos envases de 500 g por 4,50 € con 0,50 € de descuento cuestan 4 €/kg. A 5 €/kg el precio sube un 25 %. Si la cesta de referencia incluye dos de esas ofertas (2 kg en total), pasa de 8 a 10 €. Si faltan precios, indicar qué parte se pudo comparar y evitar valorar los ausentes a cero.
+
+### Registro de Productos y precios
+
+16 de diciembre de 2026. PRO-01 incorpora el detalle privado y su revisión en Finance (`63c7ac9`), con tipos y copias compatibles en TypeScript (`cb50a2e`). Compilación .NET correcta y `npm run check` con 1392 pruebas superadas en este punto.
+
+- PRO-01. En `41f46b5` pasaron 2.325 pruebas de .NET con MySQL 8.0.36 de ensayo. La prueba de revisión simultánea devuelve un 200 y un 409. El reintento de confirmación conserva el detalle revisado.
+- PRO-02. En `fc68cb4` el editor permite corregir el detalle, mantener dudas y guardar solo la cabecera. La prueba de escritorio con OCR local recuperó artículos del ticket sintético de 52,51 € y mantuvo 47,49 € disponibles.
+- PRO-03. Compras y Productos comparten filtros. Ajustes mantiene el acceso compartido. El alias pertenece a la línea y se corrige desde «Editar artículos».
+- PRO-04. En `5257697` pasaron la compilación web y 1.394 pruebas de `npm run check` en 47 archivos, incluidos formatos, devoluciones, base cero, descuentos y cesta fija. La primera ejecución de Chrome detectó un selector ambiguo del presupuesto y otra no encontró el filtro por etiqueta. Se acotaron al presupuesto y al selector de producto por rol. Pendiente el resultado de la repetición final.
 
 ## Prompt de la primera fase ya completada
 

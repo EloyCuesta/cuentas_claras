@@ -15,6 +15,8 @@ Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos, Co
 | BudgetsPage | `pages/BudgetsPage.tsx` | Presupuestos por categoría | — |
 | SettingsPage | `pages/SettingsPage.tsx` | Copias (BackupPanel), categorías (CategoryEditor) y sesión | «exportar y restaurar una copia…», «rechaza una copia no válida…», «crea, renombra y elimina categorías…», «eliminar una categoría con movimientos…» |
 | MovementDialog, PaymentDialog, RecurringDialog | `components/` | Crear y editar un movimiento, confirmar un pago y editar un recurrente | «valida los campos obligatorios», «una fecha prevista a medio escribir…», «marcar un pago pendiente como pagado…» |
+| ProductHistory | `components/ProductHistory.tsx` | Filtros compartidos y tickets privados. Abre «Editar artículos» en `components/DetailEditor.tsx`. | `e2e/compras.spec.ts` |
+| PriceComparison | `components/PriceComparison.tsx` | «Referencia» y «Comparar con» por mes o año. | `prices.test.ts` |
 | PurchaseDialog | `components/PurchaseDialog.tsx` | Reutiliza TicketScanDialog con `purchaseReader` del cliente privado. Corrige el pago y muestra el efecto sobre el presupuesto del mes de pago con `budgetLines`. | `purchases.test.ts` cubre la categoría propuesta y las coincidencias. |
 | PurchasesPage | `pages/PurchasesPage.tsx` | Presupuesto mensual de la categoría principal, BudgetEditor y MovementList con gastos pagados a mano y con ticket. Los pendientes se indican aparte. | `e2e/compras.spec.ts` |
 | Resto de `components/` | | Piezas de las páginas: Ledger, CategoryChart, CategoryTable, CategoryMonthGrid, MonthlyTrendChart, MonthIndex, BudgetSummary, DueList, MovementList, PeriodPicker y PeriodSwitch | las de su página |

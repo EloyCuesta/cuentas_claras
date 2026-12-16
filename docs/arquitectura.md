@@ -34,7 +34,7 @@ Los módulos son Auth, Health, Finance, Pantry y Tickets, cada uno con una carpe
 
 ## Cómo se hablan los módulos
 
-En Compras, la web pide a Tickets una lectura privada sin persistencia. Al confirmar, envía a Finance la identidad del origen y los datos del gasto según los [contratos privados](api.md#índice-de-rutas). Finance escribe el movimiento y el vínculo en una sola transacción bajo el bloqueo `finance`. Este recorrido no necesita bloquear `tickets` ni productos y nunca publica el borrador en la Despensa.
+En Compras, la web pide a Tickets una lectura privada sin persistencia. Al confirmar, envía a Finance la identidad del origen y los datos del gasto según los [contratos privados](api.md#índice-de-rutas). Finance guarda el movimiento, el vínculo y el detalle opcional en una sola transacción bajo el bloqueo `finance`. La revisión posterior toma el mismo bloqueo y comprueba la versión del detalle antes de sustituirlo. Este recorrido no necesita bloquear `tickets` ni productos y nunca publica el borrador en la Despensa.
 
 Un módulo no usa el interior de otro. Tickets necesita la despensa: usa sus contratos de aplicación (`backend/src/CuentasClaras.Application/Pantry/Contracts/PantryContracts.cs`), IPantryCatalog (bloquear, leer y crear productos, y aplicar lo que deja un ticket), que implementa PantryCatalog con los mismos casos de uso de la despensa. Así, guardar un ticket bloquea y cambia los productos, y crea los nuevos con CreateItem, con sus mismas comprobaciones, dentro de la transacción del ticket.
 
