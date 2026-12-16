@@ -172,7 +172,7 @@ Al guardar, el formulario se cierra en cuanto el servidor lo confirma.
 
 **Cuánto te queda.** Compras abre el mes de pago y muestra el presupuesto de la categoría principal. Con 300 € en Alimentación, 160 € pagados en Supermercado y 40 € en Comidas fuera, un ticket de 52,51 € deja **47,49 €**. Los 252,51 € pagados incluyen los gastos a mano. Los pendientes se muestran aparte. Si aún no tienes límite, verás cuánto llevas y podrás pulsar «Fijar presupuesto».
 
-En «Historial de compras» puedes editar el gasto. Si lo borras también se eliminan el vínculo con el ticket y sus artículos. Cambiar el total no borra los artículos. Cada ticket con artículos dice cuántos tiene («n artículos»); con «Ver artículos» abres «Detalle de la compra» y los corriges sin cambiar el gasto ni el presupuesto. Si otro móvil los ha cambiado mientras tanto, la app no pisa su cambio: lo que escribiste sigue a la vista y «Volver a abrir» carga lo de ahora. La copia JSON de Ajustes conserva los vínculos y los artículos, y te avisa antes de restaurar una copia a la que le falte algún vínculo. Una copia de antes de los artículos se restaura sin ellos.
+En «Historial de compras» puedes editar el gasto. Si lo borras también se eliminan el vínculo con el ticket y sus artículos. Cambiar el total no borra los artículos. Cada ticket con artículos dice cuántos tiene («n artículos»); con «Ver artículos» abres «Detalle de la compra» y los corriges sin cambiar el gasto ni el presupuesto. Si otro móvil los ha cambiado mientras tanto, la app no pisa su cambio: lo que escribiste sigue a la vista y «Volver a abrir» carga lo de ahora. La copia JSON de Ajustes conserva los vínculos y los artículos, y te avisa antes de restaurar una copia a la que le falte algún vínculo o artículo. Una copia de antes de los artículos se restaura sin ellos.
 
 **Privacidad.** Compras descarta las imágenes. Los artículos solo se guardan con el código, junto al gasto, y no pasan a la Despensa. Si quieres consultar la lista o seguir las existencias, abre «Despensa compartida» junto al historial. Se conservan el enlace `#despensa`, los productos y los tickets anteriores. Guardar o borrar un ticket allí no modifica las cuentas.
 
@@ -186,7 +186,7 @@ En Compras, «Compras | Productos» abre **Productos** (`#productos`), con lo qu
 - **Comparar precios** de un producto, por mes o por año: el precio por litro, kilo o unidad en cada tienda y periodo, y la diferencia en euros y en % con la referencia. Dos botellas de 1,5 l por 4,50 € son 1,50 €/l; una de 2 l por 3,40 € son 1,70 €/l: el ticket baja, pero el litro sube un 13,3 %. Si cambia la tienda, la app recuerda que eso no demuestra una subida en la misma tienda. No cuentan los artículos por revisar, sin importe o devueltos, ni se mezclan kilos con unidades.
 - **Cesta fija**: lo que costaría en otro periodo lo mismo que compraste en el de referencia, con los mismos productos. Si de alguno no hay precio, se nombra y no cuenta como cero («Comparados 1 de 2 productos»).
 
-Todo se calcula con tus datos de este equipo; no hay que hacer nada más que confirmar los tickets.
+Se calcula en el navegador con los datos guardados en tus cuentas; no hay que hacer nada más que confirmar los tickets.
 
 ## Despensa
 

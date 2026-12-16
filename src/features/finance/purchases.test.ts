@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { categories, movement } from '#shared/testing/factories.ts'
-import { firstLineErrorId, purchaseBase, purchaseMatches, supermarket } from './purchases.ts'
+import { firstLineErrorId, purchaseBase, purchaseMatches, restoreLosesPurchases, supermarket } from './purchases.ts'
 
 describe('decisión sobre un ticket de Compras', () => {
   const input = {
@@ -42,5 +42,29 @@ describe('volver a abrir una compra tras un conflicto', () => {
       detail: { lines: [], adjustments: [] } })
     expect(purchaseBase([movement({ id: 'm' })], 'm')).toBeNull()
     expect(purchaseBase([], 'm')).toBeNull()
+  })
+})
+
+describe('restaurar una copia que pierde compras', () => {
+  const purchase = { importId: 'lectura', sourceFingerprint: 'ab'.repeat(32), storeName: 'Tienda' }
+  const line = { rawName: 'PAN', alias: null, quantity: 1, unit: 'ud' as const, content: null, unitPriceCents: null,
+    amountCents: 100, discountCents: 0, needsReview: false }
+  const detail = { lines: [line, { ...line, rawName: 'LECHE' }], adjustments: [] }
+  const current = [movement({ id: 'm', purchase: { ...purchase, detail, revision: 2 } }), movement({ id: 'manual' })]
+  it('avisa si falta el vínculo o la huella es otra', () => {
+    expect(restoreLosesPurchases(current, [movement({ id: 'm' })])).toBe(true)
+    expect(restoreLosesPurchases(current, [])).toBe(true)
+    expect(restoreLosesPurchases(current, [movement({ id: 'm', purchase: { ...purchase, detail,
+      sourceFingerprint: 'cd'.repeat(32) } })])).toBe(true)
+  })
+  it('avisa si la copia no tiene los artículos o tiene menos', () => {
+    expect(restoreLosesPurchases(current, [movement({ id: 'm', purchase })])).toBe(true)
+    expect(restoreLosesPurchases(current, [movement({ id: 'm', purchase: { ...purchase,
+      detail: { lines: [line], adjustments: [] } } })])).toBe(true)
+  })
+  it('no avisa si la copia conserva el vínculo y todos los artículos', () => {
+    expect(restoreLosesPurchases(current, [movement({ id: 'm', purchase: { ...purchase, detail } })])).toBe(false)
+    expect(restoreLosesPurchases([movement({ id: 'm', purchase })], [movement({ id: 'm', purchase })])).toBe(false)
+    expect(restoreLosesPurchases([movement({ id: 'manual' })], [])).toBe(false)
   })
 })

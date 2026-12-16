@@ -24,10 +24,12 @@ const EMPTY: PurchaseBase = { importId: '', revision: 0, detail: { lines: [], ad
  * guardarlo pisaría el cambio del otro (alias, agrupaciones, marcas). Solo «Volver a abrir» sigue, y carga el detalle
  * y la revisión releídos, descartando lo escrito. Si el gasto ya no tiene compra, se cierra.
  */
-export function PurchaseDetailDialog({ movement, onClose }: { movement: Movement; onClose: () => void }) {
+export function PurchaseDetailDialog({ movement: opened, onClose }: { movement: Movement; onClose: () => void }) {
   const { data, actions } = useFinance()
+  // Tras releer (un 409 y «Volver a abrir»), la cabecera y el aviso usan el gasto de ahora, no el del momento de abrir.
+  const movement = data.movements.find(m => m.id === opened.id) ?? opened
   const { notify } = useToast()
-  const [base, setBase] = useState(() => purchaseBase([movement], movement.id) ?? EMPTY)
+  const [base, setBase] = useState(() => purchaseBase([opened], opened.id) ?? EMPTY)
   const [forms, setForms] = useState(() => base.detail.lines.map(lineToForm))
   const [submitted, setSubmitted] = useState(false)
   const [stale, setStale] = useState(false)
@@ -39,7 +41,7 @@ export function PurchaseDetailDialog({ movement, onClose }: { movement: Movement
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (saving.current || stale || !movement.purchase) return
+    if (saving.current || stale || !opened.purchase) return
     setSubmitted(true)
     if (!result.ok) {
       const id = firstLineErrorId('detail-line', result.errors)
@@ -78,7 +80,8 @@ export function PurchaseDetailDialog({ movement, onClose }: { movement: Movement
           <p><strong>{movement.purchase?.storeName ?? movement.concept}</strong> · {formatDate(movement.paidDate)} · Gasto de{' '}
             {formatEuros(movement.amountCents)}</p>
           <p className="muted small">Cambiar los artículos no cambia el gasto ni el presupuesto.</p>
-          {net !== movement.amountCents && <p className="notice notice--warning" role="status">
+          {/* Sin región viva: cambia con cada tecla y un lector de pantalla lo anunciaría sin parar. */}
+          {net !== movement.amountCents && <p className="notice notice--warning">
             Los artículos suman {formatEuros(net)}; el gasto es {formatEuros(movement.amountCents)}.</p>}
           {/* La clave cambia al volver a abrir: las filas desplegadas se pliegan con el detalle nuevo. */}
           <PurchaseLinesEditor key={base.revision + base.importId} idPrefix="detail-line" detail={base.detail}

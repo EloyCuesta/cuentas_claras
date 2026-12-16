@@ -36,7 +36,7 @@ export function PurchaseLinesEditor({ idPrefix, detail, forms, onChange, showErr
         const name = line.alias ?? line.rawName
         return <li key={i} className="ticket-row">
           <button type="button" className={`ticket-row__main label${form.review ? ' label--pending' : ''}`}
-            aria-expanded={expanded} aria-controls={id('name') + '-editor'} onClick={() => setOpen(expanded ? null : i)}>
+            aria-expanded={expanded} aria-controls={expanded ? id('name') + '-editor' : undefined} onClick={() => setOpen(expanded ? null : i)}>
             <span className="label__head" aria-hidden="true" />
             <span className="ticket-row__text">
               <strong>{name}</strong>

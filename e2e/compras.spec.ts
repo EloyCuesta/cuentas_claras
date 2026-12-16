@@ -213,19 +213,26 @@ test('guarda los artículos con la compra y los revisa después sin tocar el gas
   const other = await page.request.post('/api/compras/alias',
     { data: { alias: 'Barra del otro móvil', lines: [{ movementId: saved.id, revision: 0, position: 0 }] } })
   expect(other.ok()).toBe(true)
+  // El otro móvil también corrige el total: tras «Volver a abrir», la cabecera y el aviso usan el gasto de ahora.
+  const [changed] = (await accounts(page)).movements
+  expect((await page.request.put('/api/movements/' + saved.id, { data: { ...changed, amountCents: 6000 } })).ok()).toBe(true)
   const save = detail.getByRole('button', { name: 'Guardar artículos' })
   await save.click()
   await expect(detail.getByText('Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.')).toBeVisible()
   await expect(detail.getByLabel('Cantidad')).toHaveValue('2')
   await expect(save).toBeDisabled()
   await detail.getByRole('button', { name: 'Volver a abrir' }).click()
+  await expect(detail).toContainText('Gasto de 60,00 €')
+  const mismatch = detail.getByText('Los artículos suman 50,00 €; el gasto es 60,00 €.')
+  await expect(mismatch).toBeVisible()
+  await expect(mismatch).not.toHaveAttribute('role', 'status')
   await detail.getByRole('button', { name: /Barra del otro móvil/ }).click()
   await expect(detail.getByLabel('Cantidad')).toHaveValue('1')
   await detail.getByLabel('Cantidad').fill('2')
   await save.click()
   await expect(page.getByText('Artículos guardados')).toBeVisible()
   await expect(detail).toBeHidden()
-  expect((await accounts(page)).movements).toMatchObject([{ id: saved.id, amountCents: 5000, paidDate: saved.paidDate,
+  expect((await accounts(page)).movements).toMatchObject([{ id: saved.id, amountCents: 6000, paidDate: saved.paidDate,
     categoryId: saved.categoryId, purchase: { revision: 2, detail: { lines: [{ alias: 'Barra del otro móvil', quantity: 2 }] } } }])
 })
 
@@ -371,7 +378,7 @@ test('sin sesión, revisar el detalle y agrupar productos dan 401 y no cambian l
   expect((await accounts(page)).movements).toEqual([mercadona])
 })
 
-test('restaurar una copia de antes de los artículos deja Productos vacío sin errores', async ({ page }) => {
+test('restaurar una copia de antes de los artículos avisa y deja Productos vacío sin errores', async ({ page }) => {
   await prepare(page, { categories: categories(), recurring: [], movements: [mercadona] })
   await page.goto('/#productos')
   await expect(page.getByRole('region', { name: 'LECHE SEMIDESNATADA', exact: true })).toBeVisible()
@@ -382,6 +389,7 @@ test('restaurar una copia de antes de los artículos deja Productos vacío sin e
     name: 'antes-de-productos.json', mimeType: 'application/json', buffer: Buffer.from(serializeBackup(old, NOW)),
   })
   const restore = page.getByRole('dialog', { name: 'Restaurar copia' })
+  await expect(restore).toContainText('La copia no incluye todos los vínculos o artículos actuales de los tickets.')
   await restore.getByRole('button', { name: 'Sustituir mis datos' }).click()
   await expect(restore).toBeHidden()
   const [restored] = (await accounts(page)).movements

@@ -49,3 +49,18 @@ export function purchaseBase(movements: readonly Movement[], movementId: string)
     detail: purchase.detail ?? { lines: [], adjustments: [] },
   } : null
 }
+
+/**
+ * Restaurar una copia sustituye todo: avisar antes si se perderán compras. Una copia anterior a Compras puede traer el
+ * gasto sin su vínculo (o con otra huella), y una anterior a los artículos, sin ellos o con menos. Sin artículos ahora,
+ * basta el vínculo.
+ */
+export function restoreLosesPurchases(current: readonly Movement[], restored: readonly Movement[]): boolean {
+  const copies = new Map(restored.map(m => [m.id, m.purchase]))
+  return current.some(m => {
+    if (!m.purchase) return false
+    const copy = copies.get(m.id)
+    if (copy?.sourceFingerprint !== m.purchase.sourceFingerprint) return true
+    return (copy.detail?.lines.length ?? 0) < (m.purchase.detail?.lines.length ?? 0)
+  })
+}

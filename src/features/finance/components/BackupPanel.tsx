@@ -5,6 +5,7 @@ import { formatDateTime } from '#shared/common/dates.ts'
 import { nowISO } from '#shared/common/ids.ts'
 import type { FinanceData } from '#shared/finance/types.ts'
 import { useFinance } from '../financeContext.ts'
+import { restoreLosesPurchases } from '../purchases.ts'
 import { describeStorageError } from '../../../api/storageErrors.ts'
 import { useToast } from '../../../ui/toastContext.ts'
 import { downloadFile } from '../../../ui/helpers.ts'
@@ -15,12 +16,6 @@ import { Icon } from '../../../ui/Icon.tsx'
 const MAX_BACKUP_BYTES = 50 * 1024 * 1024
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-
-/** Una copia anterior a Compras puede traer el gasto sin su vínculo. Avisar antes de sustituirlo. */
-function missingLinks(current: FinanceData, restored: FinanceData): boolean {
-  const links = new Map(restored.movements.map((m) => [m.id, m.purchase?.sourceFingerprint]))
-  return current.movements.some((m) => m.purchase && links.get(m.id) !== m.purchase.sourceFingerprint)
-}
 
 /** Exportar a JSON, restaurar desde JSON (con validación y confirmación) y exportar a CSV. */
 export function BackupPanel() {
@@ -157,9 +152,9 @@ export function BackupPanel() {
             <strong>Se sustituirán las cuentas actuales</strong> (
             {plural(data.movements.length, 'movimiento', 'movimientos')}). No se puede deshacer.
           </p>
-          {missingLinks(data, pending.data) && (
+          {restoreLosesPurchases(data.movements, pending.data.movements) && (
             <p className="notice notice--warning">
-              La copia no incluye todos los vínculos actuales con tickets. Se perderán los que falten.
+              La copia no incluye todos los vínculos o artículos actuales de los tickets. Se perderán los que falten.
               La Despensa compartida seguirá igual.
             </p>
           )}
