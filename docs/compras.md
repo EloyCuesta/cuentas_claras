@@ -8,7 +8,46 @@ Quiero confirmar el ticket, dejar apuntado el gasto una sola vez y saber cuánto
 
 **Punto de partida en `69a5c76`.** Solo la Despensa compartida guardaba tickets. Su estimación mensual se calculaba a partir de productos y frecuencias. El escáner permitía conservar líneas dudosas y rechazaba una lectura sin productos. La integración con Movimientos amplía el alcance de [Producto](../PRODUCTO.md). El registro de tareas indica qué se ha comprobado.
 
-## Prompt para una sesión de Codex o Claude
+## Productos y precios
+
+**Segunda fase aprobada el 16 de diciembre de 2026, pendiente de implementación.** En `07d124a` la compra privada conserva el gasto y su vínculo, pero descarta los artículos. El registro COM-01 a COM-06 describe la primera fase. Ahora se aprueban el historial por producto y la comparación de precios. Las previsiones y otros sectores siguen como propuestas.
+
+### Prompt para la nueva sesión
+
+```text
+Implementa Productos y precios en Cuentas Claras siguiendo la segunda fase de docs/compras.md.
+Lee AGENTS.md, PRODUCTO.md, docs/convenciones.md y las guías y pruebas de cada área.
+Comprueba la rama, los cambios locales y que ya esté integrada la primera fase de Compras.
+Trabaja en una rama codex/ con esa base, sin modificar main, fusionar ni desplegar.
+Ejecuta npm run check antes de editar. Usa solo datos sintéticos y MySQL aislado de ensayo.
+
+Empieza con responsable-directrices para contrastar el alcance y encárgale el cierre documental.
+Solo puede editar las guías Markdown del cambio. Como sesión principal, trabaja con
+integrador-compras en PRO-01 a PRO-04, en orden y sin editar a la vez los mismos archivos.
+Si falta un perfil, lee su definición en .codex/agents y respeta su alcance en una fase separada.
+
+Mantén Compras como entrada principal. Sustituye Despensa en el recorrido privado por Productos.
+Al subir un ticket muestra el detalle y al confirmar guarda artículos y cantidades junto al gasto.
+Agrupa el mismo producto entre tiendas y permite comparar por supermercado, mes y año.
+Implementa el recorrido completo, incluidas las pruebas y los ejemplos de esta sección.
+Registra la evidencia por tarea, continúa con lo independiente si falta un recurso y entrega
+qué funciona, qué queda pendiente y cómo probarlo en móvil y escritorio.
+```
+
+### Tareas y criterios de aceptación
+
+1. **PRO-01 · Guardar el detalle privado.** Reutilizar la lectura local y descartar las imágenes. Con sesión, guardar las líneas al crear o vincular el gasto en la misma transacción. Conservar nombre original, cantidad, unidad, contenido por envase, importes en céntimos, descuentos y dudas cuando consten. Usar una migración nueva y copias compatibles con compras sin líneas. La fecha de pago sigue al movimiento. Al editar el total, conservar las líneas y señalar discrepancias. Al borrar la compra, retirar sus observaciones del historial. No importar automáticamente datos ni alias compartidos.
+2. **PRO-02 · Revisar el ticket.** Mostrar tienda, fecha, artículos, cantidades, precios, descuentos y total pagado antes de confirmar. Permitir corregir y dejar dudas para después, incluso guardar solo la cabecera. La revisión posterior del detalle no altera el gasto. Mantener el presupuesto conjunto de Alimentación y la confirmación explícita de totales dudosos. Mantener el enlace antiguo `#despensa` y la vía compartida fuera del recorrido privado, con sus datos y contratos públicos intactos.
+3. **PRO-03 · Consultar Compras y Productos.** En Compras mostrar tickets, gasto y cantidades. En Productos mostrar el historial de cada artículo con fecha, supermercado, formato, cantidad y precio. Compartir filtros combinables de producto, supermercado, mes y año de pago. Distinguir el subtotal filtrado del total del ticket y del presupuesto mensual. Agrupar nombres equivalentes entre tiendas con alias privados corregibles. Poder separar una asociación errónea. Mantener Coca-Cola Original y Zero separadas. Un nombre ambiguo queda para revisión.
+4. **PRO-04 · Comparar y verificar.** Mostrar la evolución por tienda y periodo, las cantidades compradas y las diferencias en euros y porcentaje sobre el precio de referencia. Aplicar los criterios siguientes. Probar acceso directo sin sesión, reintentos, concurrencia, reversión, vínculo manual, copias antiguas y nuevas, corrección de alias y filtros en escritorio y móvil. Ampliar las pruebas de arquitectura para exigir sesión en cada ruta privada. Ejecutar las [comprobaciones del proyecto](pruebas.md), incluidas las compilaciones, .NET y navegador. Actualizar README, guías, contratos y registro de resultados.
+
+### Cómo comprobar los precios
+
+- Por producto, supermercado y periodo, dividir la suma de importes netos fiables por la cantidad total comparable en litros, kilos o unidades equivalentes. Aplicar cada descuento de línea una sola vez. Mostrar aparte los cupones generales sin asignación fiable. Excluir dudas, devoluciones y unidades incompatibles del cálculo. Sin referencia válida o con base cero, omitir el porcentaje.
+- En enero, dos botellas de Coca-Cola Original de 1,5 l por 4,50 € en Lidl cuestan 1,50 €/l. En marzo, una de 2 l por 3,40 € en otra tienda cuesta 1,70 €/l. El ticket baja 1,10 € y el litro sube 0,20 € (+13,3 %). Mostrar ambas tiendas y fechas. El cambio entre tiendas no demuestra una subida en Lidl.
+- Separar el gasto real de la comparación de una cesta fija. Usar las cantidades del periodo de referencia y los mismos productos en ambos cálculos. Dos envases de 500 g por 4,50 € con 0,50 € de descuento cuestan 4 €/kg. A 5 €/kg el precio sube un 25 %. Si la cesta de referencia incluye dos de esas ofertas (2 kg en total), pasa de 8 a 10 €. Si faltan precios, indicar qué parte se pudo comparar y evitar valorar los ausentes a cero.
+
+## Prompt de la primera fase ya completada
 
 Copiar este bloque en una sesión del proyecto. La sesión principal se ocupa de la ejecución completa.
 
@@ -66,7 +105,7 @@ Los estados son pendiente, en curso, implementado, verificado o bloqueado. Una t
 
 Seguir [las pruebas del proyecto](pruebas.md) y [las convenciones](convenciones.md). Ejecutar `npm run check`, compilación web, pruebas .NET y navegador con MySQL de ensayo. Usar únicamente datos sintéticos y bases `cuentas_test_*`. Mantener la cobertura de arquitectura, acceso, OCR y flujos existentes. Actualizar las guías locales, sus enlaces y las reglas de Claude que correspondan. Conservar los archivos CLAUDE.md que remiten a AGENTS.md.
 
-Registrar aquí la fecha, la tarea, los cambios y la evidencia al avanzar. Marcar como verificado solo lo probado. Las comparaciones de precios por unidad, el análisis por productos, las previsiones y la ampliación a otros tipos de comercio quedan como propuestas para validar tras este recorrido.
+Registrar aquí la fecha, la tarea, los cambios y la evidencia al avanzar. Marcar como verificado solo lo probado. El alcance posterior a COM-06 se recoge en [Productos y precios](#productos-y-precios).
 
 ### 16 de diciembre de 2026 · COM-01
 

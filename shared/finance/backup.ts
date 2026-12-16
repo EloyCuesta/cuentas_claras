@@ -7,6 +7,7 @@ import type {
   FinanceData,
   Frequency,
   Movement,
+  PurchaseDetail,
   MovementStatus,
   MovementType,
   RecurringRule,
@@ -115,6 +116,18 @@ class FieldReader {
     return this.raw[key] === null || this.raw[key] === undefined ? null : this.integer(key, min, max)
   }
 
+  measurement(key: string): number {
+    const n = this.number(key)
+    if (n <= 0 || n > 1_000_000 || Number(n.toFixed(6)) !== n) this.fail('cantidad no válida.')
+    return n
+  }
+
+  review(): boolean {
+    const flag = this.raw.needsReview
+    if (typeof flag !== 'boolean') this.fail('falta el estado de revisión.')
+    return flag
+  }
+
   number(key: string): number {
     const value = this.raw[key]
     if (typeof value !== 'number' || !Number.isFinite(value)) this.fail(`el campo «${key}» debe ser un número.`)
@@ -125,6 +138,31 @@ class FieldReader {
     const value = this.raw[key] ?? []
     if (!Array.isArray(value) || !value.every(isValidISODate)) this.fail(`el campo «${key}» debe ser una lista de fechas.`)
     return [...value]
+  }
+}
+
+function readDetail(raw: unknown, label: string): PurchaseDetail {
+  if (!isObject(raw) || !Array.isArray(raw.lines) || raw.lines.length > 500 ||
+      !Array.isArray(raw.adjustments) || raw.adjustments.length > 100) {
+    throw new BackupError(label + ': detalle de compra no válido.')
+  }
+  return {
+    lines: raw.lines.map((value, i) => {
+      const r = new FieldReader(value, label + ' · artículo ' + (i + 1))
+      return {
+        rawName: r.string('rawName', { max: 200 }), alias: r.nullableString('alias', 200),
+        quantity: r.measurement('quantity'), unit: r.oneOf('unit', ['ud', 'kg', 'g', 'l', 'ml'] as const),
+        content: value.content == null ? null : r.measurement('content'),
+        unitPriceCents: r.nullableInteger('unitPriceCents', -MAX_CENTS, MAX_CENTS),
+        amountCents: r.nullableInteger('amountCents', -MAX_CENTS, MAX_CENTS),
+        discountCents: r.integer('discountCents', 0, MAX_CENTS), needsReview: r.review(),
+      }
+    }),
+    adjustments: raw.adjustments.map((value, i) => {
+      const r = new FieldReader(value, label + ' · ajuste ' + (i + 1))
+      return { label: r.string('label', { max: 200 }), needsReview: r.review(),
+        amountCents: r.nullableInteger('amountCents', -MAX_CENTS, MAX_CENTS) }
+    }),
   }
 }
 
@@ -170,6 +208,10 @@ function readMovement(raw: unknown, label: string): Movement {
     const sourceFingerprint = receipt.string('sourceFingerprint', { max: 64 })
     if (!/^[0-9a-f]{64}$/.test(sourceFingerprint)) receipt.fail('la huella del ticket no es válida.')
     movement.purchase = { importId, sourceFingerprint, storeName: receipt.string('storeName', { max: 200 }) }
+    if (isObject(raw.purchase)) {
+      if (raw.purchase.detail != null) movement.purchase.detail = readDetail(raw.purchase.detail, label)
+      if (raw.purchase.revision != null) movement.purchase.revision = receipt.integer('revision', 0, 2147483647)
+    }
     if (movement.type !== 'gasto' || movement.status !== 'realizado' ||
         movement.recurringId || movement.occurrenceDate || movement.installmentNumber) {
       r.fail('solo un gasto pagado y no recurrente puede llevar un ticket.')

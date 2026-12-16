@@ -171,6 +171,14 @@ export function FinanceProvider({
       writeThenReload(save, refresh, () => notify(SAVED_BUT_NOT_RELOADED, 'warning'), (result) =>
         applyLocal(({ data }) => ({ data: apply(data, result) })))
     return {
+      async updatePurchase(id, input) {
+        try {
+          return await write(() => repository.updatePurchase(id, input), local.saveMovement)
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 409) await reload()
+          throw error
+        }
+      },
       async confirmPurchase(input) {
         try {
           return await write(() => repository.confirmPurchase(input), (data, result) =>

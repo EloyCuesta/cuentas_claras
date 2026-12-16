@@ -25,7 +25,26 @@ export interface Category {
 }
 
 /** Identidad del ticket privado. La fecha, la categoría y el importe los da el movimiento. */
+export interface PurchaseLine {
+  rawName: string
+  alias: string | null
+  quantity: number
+  unit: 'ud' | 'kg' | 'g' | 'l' | 'ml'
+  content: number | null
+  unitPriceCents: number | null
+  amountCents: number | null
+  discountCents: number
+  needsReview: boolean
+}
+
+export interface PurchaseDetail {
+  lines: PurchaseLine[]
+  adjustments: { label: string; amountCents: number | null; needsReview: boolean }[]
+}
+
 export interface Purchase {
+  detail?: PurchaseDetail
+  revision?: number
   importId: string
   sourceFingerprint: string
   storeName: string
