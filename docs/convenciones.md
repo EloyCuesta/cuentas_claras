@@ -29,7 +29,7 @@ Las migraciones y los documentos también se nombran en español: `database/mysq
   ```
 
 - `verbatimModuleSyntax`: los tipos se importan con `import type` (o `type` dentro de las llaves: `import { checkQuantity, type QuantityCheck }`).
-- Los imports llevan la extensión: `'./ports.ts'`, `'./TicketReview.tsx'`.
+- Los imports llevan la extensión: `'./ports.ts'`, `'./TicketScanDialog.tsx'`.
 - Desde `src/`, `ocr/`, `tools/` y los tests, el dominio compartido se importa con `#shared/…` (campo `imports` de `package.json`): `import { formatEuros } from '#shared/common/money.ts'`. Dentro de `shared/`, los imports son relativos.
 
 ## Estilo
@@ -48,8 +48,8 @@ Las migraciones y los documentos también se nombran en español: `database/mysq
 
 | Qué | Cómo | Ejemplo |
 | --- | --- | --- |
-| Componente de React | `PascalCase.tsx`, un componente principal por archivo | `ShoppingListDialog.tsx` |
-| Módulo de funciones | `camelCase.ts` | `ticketReviewState.ts`, `pantryRhythm.ts` |
+| Componente de React | `PascalCase.tsx`, un componente principal por archivo | `PurchaseDialog.tsx` |
+| Módulo de funciones | `camelCase.ts` | `ticketPlan.ts`, `purchaseDetail.ts` |
 | Caso de uso | Un archivo y una clase PascalCase, verbo + nombre, con `execute` | `AdjustItem`, `SaveTicket`, `GenerateOccurrences` |
 | Lecturas de un módulo | `server/modules/<módulo>/application/queries.ts`, una clase `<Módulo>Queries` | `PantryQueries` |
 | Puerto | Por lo que hace | `TicketReader`, `Clock`, `PantryRepository` |
@@ -70,7 +70,7 @@ Cada archivo empieza (o empieza su export principal) con un comentario `/** … 
  */
 ```
 
-Los componentes complejos (TicketReview, WeeklyReview, ShoppingListDialog, TicketScanDialog) cuentan además por qué estados pasan.
+Los componentes complejos, como TicketScanDialog, cuentan además por qué estados pasan.
 
 ## Dinero y fechas
 

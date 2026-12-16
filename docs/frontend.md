@@ -43,7 +43,7 @@ Finance usa Auth para SessionPanel y Tickets para leer compras privadas: abre el
 
 - **Archivos aparte**, con `lazyComponent` (`src/ui/lazyComponent.tsx`):
   - AdminApp (las cuentas y App): la pantalla de entrada no descarga las finanzas;
-  - los diálogos de tickets: `src/features/tickets/index.ts` los exporta ya así;
+  - el escáner de tickets: `src/features/tickets/index.ts` lo exporta ya así;
   - el formulario de un recurrente, las copias de seguridad y el editor de categorías, dentro de la propia feature finance.
 
   `lazyComponent` hace lo mismo que React.lazy: un `import()` dinámico, y Vite saca un archivo aparte. La diferencia es que no usa `<Suspense>`, porque React retrasa unos 300 ms (FALLBACK_THROTTLE_MS) lo que llega después del «fallback»: con React.lazy, abrir las cuentas pasaba de unos 90 ms a unos 860 ms. Las páginas no se cargan así, porque al cambiar de sección el foco va a su título.

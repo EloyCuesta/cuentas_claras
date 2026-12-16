@@ -87,7 +87,7 @@ En esta rama el guardado lo coordina SaveTicket con las reglas de ticketPurchase
 - El servidor actual procesa PNG/JPEG y texto; no hay soporte PDF por el mero cambio a .NET. Caracteriza los límites de imágenes/franjas/texto y tamaño de JSON antes de adaptar el host.
 - Las imágenes no se guardan actualmente; se conserva texto/evidencia del ticket confirmado. No incorpores almacenamiento permanente de fotos o servicios OCR externos como efecto secundario de la migración.
 
-Casos y pruebas: [ticketCases.test.ts](../../shared/tickets/ticketCases.test.ts), [ticketSafety.test.ts](../../shared/tickets/ticketSafety.test.ts), [ticketEvidence.test.ts](../../shared/tickets/ticketEvidence.test.ts), [ticketFixtures.test.ts](../../shared/tickets/ticketFixtures.test.ts), guardado, huellas y API, [ticketReviewState.test.ts](../../src/features/tickets/ticketReviewState.test.ts) y [e2e/tickets.spec.ts](../../e2e/tickets.spec.ts).
+Casos y pruebas: [ticketCases.test.ts](../../shared/tickets/ticketCases.test.ts), [ticketSafety.test.ts](../../shared/tickets/ticketSafety.test.ts), [ticketEvidence.test.ts](../../shared/tickets/ticketEvidence.test.ts), [ticketFixtures.test.ts](../../shared/tickets/ticketFixtures.test.ts), guardado, huellas y API, ticketReviewState.test.ts y [e2e/tickets.spec.ts](../../e2e/tickets.spec.ts).
 
 ## Datos, integración y cambio final
 

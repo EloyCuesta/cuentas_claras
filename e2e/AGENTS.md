@@ -28,7 +28,7 @@ La configuración está en `playwright.dotnet.config.ts`, en la raíz, en dos pa
 - Cada prueba de la app empieza con `resetDatabase`. Las pruebas van de una en una porque comparten la base de datos.
 - El acceso contra .NET usa los puertos 3202 y 4175, código inventado, navegador nuevo por prueba y ningún almacenamiento; `/api/auth/me` comprueba que su host está listo.
 - La app contra .NET usa los puertos 3203 y 4176, `E2E_CODE` y la base `cuentas_test_e2e_dotnet`, que se crea al arrancar y se borra al terminar. Su host no expone reset ni otros atajos: `resetDatabase` vacía esa base con SQL directo (comprueba antes `SELECT DATABASE()`), nunca por la API. La web se construye en la carpeta dist-dotnet, aparte de `dist/`.
-- Se busca por rol, nombre y etiqueta (`getByRole`, `getByLabel`), y solo en tres casos por `data-testid`: `restore-input`, `ticket-input` y `ticket-check`.
+- Se busca por rol, nombre y etiqueta (`getByRole`, `getByLabel`), y solo en dos casos por `data-testid`: `restore-input` y `ticket-input`.
 - Sin atajos de autenticación: se inicia sesión como el formulario.
 - Los tickets de prueba están en `fixtures/tickets/`; nunca se usan datos reales.
 

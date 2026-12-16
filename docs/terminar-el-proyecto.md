@@ -43,7 +43,7 @@ Las 4 omitidas son `e2e/capturas-tickets.spec.ts`, dos pruebas por proyecto. Nec
 
 #### Fallos graves (comprobados en el código)
 1. **La app entera se cae al escribir una fecha rara en «Editar datos del ticket».**
-   - `src/features/tickets/TicketReview.tsx:106` llama a `formatDate(review.date)` en cada render.
+   - src/features/tickets/TicketReview.tsx:106 llama a `formatDate(review.date)` en cada render.
    - `formatDate` (`shared/common/dates.ts`) lanza «Fecha no válida» fuera de 1900-2999.
    - `DateInput` (`src/ui/forms.tsx:121`) pasa el valor crudo del `<input type="date">`, así que un año 0002 llega mientras se escribe.
    - No hay ningún error boundary en `src/`, y ningún e2e edita esos campos.
@@ -69,7 +69,7 @@ Las 4 omitidas son `e2e/capturas-tickets.spec.ts`, dos pruebas por proyecto. Nec
   - se repite con una sola imagen, que nunca puede avisar, y en cada «Girar»;
   - no se reutiliza al leer, así que todo se decodifica dos veces;
   - `orderCaptures` puede calcular hasta 30 parejas con 6 capturas.
-- **Una línea que solo pide confirmar su producto** (`src/features/tickets/ticketReviewState.ts`, `needsLineCheck`) cuenta como pendiente, pero:
+- **Una línea que solo pide confirmar su producto** (src/features/tickets/ticketReviewState.ts, `needsLineCheck`) cuenta como pendiente, pero:
   - no tiene tarjeta;
   - no cuenta en «Faltan N»;
   - la lista de productos se pliega y la esconde.
@@ -78,7 +78,7 @@ Las 4 omitidas son `e2e/capturas-tickets.spec.ts`, dos pruebas por proyecto. Nec
   - sus campos están dentro de un `<details>` cerrado;
   - el foco no va al campo, contra `docs/frontend.md`;
   - una tienda vacía se ve como «Tienda».
-- **El recorte de una línea dudosa** (`src/features/tickets/TicketLineCheck.tsx`):
+- **El recorte de una línea dudosa** (src/features/tickets/TicketLineCheck.tsx):
   - ocupa todo el ancho, así que en un Pixel 7 la letra queda en unos 9 px (estimado);
   - «Ampliar» es un `link-btn` de unos 20 px.
 - **Al resolver una línea**:
@@ -579,7 +579,7 @@ Plantilla:
       - bloques dentro del archivo y filtros 0-4.
 
       Cualquier otra cosa da null.
-  - **Archivos principales**: los cuatro de arriba, `src/features/tickets/TicketReview.tsx` y `tests/generateTicketRules.ts`. Los tests: `shared/tickets/ticketSafety.test.ts` (4e y 4f), server/modules/tickets/adapters/tesseract/pngImage.test.ts, `src/features/tickets/ticketImages.test.ts`, `e2e/tickets.spec.ts` y `e2e/app.spec.ts`.
+  - **Archivos principales**: los cuatro de arriba, src/features/tickets/TicketReview.tsx y `tests/generateTicketRules.ts`. Los tests: `shared/tickets/ticketSafety.test.ts` (4e y 4f), server/modules/tickets/adapters/tesseract/pngImage.test.ts, `src/features/tickets/ticketImages.test.ts`, `e2e/tickets.spec.ts` y `e2e/app.spec.ts`.
   - **Textos**: ninguno de los de antes cambia. Nuevos, solo cuando algo falla al pintar una ventana: «Algo ha fallado al mostrar esta ventana. Ciérrala y vuelve a intentarlo: lo que ya estaba guardado no se ha perdido.» (`role="alert"`) y el botón «Cerrar esta ventana». No se hicieron capturas porque ninguna pantalla cambia en su estado normal.
   - **Pruebas que antes fallaban** (ejecutadas contra el código de partida):
     - 4e y 4f: «LECHE ENTERA 1L» salía limpia con 1,43 aunque el texto decía «149»;

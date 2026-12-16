@@ -1,6 +1,6 @@
 # Feature finance — Cuentas
 
-> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/`, `shared/finance/` y la feature auth (SessionPanel, en Ajustes). Lo usan: `src/Root.tsx` (FinanceProvider y la migración del navegador) y `src/App.tsx` (páginas y diálogos). En el servidor es el módulo Finance de .NET (`backend/src/CuentasClaras.Application/Finance/`).
+> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/`, `shared/finance/` y las features auth (SessionPanel, en Ajustes) y tickets (el escáner, al que da `purchaseReader` como TicketReader). Lo usan: `src/Root.tsx` (FinanceProvider y la migración del navegador) y `src/App.tsx` (páginas y diálogos). En el servidor es el módulo Finance de .NET (`backend/src/CuentasClaras.Application/Finance/`).
 
 ## Qué ve la persona
 Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos, Compras (con Productos, `#productos`) y Ajustes, más «Añadir movimiento» en el lateral y en el botón flotante. En el móvil, Presupuestos no tiene pestaña: se abre desde su bloque del Resumen. En una columna, el Resumen enseña la cuenta, lo pendiente, el gráfico y los presupuestos, en ese orden, y si hay vencidos, un aviso arriba lleva a ellos (UX-04). La [guía visual](../../../docs/frontend.md#estilos) distingue lo real de lo previsto.

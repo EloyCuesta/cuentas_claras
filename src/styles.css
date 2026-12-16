@@ -4,7 +4,7 @@
  * Etiqueta colgante. Guía visual y estados en docs/frontend.md.
  *
  * Organización: 1. Tokens · 2. Base · 3. Estructura · 4. Componentes · 5. Páginas ·
- * 6. Pantalla de entrada · 7. Tickets de la compra · 8. Revisión de un ticket · 9. Pantallas táctiles ·
+ * 6. Pantalla de entrada · 7. Escanear un ticket · 8. Artículos de un ticket · 9. Pantallas táctiles ·
  * 10. Utilidades · 11. Respuesta al pulsar
  */
 
@@ -2682,8 +2682,8 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .purchase-photo { max-width: 100%; }
-/* Los artículos de una compra (PurchaseLinesEditor): las filas y su editor son los de la revisión de un ticket
- * (sección 8); aquí solo el reparto de los campos. */
+/* Los artículos de una compra (PurchaseLinesEditor): las filas y su editor son los de la sección 8;
+ * aquí solo el reparto de los campos. */
 .purchase-lines { display: grid; gap: 8px; min-width: 0; }
 .purchase-lines .ticket-rows { margin: 0; }
 .purchase-line__fields {
@@ -3199,7 +3199,7 @@ button, a, summary, .segmented__option, .ticket-pick {
   padding-top: 32px;
 }
 
-/* 7. Tickets de la compra ------------------------------------------------------ */
+/* 7. Escanear un ticket -------------------------------------------------------- */
 
 .chip--warn {
   border-style: solid;
@@ -3207,7 +3207,7 @@ button, a, summary, .segmented__option, .ticket-pick {
   color: var(--warning-ink);
 }
 
-/* Escanear: elegir imagen, leyendo, revisar */
+/* Elegir las imágenes y leyendo */
 .ticket-pick {
   display: grid;
   justify-items: center;
@@ -3263,198 +3263,6 @@ button, a, summary, .segmented__option, .ticket-pick {
   }
 }
 
-.ticket-review {
-  display: grid;
-  gap: 20px;
-}
-
-.ticket-review__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-}
-
-.ticket-check {
-  --fill: var(--warning-soft);
-  --edge: var(--warning-ink);
-  color: var(--warning-ink);
-  margin: 0;
-}
-
-.ticket-check--ok {
-  --fill: var(--sheet);
-  --edge: var(--ink);
-  color: var(--ink);
-}
-
-.ticket-preview {
-  display: grid;
-  gap: 8px;
-  max-height: 60vh;
-  padding: 8px;
-  overflow-y: auto;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
-  background: var(--sheet-2);
-}
-
-.ticket-preview img {
-  display: block;
-  width: 100%;
-  max-width: 520px;
-  height: auto;
-  margin: 0 auto;
-}
-
-.ticket-section {
-  margin-top: 16px;
-  display: grid;
-  gap: 8px;
-}
-
-.ticket-section .subsection-title {
-  margin: 0;
-}
-
-.ticket-section > .link-btn {
-  justify-self: start;
-}
-
-.ticket-editor {
-  display: grid;
-  gap: 14px;
-  padding: 4px 12px 16px;
-  background: var(--accent-soft);
-}
-
-/* Un ticket guardado: cada línea (y cada ajuste) con su ojal, lleno o, si está pendiente, hueco y rayado.
- * Sin padding propio: lo pone .label, con el hueco de la cabeza. */
-.ticket-lines {
-  display: grid;
-  gap: 8px;
-}
-
-.ticket-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 12px;
-}
-
-.ticket-line__text {
-  display: grid;
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
-.ticket-line__name {
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-
-.ticket-line .select {
-  flex: 1 1 180px;
-  max-width: 280px;
-}
-
-/* 8. Revisión de un ticket ----------------------------------------------------
- * La revisión junto a la foto, las líneas dudosas, el resumen y las tarjetas.
- */
-
-.ticket-review__form { min-width: 0; }
-.ticket-line-editor { border: 1px solid var(--rule); border-radius: var(--radius-m); padding: 12px; margin: 12px 0; min-width: 0; }
-.ticket-line-editor .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ticket-line-editor input:not([type='checkbox']) { min-width: 0; width: 100%; }
-.ticket-raw { font-family: ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ticket-comparison { min-width: 0; }
-.ticket-comparison .ticket-preview { max-height: 65vh; overflow: auto; }
-.ticket-image-region { position: relative; }
-.ticket-image-region img { width: 100%; display: block; }
-.ticket-image-highlight { position: absolute; border: 2px solid var(--highlight-line); background: var(--highlight-fill); pointer-events: none; }
-@media (min-width: 1000px) {
-  .dialog--wide { max-width: 1200px; width: calc(100vw - 60px); }
-  .ticket-review--compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 42%); gap: 24px; }
-  .ticket-comparison { position: sticky; top: 0; align-self: start; }
-}
-@media (max-width: 999px) {
-  .ticket-review--compare { display: flex; flex-direction: column; }
-  .ticket-comparison { order: -1; margin-bottom: 18px; }
-}
-
-/* Comprobación visible de una línea dudosa del ticket */
-.ticket-line-check {
-  display: grid;
-  gap: 4px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--rule);
-  min-width: 0;
-  font-size: var(--step--1);
-  line-height: 1.3;
-}
-
-.ticket-line-check__head.label {
-  --head: 1.875rem;
-  --cut: .625rem;
-  padding: 6px 8px 6px 2.5rem;
-}
-
-.ticket-line-check__head.label--pending {
-  --fill: var(--warning-soft);
-  --edge: var(--warning-ink);
-}
-
-.ticket-line-check p { margin: 0; }
-.ticket-line-check__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; overflow-wrap: anywhere; }
-.ticket-line-check__facts-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
-.ticket-line-check__facts { flex: 1 1 12rem; overflow-wrap: anywhere; }
-.ticket-line-check__why-toggle[aria-expanded='true'] { text-decoration-style: double; }
-.ticket-line-check__warning { color: var(--warning-ink); font-weight: 700; }
-.ticket-line-check__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
-.ticket-line-check__actions .btn { width: 100%; min-height: 44px; padding-block: 5px; }
-.ticket-line-check__why ul { margin: 6px 0; padding-left: 18px; }
-.ticket-state { padding: 2px 8px; border-radius: var(--radius-s); font-size: var(--step--1); font-weight: 700; background: var(--sheet); border: 1px solid var(--rule-strong); white-space: nowrap; }
-.ticket-state--confirmado, .ticket-state--comprobado { color: var(--positive); border-color: var(--positive); }
-.ticket-state--sugerido { color: var(--warning-ink); border-color: var(--warning-ink); }
-.ticket-state--pendiente { color: var(--negative); border-color: var(--negative); }
-/* El recorte de la línea y, a su derecha, «Ampliar» (44 px): en la misma fila, para que la tarjeta no crezca. */
-.ticket-snippet { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; }
-.ticket-snippet__scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--rule); border-radius: var(--radius-s); }
-.ticket-snippet__frame { position: relative; overflow: hidden; }
-.ticket-snippet__frame img { position: absolute; left: 0; width: 100%; max-width: none; height: auto; }
-.ticket-snippet__zoom { min-height: 44px; padding-inline: 10px; }
-.ticket-line-check__product { overflow-wrap: anywhere; }
-
-/* Revisión de un ticket: resumen, tarjetas, filas de productos y ajustes (primero el móvil) */
-.ticket-summary { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--rule); border-radius: var(--radius-m); background: var(--sheet-2); min-width: 0; }
-.ticket-summary__line { padding-bottom: 6px; border-bottom: 2px solid var(--ink); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
-.ticket-summary__total { margin-left: auto; font-size: var(--step-1); font-variant-numeric: tabular-nums; }
-.ticket-summary__todo { margin: 0; color: var(--warning-ink); }
-.ticket-summary__missing { color: var(--warning-ink); }
-.ticket-summary:focus-visible, .ticket-line-check:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.ticket-summary .notice { margin: 0; }
-.ticket-summary__edit > summary, .ticket-nonproducts > summary { cursor: pointer; font-weight: 700; }
-/* En la revisión, lo que se toca mide al menos 44 px: lo que se pliega («Por qué», «Editar datos del ticket»…) y los enlaces. */
-.ticket-review summary { display: flex; align-items: center; min-height: 44px; }
-.ticket-review summary::before { content: '▸'; margin-right: 6px; }
-.ticket-review details[open] > summary::before { content: '▾'; }
-.ticket-review summary::-webkit-details-marker { display: none; }
-.ticket-review .link-btn { display: inline-flex; align-items: center; min-height: 44px; }
-.ticket-cards { display: grid; gap: 12px; }
-.ticket-rows { list-style: none; margin: 0 0 8px; padding: 0; }
-.ticket-row + .ticket-row { margin-top: 8px; }
-.ticket-row__main { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-/* Las filas de producto (botones) y los ajustes generales llevan el ojal: mismo hueco para la cabeza. */
-.ticket-row__main.label {
-  padding: 8px 12px 8px calc(var(--head) + .75rem);
-}
-button.ticket-row__main { cursor: pointer; }
-button.ticket-row__main[aria-expanded='true'] { --edge: var(--accent); --fill: var(--accent-soft); }
-.ticket-row__text { display: grid; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.ticket-row__meta { color: var(--ink-2); font-size: var(--step--1); }
-.ticket-row__amount { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
-.ticket-row--ignored .ticket-row__text strong { color: var(--ink-2); font-weight: 400; }
-.ticket-adjustment__actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 4px 8px; }
 .ticket-tip { margin: 0; }
 .ticket-thumbs { display: flex; gap: 12px; margin: 0; padding: 4px 0; list-style: none; overflow-x: auto; }
 .ticket-thumbs__item { position: relative; flex: none; display: grid; gap: 4px; justify-items: center; width: 104px; }
@@ -3465,6 +3273,32 @@ button.ticket-row__main[aria-expanded='true'] { --edge: var(--accent); --fill: v
 /* El número es el nombre de la captura: cuelga con el chaflán de la etiqueta (--shape, sección 4). */
 .ticket-thumbs__number { --cut: .375rem; position: absolute; top: 4px; left: 4px; min-width: 26px; padding: 0 6px 0 9px; border-radius: 0 var(--radius-s) var(--radius-s) 0; clip-path: var(--shape); background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; z-index: 1; }
 .ticket-thumbs__actions { display: flex; gap: 4px; }
+
+@media (min-width: 1000px) {
+  .dialog--wide { max-width: 1200px; width: calc(100vw - 60px); }
+}
+
+/* 8. Artículos de un ticket ----------------------------------------------------
+ * Las filas de los artículos de una compra y su editor (PurchaseLinesEditor, en «Confirmar compra» y en
+ * «Detalle de la compra»).
+ */
+
+.ticket-line-editor { border: 1px solid var(--rule); border-radius: var(--radius-m); padding: 12px; margin: 12px 0; min-width: 0; }
+.ticket-line-editor .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ticket-line-editor input:not([type='checkbox']) { min-width: 0; width: 100%; }
+
+.ticket-rows { list-style: none; margin: 0 0 8px; padding: 0; }
+.ticket-row + .ticket-row { margin-top: 8px; }
+.ticket-row__main { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+/* Las filas (botones) llevan el ojal: mismo hueco para la cabeza. */
+.ticket-row__main.label {
+  padding: 8px 12px 8px calc(var(--head) + .75rem);
+}
+button.ticket-row__main { cursor: pointer; }
+button.ticket-row__main[aria-expanded='true'] { --edge: var(--accent); --fill: var(--accent-soft); }
+.ticket-row__text { display: grid; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ticket-row__meta { color: var(--ink-2); font-size: var(--step--1); }
+.ticket-row__amount { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
 
 /* 9. Pantallas táctiles --------------------------------------------------------
  * Con el dedo, lo que se toca a menudo mide al menos 44 px. Al final, para que

@@ -38,7 +38,7 @@ React 19 con TypeScript, servida por Vite. Organizada por funcionalidades: pocas
 
 ## Trampas
 
-- Lo que se descarga aparte (AdminApp, los diálogos de tickets y de recurrentes, las copias y las categorías) usa `lazyComponent` (`src/ui/lazyComponent.tsx`), no React.lazy con `<Suspense>`: React retrasa unos 300 ms lo que llega tras un «fallback» de Suspense, y al abrir las cuentas se notaba. Si su archivo no llega, LoadBoundary (`src/ui/Loading.tsx`) enseña «Volver a cargar» en lugar de una página en blanco. Una página entera no se carga así: el foco va a su título al cambiar de sección, y el título tiene que estar.
+- Lo que se descarga aparte (AdminApp, el escáner de tickets, el formulario de un recurrente, las copias y las categorías) usa `lazyComponent` (`src/ui/lazyComponent.tsx`), no React.lazy con `<Suspense>`: React retrasa unos 300 ms lo que llega tras un «fallback» de Suspense, y al abrir las cuentas se notaba. Si su archivo no llega, LoadBoundary (`src/ui/Loading.tsx`) enseña «Volver a cargar» en lugar de una página en blanco. Una página entera no se carga así: el foco va a su título al cambiar de sección, y el título tiene que estar.
 - Sin el código, cualquier `#` (también `#despensa`, de antes) se queda en la pantalla de entrada y no se cambia. Al entrar, AuthProvider pone la [vista de resumen preferida](../docs/frontend.md#navegación) sin lanzar `hashchange`.
 - Un 401 en cualquier petición (salvo /auth) devuelve a la pantalla de entrada y desmonta las finanzas.
 
