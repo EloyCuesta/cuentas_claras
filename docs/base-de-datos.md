@@ -75,7 +75,7 @@ Borrarlas destruye datos, así que no se hace sin la autorización expresa de la
    ```
 
    El esquema pasa a la versión 8. MySQL confirma cada DROP por su cuenta: una 008 a medias se explica como cualquier otra (abajo) y se termina a mano.
-3. **Las pruebas** que usan esas tablas cambian en la misma tarea: `backend/tests/CuentasClaras.Tests/ImportHttpTests.cs` (las deja intactas), `backend/tests/CuentasClaras.Tests/MySqlSchemaTests.cs` (sus restricciones), `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` (la huella de la 008 y una base de la versión 7 con datos) y `backend/tests/CuentasClaras.Tests/MySqlUnitOfWorkTests.cs` (el bloqueo por filas usa `pantry_items`), con esta página y `database/mysql/AGENTS.md`.
+3. **Las pruebas** que usan esas tablas cambian en la misma tarea: `backend/tests/CuentasClaras.Tests/ImportHttpTests.cs` (las deja intactas), `backend/tests/CuentasClaras.Tests/MySqlSchemaTests.cs` (sus restricciones), `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` (la huella de la 008 y una base de la versión 7 con datos) y `backend/tests/CuentasClaras.Tests/MySqlUnitOfWorkTests.cs` (el bloqueo por filas usa `pantry_items`), más la versión del esquema de `fixtures/migration/http-health.json` (de 7 a 8), con esta página y `database/mysql/AGENTS.md`.
 
 Es la única excepción a «Nunca se borran datos» (abajo).
 

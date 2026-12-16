@@ -82,7 +82,7 @@ async function confirm(page: Page) {
 const food = (budgetCents: number) => categories().map(c => c.id === 'g-alimentacion' ? { ...c, budgetCents } : c)
 const outside = 'g-alimentacion-comidas-fuera'
 
-test('ticket de 52,51 € con OCR real, de 300 € quedan 47,49 € sin publicar productos', async ({ page }) => {
+test('ticket de 52,51 € con OCR real, de 300 € quedan 47,49 €', async ({ page }) => {
   test.setTimeout(90000)
   await prepare(page, { categories: food(30000), recurring: [], movements: [
     movement({ amountCents: 16000 }), movement({ categoryId: outside, amountCents: 4000 }),
