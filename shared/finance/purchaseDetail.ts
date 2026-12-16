@@ -125,9 +125,14 @@ export function readLineForm(line: PurchaseLine, form: LineForm): LineFormResult
   const amountText = form.amount.trim()
   if (amountText) {
     const negative = /^[-−]/.test(amountText)
-    const parsed = parseAmount(negative ? amountText.slice(1) : amountText)
-    if (parsed.ok) amountCents = negative ? -parsed.cents : parsed.cents
-    else errors.amount = parsed.error
+    const unsigned = negative ? amountText.slice(1) : amountText
+    // parseAmount exige más de 0 (un gasto), pero un artículo puede ser gratis: una bolsa, un regalo.
+    if (/^0+(?:[.,]0+)?\s*€?$/.test(unsigned.trim())) amountCents = 0
+    else {
+      const parsed = parseAmount(unsigned)
+      if (parsed.ok) amountCents = negative ? -parsed.cents : parsed.cents
+      else errors.amount = parsed.error
+    }
   }
   if (Object.keys(errors).length > 0 || quantity === null) return { ok: false, errors }
   const same = quantity === line.quantity && form.unit === line.unit && content === line.content && amountCents === line.amountCents

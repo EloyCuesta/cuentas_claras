@@ -130,6 +130,13 @@ describe('readLineForm', () => {
       unitPriceCents: null, needsReview: true }) })
   })
 
+  it('un artículo gratis (importe 0) se lee de vuelta', () => {
+    const line = purchaseLine({ rawName: 'BOLSA', unit: 'ud', content: null, amountCents: 0, discountCents: 0 })
+    expect(readLineForm(line, lineToForm(line))).toEqual({ ok: true, line })
+    expect(readLineForm(line, { ...lineToForm(line), amount: '0' })).toEqual({ ok: true, line })
+    expect(readLineForm(line, { ...lineToForm(line), amount: '-0,00' })).toEqual({ ok: true, line })
+  })
+
   it('un importe vacío es un importe desconocido', () => {
     expect(readLineForm(purchaseLine(), { ...lineToForm(purchaseLine()), amount: '' })).toMatchObject({ ok: true, line: { amountCents: null } })
   })
