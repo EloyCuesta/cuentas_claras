@@ -33,7 +33,9 @@ public sealed class ConfirmPurchase(IFinanceStore store, IClock clock, IIdGenera
                 || existing.Purchase?.SourceFingerprint != purchase.SourceFingerprint || existing.Purchase.StoreName != purchase.StoreName
                 || (request.MovementId is not null && request.MovementId != existing.Id))
                 throw new AppError("CONFLICT", "Este ticket ya se confirmó con otros datos. Revisa el gasto en Movimientos.");
-            return new(existing.Id, "existing", MovementView.From(existing));
+            // El reintento no reescribe el detalle: devuelve lo guardado la primera vez, con sus líneas.
+            var stored = await store.GetMovement(existing.Id) ?? existing;
+            return new(existing.Id, "existing", MovementView.From(stored));
         }
 
         Movement movement;
@@ -54,6 +56,7 @@ public sealed class ConfirmPurchase(IFinanceStore store, IClock clock, IIdGenera
                 "realizado", request.PaidDate, null, "", null, null, null, now, now, purchase);
             await store.InsertMovement(movement);
         }
+        // El vínculo, su detalle y la revisión 0, en la misma transacción que el gasto: si falla una línea, no queda nada.
         await store.InsertPurchase(movement.Id, purchase);
         return new(movement.Id, request.MovementId is null ? "created" : "linked", MovementView.From(movement));
     }

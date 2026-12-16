@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using CuentasClaras.Application.Common;
 using CuentasClaras.Domain.Common;
@@ -23,6 +24,12 @@ public static class FinanceRequests
     private static readonly string[] Statuses = ["pendiente", "realizado"];
     /// <summary>Object.keys(FREQUENCY_MONTHS), en su orden.</summary>
     private static readonly string[] Frequencies = ["mensual", "trimestral", "semestral", "anual"];
+    /// <summary>Las unidades de una línea de compra (PurchaseLine.unit).</summary>
+    private static readonly string[] Units = ["ud", "kg", "g", "l", "ml"];
+
+    /// <summary>Límites del detalle de una compra (readDetail de backup.ts).</summary>
+    public const int MaxPurchaseLines = 500;
+    public const int MaxPurchaseAdjustments = 100;
 
     private sealed class BackupError(string message) : Exception(message);
 
@@ -108,7 +115,7 @@ public static class FinanceRequests
         if (movement.Status == "pendiente" && movement.DueDate is null) throw r.Fail("está pendiente pero no tiene fecha prevista.");
         var rawPurchase = Get(raw, "purchase");
         if (IsNullish(rawPurchase)) return movement;
-        var purchase = ReadPurchase(new FieldReader(rawPurchase, $"{label} · compra"));
+        var purchase = ReadPurchase(rawPurchase, new FieldReader(rawPurchase, $"{label} · compra"), label);
         if (!movement.CanHavePurchase()) throw r.Fail("solo un gasto pagado y no recurrente puede llevar un ticket.");
         return movement with { Purchase = purchase };
     }
@@ -121,16 +128,58 @@ public static class FinanceRequests
             throw r.Fail("«separate» debe ser verdadero o falso.");
         var movementId = r.NullableString("movementId", 100);
         if (movementId is not null && IsTrue(separate)) throw r.Fail("elige entre vincular el gasto o crear otro.");
-        return new PurchaseRequest(ReadPurchase(r), r.Date("paidDate"), r.Integer("amountCents", 1, MaxCents),
+        // La revisión de una compra nueva la pone el servidor: empieza en 0.
+        return new PurchaseRequest(ReadPurchase(body, r, "La compra") with { Revision = 0 }, r.Date("paidDate"), r.Integer("amountCents", 1, MaxCents),
             r.String("categoryId", 100), movementId, IsTrue(separate));
     }));
 
-    private static Purchase ReadPurchase(FieldReader r)
+    /// <summary>
+    /// El vínculo y, si vienen, su detalle y su revisión. Un detalle sin líneas ni ajustes es null y la revisión que falta es 0:
+    /// así los guarda MySQL y así los deja readMovement. <paramref name="detailLabel"/> encabeza los errores del detalle.
+    /// </summary>
+    private static Purchase ReadPurchase(JsonElement raw, FieldReader r, string detailLabel)
     {
         var importId = r.String("importId", 100);
         var fingerprint = r.String("sourceFingerprint", 64);
         if (fingerprint.Length != 64 || !fingerprint.All(char.IsAsciiHexDigitLower)) throw r.Fail("la huella del ticket no es válida.");
-        return new Purchase(importId, fingerprint, r.String("storeName", 200));
+        var storeName = r.String("storeName", 200);
+        var rawDetail = Get(raw, "detail");
+        var detail = IsNullish(rawDetail) ? null : ReadDetailOrNull(rawDetail, detailLabel);
+        var revision = (int)(r.NullableInteger("revision", 0, int.MaxValue) ?? 0);
+        return new Purchase(importId, fingerprint, storeName, detail, revision);
+    }
+
+    /// <summary>
+    /// El detalle de una compra (readDetail de backup.ts): hasta 500 líneas y 100 ajustes, con los mismos campos, límites y
+    /// mensajes. Devuelve null si no tiene líneas ni ajustes; un detalle no válido da 400 con <paramref name="label"/> delante.
+    /// </summary>
+    internal static PurchaseDetail? ReadDetail(JsonElement raw, string label) => Valid(Attempt(() => ReadDetailOrNull(raw, label)));
+
+    private static PurchaseDetail? ReadDetailOrNull(JsonElement raw, string label)
+    {
+        var lines = Get(raw, "lines");
+        var adjustments = Get(raw, "adjustments");
+        if (!IsObject(raw) || !IsArray(lines) || lines.GetArrayLength() > MaxPurchaseLines
+            || !IsArray(adjustments) || adjustments.GetArrayLength() > MaxPurchaseAdjustments)
+            throw new BackupError($"{label}: detalle de compra no válido.");
+        var detail = new PurchaseDetail(
+            [.. lines.EnumerateArray().Select((value, i) =>
+            {
+                var r = new FieldReader(value, $"{label} · artículo {JsNumber.ToString(i + 1)}");
+                return new PurchaseLine(
+                    r.String("rawName", 200), r.NullableString("alias", 200), r.Measurement("quantity"), r.OneOf("unit", Units),
+                    IsNullish(Get(value, "content")) ? null : r.Measurement("content"),
+                    r.NullableInteger("unitPriceCents", -MaxCents, MaxCents), r.NullableInteger("amountCents", -MaxCents, MaxCents),
+                    r.Integer("discountCents", 0, MaxCents), r.Review());
+            })],
+            [.. adjustments.EnumerateArray().Select((value, i) =>
+            {
+                var r = new FieldReader(value, $"{label} · ajuste {JsNumber.ToString(i + 1)}");
+                var text = r.String("label", 200);
+                var review = r.Review();
+                return new PurchaseAdjustment(text, r.NullableInteger("amountCents", -MaxCents, MaxCents), review);
+            })]);
+        return detail.Lines.Count == 0 && detail.Adjustments.Count == 0 ? null : detail;
     }
 
     private static RecurringRule ReadRecurring(JsonElement raw, string label)
@@ -281,6 +330,27 @@ public static class FinanceRequests
         }
 
         public long? NullableInteger(string key, long min, long max) => IsNullish(Get(raw, key)) ? null : Integer(key, min, max);
+
+        /// <summary>
+        /// Una cantidad o un contenido: mayor que 0, hasta 1 000 000 y con 6 decimales como mucho (Number(n.toFixed(6)) === n).
+        /// Se devuelve como decimal con los dígitos más cortos del doble ("R"), los mismos que escribe JSON.stringify.
+        /// </summary>
+        public decimal Measurement(string key)
+        {
+            var n = Number(key);
+            if (n <= 0 || n > 1_000_000
+                || double.Parse(n.ToString("F6", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture) != n)
+                throw Fail("cantidad no válida.");
+            return decimal.Parse(n.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>needsReview: verdadero o falso.</summary>
+        public bool Review()
+        {
+            var flag = Get(raw, "needsReview");
+            if (!IsTrue(flag) && !IsFalse(flag)) throw Fail("falta el estado de revisión.");
+            return IsTrue(flag);
+        }
 
         public double Number(string key)
         {

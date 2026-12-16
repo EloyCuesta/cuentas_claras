@@ -98,6 +98,35 @@ add('compra-huella', 'Huella incorrecta', 'validateMovement', body({ ...paid, pu
 add('compra-tienda', 'Falta la tienda', 'validateMovement', body({ ...paid, purchase: { ...purchase, storeName: '' } }))
 add('compra-pendiente', 'Un pendiente no se puede vincular', 'validateMovement', body({ ...pending, purchase }))
 add('compra-recurrente', 'Un vencimiento no se puede vincular', 'validateMovement', body({ ...paid, recurringId: rule.id, purchase }))
+// PRO-01: el detalle privado de la compra (líneas y ajustes) y su revisión
+const line = {
+  rawName: 'LECHE ENTERA 1L', alias: 'Leche', quantity: 2, unit: 'l', content: 1.5, unitPriceCents: 95, amountCents: 190,
+  discountCents: 20, needsReview: false,
+}
+const weighed = { ...line, rawName: 'PLATANO', alias: null, quantity: 0.75, unit: 'kg', content: null, unitPriceCents: null, discountCents: 0, needsReview: true }
+const detail = { lines: [line, weighed], adjustments: [{ label: 'Cupón', amountCents: -50, needsReview: false }, { label: 'Redondeo', amountCents: null, needsReview: true }] }
+const withLines = (lines: unknown[], extra: Record<string, unknown> = {}) =>
+  body({ ...paid, purchase: { ...purchase, detail: { ...detail, lines }, ...extra } })
+add('compra-con-detalle', 'Las líneas, los ajustes y la revisión se conservan', 'validateMovement',
+  body({ ...paid, purchase: { ...purchase, detail, revision: 3, extra: true } }))
+add('compra-cantidad-negativa', 'Una cantidad negativa no vale', 'validateMovement', withLines([{ ...line, quantity: -1 }]))
+add('compra-mas-de-500-lineas', 'Más de 500 líneas no es un detalle válido', 'validateMovement', withLines(Array.from({ length: 501 }, () => line)))
+add('compra-detalle-vacio-y-revision-cero', 'Un detalle vacío y la revisión 0 no se guardan', 'validateMovement',
+  body({ ...paid, purchase: { ...purchase, detail: { lines: [], adjustments: [] }, revision: 0 } }))
+add('compra-detalle-sin-ajustes', 'El detalle necesita las dos listas', 'validateMovement',
+  body({ ...paid, purchase: { ...purchase, detail: { lines: [line] } } }))
+add('compra-alias-vacio', 'Un alias vacío no vale (la base de datos lo rechazaría)', 'validateMovement', withLines([{ ...line, alias: ' ' }]))
+add('compra-cantidad-siete-decimales', 'Como mucho 6 decimales', 'validateMovement', withLines([{ ...line, quantity: 0.1234567 }]))
+add('compra-cantidad-minima', 'Una millonésima vale', 'validateMovement', withLines([{ ...line, quantity: 0.000001, content: 1000000 }]))
+add('compra-contenido-de-mas', 'El contenido no pasa de 1 000 000', 'validateMovement', withLines([{ ...line, content: 1000000.5 }]))
+add('compra-cantidad-texto', 'Una cantidad que no es número', 'validateMovement', withLines([{ ...line, quantity: '2' }]))
+add('compra-unidad-otra', 'Una unidad desconocida', 'validateMovement', withLines([{ ...line, unit: 'cl' }]))
+add('compra-sin-estado-de-revision', 'Falta needsReview en un ajuste', 'validateMovement',
+  body({ ...paid, purchase: { ...purchase, detail: { lines: [], adjustments: [{ label: 'Cupón', amountCents: 1 }] } } }))
+add('compra-descuento-negativo', 'El descuento es positivo', 'validateMovement', withLines([{ ...line, discountCents: -1 }]))
+add('compra-revision-decimal', 'La revisión es un entero', 'validateMovement', body({ ...paid, purchase: { ...purchase, revision: 1.5 } }))
+add('compra-detalle-en-pendiente', 'Se valida el detalle antes que el estado del gasto', 'validateMovement',
+  body({ ...pending, purchase: { ...purchase, detail: { lines: 'x', adjustments: [] } } }))
 add('movimiento-campos-extra', 'Solo se quedan los campos conocidos', 'validateMovement', body({ ...pending, projected: true }))
 add('movimiento-sin-cuerpo', 'Sin cuerpo', 'validateMovement', {})
 add('movimiento-realizado-sin-pago', 'Realizado sin fecha de pago', 'validateMovement', body({ ...paid, paidDate: null }))

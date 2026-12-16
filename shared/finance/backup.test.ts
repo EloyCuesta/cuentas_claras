@@ -53,6 +53,27 @@ describe('copia de seguridad JSON', () => {
     expect(parseBackup(serializeBackup(data, NOW)).ok).toBe(false)
   })
 
+  it('un detalle vacío y la revisión 0 son lo mismo que no tenerlos, como los guarda el servidor', () => {
+    const data = sampleData()
+    data.movements[0].purchase = { importId: 'ticket', sourceFingerprint: 'ab'.repeat(32), storeName: 'A',
+      detail: { lines: [], adjustments: [] }, revision: 0 }
+    const restored = parseBackup(serializeBackup(data, NOW))
+    expect(restored.ok).toBe(true)
+    if (restored.ok) {
+      expect(restored.data.movements[0].purchase).toStrictEqual({ importId: 'ticket', sourceFingerprint: 'ab'.repeat(32), storeName: 'A' })
+    }
+  })
+
+  it('rechaza un alias vacío, como la restricción de la base de datos', () => {
+    const data = sampleData()
+    const line = { rawName: 'Arroz', quantity: 1, content: null, unit: 'ud' as const, alias: ' ',
+      unitPriceCents: null, amountCents: 100, discountCents: 0, needsReview: true }
+    data.movements[0].purchase = { importId: 'ticket', sourceFingerprint: 'ab'.repeat(32), storeName: 'A',
+      detail: { lines: [line], adjustments: [] } }
+    expect(parseBackup(serializeBackup(data, NOW))).toStrictEqual({
+      ok: false, error: 'Movimiento nº 1 · artículo 1: el campo «alias» está vacío.' })
+  })
+
   it('exportar y restaurar conserva exactamente los datos', () => {
     const data = sampleData()
     const result = parseBackup(serializeBackup(data, NOW))

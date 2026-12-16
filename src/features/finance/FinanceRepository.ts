@@ -17,13 +17,14 @@ export interface PurchaseResult {
   result: 'created' | 'linked' | 'existing'
 }
 
-/** Solo para el servidor con sesión. La migración de IndexedDB no registra compras. */
+/** Cambiar el detalle de una compra ya confirmada (PUT /api/compras/:id), con la revisión que se leyó. */
 export interface PurchaseUpdate {
   importId: string
   revision: number
   detail: PurchaseDetail
 }
 
+/** Solo para el servidor con sesión. La migración de IndexedDB no registra compras. */
 export interface PurchaseRepository {
   updatePurchase(id: string, input: PurchaseUpdate): Promise<Movement>
   confirmPurchase(input: PurchaseInput): Promise<PurchaseResult>

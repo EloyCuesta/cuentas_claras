@@ -202,6 +202,59 @@ public sealed class FinanceHttpTests
     }
 
     [Fact]
+    public async Task Restaurar_una_copia_con_detalle_lo_conserva_y_una_antigua_sin_detalle_tambien_vale()
+    {
+        var (database, api) = await Start();
+        await using var _ = database;
+        await using var __ = api;
+        var categories = (await api.Data("GET", "/api/data")).GetProperty("categories");
+        var header = new Dictionary<string, object?> { ["importId"] = "lectura", ["sourceFingerprint"] = new string('a', 64), ["storeName"] = "Tienda" };
+        Dictionary<string, object?> Paid(string id, object? purchase) => new()
+        {
+            ["id"] = id, ["concept"] = "Compra", ["amountCents"] = 1234, ["type"] = "gasto", ["categoryId"] = "g-alimentacion",
+            ["status"] = "realizado", ["paidDate"] = "2026-10-10", ["dueDate"] = null, ["notes"] = "", ["recurringId"] = null,
+            ["occurrenceDate"] = null, ["installmentNumber"] = null, ["createdAt"] = Now, ["updatedAt"] = Now, ["purchase"] = purchase,
+        };
+        var detail = new
+        {
+            lines = new object[]
+            {
+                new { rawName = "AGUA 1,5L", alias = "Agua", quantity = 2, unit = "l", content = 1.5, unitPriceCents = 45, amountCents = 90, discountCents = 0, needsReview = false },
+                new { rawName = "MANZANA", alias = (string?)null, quantity = 0.75, unit = "kg", content = (double?)null, unitPriceCents = 199, amountCents = (long?)null, discountCents = 0, needsReview = true },
+            },
+            adjustments = new object[] { new { label = "Redondeo", amountCents = (long?)null, needsReview = true } },
+        };
+        var backup = new
+        {
+            categories,
+            movements = new[] { Paid("m", new Dictionary<string, object?>(header) { ["detail"] = detail, ["revision"] = 4 }) },
+            recurring = Array.Empty<object>(),
+        };
+        await api.Data("PUT", "/api/data", backup);
+        var stored = await api.Data("GET", "/api/data");
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(backup), stored), stored.ToString());
+        var lines = stored.GetProperty("movements")[0].GetProperty("purchase").GetProperty("detail").GetProperty("lines");
+        Assert.Equal("2", lines[0].GetProperty("quantity").GetRawText());
+        Assert.Equal("1.5", lines[0].GetProperty("content").GetRawText());
+        Assert.Equal("0.75", lines[1].GetProperty("quantity").GetRawText());
+        // La copia que se baja ahora se puede volver a subir tal cual.
+        await api.Data("PUT", "/api/data", stored);
+        Assert.True(JsonElement.DeepEquals(stored, await api.Data("GET", "/api/data")));
+
+        // Una copia de antes de PRO-01 (sin detalle ni revisión) o con un detalle vacío: solo la cabecera, en la revisión 0.
+        var expectedHeader = new Dictionary<string, object?>(header) { ["revision"] = 0 };
+        foreach (var purchase in new object[] { header, new Dictionary<string, object?>(header) { ["detail"] = new { lines = Array.Empty<object>(), adjustments = Array.Empty<object>() }, ["revision"] = 0 } })
+        {
+            await api.Data("PUT", "/api/data", new { categories, movements = new[] { Paid("m", purchase) }, recurring = Array.Empty<object>() });
+            var restored = await api.Data("GET", "/api/data");
+            Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(new { categories, movements = new[] { Paid("m", expectedHeader) },
+                recurring = Array.Empty<object>() }), restored), restored.ToString());
+            Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+            Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchase_adjustments"));
+        }
+    }
+
+    [Fact]
     public async Task Las_categorias_iniciales_no_reaparecen_al_volver_a_abrir()
     {
         await using var database = await TestDatabase.Create();

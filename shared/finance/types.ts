@@ -24,7 +24,10 @@ export interface Category {
   budgetCents: number | null
 }
 
-/** Identidad del ticket privado. La fecha, la categoría y el importe los da el movimiento. */
+/**
+ * Un artículo del ticket privado. Con `content`, `unit` es la unidad del envase (2 × 1,5 l); sin él, mide la propia
+ * cantidad (0,75 kg). `amountCents` va antes de descuentos y `discountCents` es positivo.
+ */
 export interface PurchaseLine {
   rawName: string
   alias: string | null
@@ -37,11 +40,16 @@ export interface PurchaseLine {
   needsReview: boolean
 }
 
+/** El detalle de la compra, en el orden del ticket. Sin líneas ni ajustes es lo mismo que no tenerlo. */
 export interface PurchaseDetail {
   lines: PurchaseLine[]
   adjustments: { label: string; amountCents: number | null; needsReview: boolean }[]
 }
 
+/**
+ * Identidad del ticket privado. La fecha, la categoría y el importe los da el movimiento. `revision` sube con cada
+ * cambio del detalle; si falta, es 0.
+ */
 export interface Purchase {
   detail?: PurchaseDetail
   revision?: number

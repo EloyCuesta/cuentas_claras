@@ -185,14 +185,17 @@ public sealed class MovementHttpTests
         var linked = new Dictionary<string, object?>(movement) { ["purchase"] = purchase };
         var backup = new { categories, movements = new[] { linked }, old.recurring };
         await api.Data("PUT", "/api/data", backup);
-        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(backup), await api.Data("GET", "/api/data")));
+        // GET /api/data devuelve además la revisión del detalle (PRO-01), 0 en una copia que no la trae.
+        var storedPurchase = new { purchase.importId, purchase.sourceFingerprint, purchase.storeName, revision = 0 };
+        var stored = new { categories, movements = new[] { new Dictionary<string, object?>(movement) { ["purchase"] = storedPurchase } }, old.recurring };
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(stored), await api.Data("GET", "/api/data")));
         await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
         Assert.Empty((await api.Data("GET", "/api/despensa/tickets")).EnumerateArray());
 
         // Cambiar importe, fecha o categoría cambia la compra a través de su movimiento, aun sin enviar el vínculo.
         var edited = Movement("m", amountCents: 5000, paidDate: "2026-09-11", categoryId: "g-ocio");
         await api.Data("PUT", "/api/movements/m", edited);
-        edited["purchase"] = purchase;
+        edited["purchase"] = storedPurchase;
         Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(edited), Assert.Single(await Movements(api))));
         await api.Data("DELETE", "/api/movements/m");
         Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchases"));
@@ -229,7 +232,54 @@ public sealed class MovementHttpTests
             await api.Fails("PUT", "/api/movements/m", request, 409, "CONFLICT", "Un gasto con ticket debe seguir pagado y sin recurrente.");
         await api.Fails("PUT", "/api/data", new { categories, movements = new[] { linked, new Dictionary<string, object?>(linked) { ["id"] = "otro" } }, backup.recurring },
             400, "VALIDATION", "Hay un ticket vinculado a más de un movimiento.");
-        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(backup), await api.Data("GET", "/api/data")));
+        var stored = new Dictionary<string, object?>(linked) { ["purchase"] = new { purchase.importId, purchase.sourceFingerprint, purchase.storeName, revision = 0 } };
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(new { categories, movements = new[] { stored }, backup.recurring }),
+            await api.Data("GET", "/api/data")));
+    }
+
+    [Fact]
+    public async Task Editar_el_gasto_vinculado_conserva_las_lineas_y_la_revision()
+    {
+        var (database, api) = await Start();
+        await using var _ = database;
+        await using var __ = api;
+        var categories = (await api.Data("GET", "/api/data")).GetProperty("categories");
+        var header = new Dictionary<string, object?> { ["importId"] = "lectura", ["sourceFingerprint"] = new string('a', 64), ["storeName"] = "Tienda" };
+        var detail = new
+        {
+            lines = new object[] { new { rawName = "ARROZ", alias = "Arroz", quantity = 2, unit = "g", content = 500, unitPriceCents = 225,
+                amountCents = 450, discountCents = 50, needsReview = false } },
+            adjustments = Array.Empty<object>(),
+        };
+        var linked = Movement("m");
+        linked["purchase"] = new Dictionary<string, object?>(header) { ["detail"] = detail, ["revision"] = 3 };
+        await api.Data("PUT", "/api/data", new { categories, movements = new[] { linked }, recurring = Array.Empty<object>() });
+        var expected = JsonSerializer.SerializeToElement(linked["purchase"]);
+
+        // Sin el detalle, como lo enviaba el formulario anterior.
+        var edited = Movement("m", amountCents: 5000);
+        edited["notes"] = "Con notas";
+        edited["purchase"] = header;
+        await api.Data("PUT", "/api/movements/m", edited);
+        var stored = Assert.Single(await Movements(api));
+        Assert.Equal(5000, stored.GetProperty("amountCents").GetInt64());
+        Assert.Equal("Con notas", stored.GetProperty("notes").GetString());
+        Assert.True(JsonElement.DeepEquals(expected, stored.GetProperty("purchase")), stored.ToString());
+
+        // Con otro detalle y otra revisión: editar el gasto no los cambia (eso lo hace la revisión de la compra).
+        var other = Movement("m", amountCents: 6000, paidDate: "2026-10-11");
+        other["purchase"] = new Dictionary<string, object?>(header)
+        {
+            ["detail"] = new { lines = Array.Empty<object>(), adjustments = new object[] { new { label = "Cupón", amountCents = -1, needsReview = false } } },
+            ["revision"] = 7,
+        };
+        await api.Data("PUT", "/api/movements/m", other);
+        stored = Assert.Single(await Movements(api));
+        Assert.Equal(6000, stored.GetProperty("amountCents").GetInt64());
+        Assert.Equal("2026-10-11", stored.GetProperty("paidDate").GetString());
+        Assert.True(JsonElement.DeepEquals(expected, stored.GetProperty("purchase")), stored.ToString());
+        Assert.Equal(1L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchase_adjustments"));
     }
 
     [Fact]

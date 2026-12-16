@@ -106,8 +106,24 @@ internal static class FinanceRulesCorpus
         ("categoryId", movement.CategoryId), ("status", movement.Status), ("paidDate", movement.PaidDate), ("dueDate", movement.DueDate),
         ("notes", movement.Notes), ("recurringId", movement.RecurringId), ("occurrenceDate", movement.OccurrenceDate),
         ("installmentNumber", movement.InstallmentNumber), ("createdAt", movement.CreatedAt), ("updatedAt", movement.UpdatedAt),
-        ("purchase", movement.Purchase is { } p
-            ? Object(("importId", p.ImportId), ("sourceFingerprint", p.SourceFingerprint), ("storeName", p.StoreName)) : Omit));
+        ("purchase", movement.Purchase is { } p ? PurchaseJson(p) : Omit));
+
+    /// <summary>
+    /// El vínculo como lo deja readMovement: el detalle solo si tiene líneas o ajustes y la revisión solo si no es 0 (en
+    /// TypeScript, lo vacío y el 0 son lo mismo que no tenerlos).
+    /// </summary>
+    private static JsonObject PurchaseJson(Purchase purchase) => Object(
+        ("importId", purchase.ImportId), ("sourceFingerprint", purchase.SourceFingerprint), ("storeName", purchase.StoreName),
+        ("detail", purchase.Detail is { } detail ? Object(
+            ("lines", Array(detail.Lines.Select(line => (JsonNode?)Object(
+                ("rawName", line.RawName), ("alias", line.Alias), ("quantity", Decimal(line.Quantity)), ("unit", line.Unit),
+                ("content", line.Content is { } content ? Decimal(content) : null), ("unitPriceCents", line.UnitPriceCents),
+                ("amountCents", line.AmountCents), ("discountCents", line.DiscountCents), ("needsReview", line.NeedsReview))))),
+            ("adjustments", Array(detail.Adjustments.Select(adjustment => (JsonNode?)Object(
+                ("label", adjustment.Label), ("needsReview", adjustment.NeedsReview), ("amountCents", adjustment.AmountCents)))))) : Omit),
+        ("revision", purchase.Revision != 0 ? purchase.Revision : Omit));
+
+    private static double Decimal(decimal value) => double.Parse(value.ToString(System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture);
 
     public static JsonObject RuleJson(RecurringRule rule) => Object(
         ("id", rule.Id), ("concept", rule.Concept), ("amountCents", rule.AmountCents), ("type", rule.Type),

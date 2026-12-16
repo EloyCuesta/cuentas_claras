@@ -208,9 +208,16 @@ function readMovement(raw: unknown, label: string): Movement {
     const sourceFingerprint = receipt.string('sourceFingerprint', { max: 64 })
     if (!/^[0-9a-f]{64}$/.test(sourceFingerprint)) receipt.fail('la huella del ticket no es válida.')
     movement.purchase = { importId, sourceFingerprint, storeName: receipt.string('storeName', { max: 200 }) }
+    // Un detalle sin líneas ni ajustes y la revisión 0 son lo mismo que no tenerlos: así los devuelve el servidor.
     if (isObject(raw.purchase)) {
-      if (raw.purchase.detail != null) movement.purchase.detail = readDetail(raw.purchase.detail, label)
-      if (raw.purchase.revision != null) movement.purchase.revision = receipt.integer('revision', 0, 2147483647)
+      if (raw.purchase.detail != null) {
+        const detail = readDetail(raw.purchase.detail, label)
+        if (detail.lines.length > 0 || detail.adjustments.length > 0) movement.purchase.detail = detail
+      }
+      if (raw.purchase.revision != null) {
+        const revision = receipt.integer('revision', 0, 2147483647)
+        if (revision > 0) movement.purchase.revision = revision
+      }
     }
     if (movement.type !== 'gasto' || movement.status !== 'realizado' ||
         movement.recurringId || movement.occurrenceDate || movement.installmentNumber) {

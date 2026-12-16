@@ -21,6 +21,23 @@ public sealed class PurchaseHttpTests
         return await TestApi.Start(opened);
     }
 
+    /// <summary>Dos líneas (una por envase y otra pesada) y un ajuste, con decimales que MySQL guarda con escala 6.</summary>
+    private static object Detail(string first = "LECHE ENTERA 1L") => new
+    {
+        lines = new object[]
+        {
+            new { rawName = first, alias = "Leche", quantity = 2, unit = "l", content = 1.5, unitPriceCents = 95, amountCents = 190, discountCents = 20, needsReview = false },
+            new { rawName = "PLATANO", alias = (string?)null, quantity = 0.75, unit = "kg", content = (double?)null, unitPriceCents = (long?)null, amountCents = 149, discountCents = 0, needsReview = true },
+        },
+        adjustments = new object[] { new { label = "Cupón", amountCents = -50, needsReview = false } },
+    };
+
+    private static Dictionary<string, object?> WithDetail(Dictionary<string, object?> ticket, object detail)
+    {
+        ticket["detail"] = detail;
+        return ticket;
+    }
+
     private static async Task<JsonElement[]> Movements(TestApi api) =>
         [.. (await api.Data("GET", "/api/data")).GetProperty("movements").EnumerateArray()];
 
@@ -155,5 +172,107 @@ public sealed class PurchaseHttpTests
         await database.Execute("ALTER TABLE purchases DROP CHECK fallo");
         Assert.Equal("created", (await api.Data("POST", Path, Ticket())).GetProperty("result").GetString());
         Assert.Single(await Movements(api));
+    }
+
+    [Fact]
+    public async Task Confirmar_con_detalle_lo_guarda_y_lo_devuelve_con_revision_cero()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var request = WithDetail(Ticket(), Detail());
+        // La revisión la pone el servidor: una compra nueva empieza en 0.
+        request["revision"] = 5;
+        var created = await api.Data("POST", Path, request);
+        Assert.Equal("created", created.GetProperty("result").GetString());
+        var stored = Assert.Single(await Movements(api));
+        Assert.True(JsonElement.DeepEquals(stored, created.GetProperty("movement")), stored.ToString());
+        var purchase = stored.GetProperty("purchase");
+        Assert.Equal(0, purchase.GetProperty("revision").GetInt32());
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(Detail()), purchase.GetProperty("detail")), purchase.ToString());
+        // DECIMAL(13,6) vuelve como 2.000000: la API lo escribe como JSON.stringify.
+        var lines = purchase.GetProperty("detail").GetProperty("lines");
+        Assert.Equal("2", lines[0].GetProperty("quantity").GetRawText());
+        Assert.Equal("1.5", lines[0].GetProperty("content").GetRawText());
+        Assert.Equal("0.75", lines[1].GetProperty("quantity").GetRawText());
+        Assert.Equal(2L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+        Assert.Equal(1L, await database.Scalar("SELECT COUNT(*) FROM purchase_adjustments"));
+    }
+
+    [Fact]
+    public async Task Confirmar_solo_la_cabecera_no_guarda_lineas()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        await api.Data("POST", Path, Ticket());
+        await api.Data("POST", Path, WithDetail(Ticket("vacia", 'b', separate: true), new { lines = Array.Empty<object>(), adjustments = Array.Empty<object>() }));
+        foreach (var stored in await Movements(api))
+        {
+            var purchase = stored.GetProperty("purchase");
+            Assert.False(purchase.TryGetProperty("detail", out _), purchase.ToString());
+            Assert.Equal(0, purchase.GetProperty("revision").GetInt32());
+        }
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchase_adjustments"));
+    }
+
+    [Fact]
+    public async Task Un_detalle_no_valido_da_400_sin_crear_nada()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var negative = new { lines = new object[] { new { rawName = "X", alias = (string?)null, quantity = -1, unit = "ud", content = (double?)null,
+            unitPriceCents = (long?)null, amountCents = 1, discountCents = 0, needsReview = false } }, adjustments = Array.Empty<object>() };
+        await api.Fails("POST", Path, WithDetail(Ticket(), negative), 400, "VALIDATION", "La compra · artículo 1: cantidad no válida.");
+        await api.Fails("POST", Path, WithDetail(Ticket(), new { lines = Array.Empty<object>() }), 400, "VALIDATION", "La compra: detalle de compra no válido.");
+        Assert.Empty(await Movements(api));
+    }
+
+    [Fact]
+    public async Task El_reintento_existing_no_reescribe_el_detalle()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var first = await api.Data("POST", Path, WithDetail(Ticket(), Detail()));
+        var retry = await api.Data("POST", Path, WithDetail(Ticket(), Detail("OTRA COSA")));
+        Assert.Equal("existing", retry.GetProperty("result").GetString());
+        var stored = Assert.Single(await Movements(api));
+        Assert.True(JsonElement.DeepEquals(stored, first.GetProperty("movement")), stored.ToString());
+        Assert.True(JsonElement.DeepEquals(stored, retry.GetProperty("movement")), retry.ToString());
+        Assert.Equal("LECHE ENTERA 1L", stored.GetProperty("purchase").GetProperty("detail").GetProperty("lines")[0].GetProperty("rawName").GetString());
+        Assert.Equal(0, stored.GetProperty("purchase").GetProperty("revision").GetInt32());
+        Assert.Equal(2L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+    }
+
+    [Fact]
+    public async Task Vincular_un_manual_guarda_el_detalle()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        await api.Data("PUT", "/api/movements/manual", new
+        {
+            id = "manual", concept = "Compra de casa", categoryId = Category, amountCents = 5251, paidDate = Date,
+            type = "gasto", status = "realizado", notes = "", createdAt = "antes", updatedAt = "antes",
+        });
+        var linked = await api.Data("POST", Path, WithDetail(Ticket(movement: "manual"), Detail()));
+        Assert.Equal("linked", linked.GetProperty("result").GetString());
+        var stored = Assert.Single(await Movements(api));
+        Assert.True(JsonElement.DeepEquals(stored, linked.GetProperty("movement")), stored.ToString());
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(Detail()), stored.GetProperty("purchase").GetProperty("detail")));
+    }
+
+    [Fact]
+    public async Task Si_falla_el_detalle_no_queda_ni_gasto_ni_compra()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        // La restricción de ensayo falla al guardar la segunda línea, después del movimiento, la compra y la primera línea.
+        await database.Execute("ALTER TABLE purchase_lines ADD CONSTRAINT fallo CHECK (raw_name <> 'PLATANO')");
+        Assert.Equal(409, (await api.Call("POST", Path, WithDetail(Ticket(), Detail()))).Status);
+        Assert.Empty(await Movements(api));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchases"));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
+        await database.Execute("ALTER TABLE purchase_lines DROP CHECK fallo");
+        Assert.Equal("created", (await api.Data("POST", Path, WithDetail(Ticket(), Detail()))).GetProperty("result").GetString());
+        Assert.Equal(2L, await database.Scalar("SELECT COUNT(*) FROM purchase_lines"));
     }
 }
