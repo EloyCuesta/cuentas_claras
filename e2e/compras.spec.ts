@@ -3,7 +3,7 @@ import { expect, test, type Page } from './test.ts'
 import { resetDatabase, signIn } from './auth.ts'
 import { categories, movement, NOW } from '../shared/testing/factories.ts'
 import { serializeBackup } from '../shared/finance/backup.ts'
-import type { FinanceData } from '../shared/finance/types.ts'
+import type { FinanceData, PurchaseLine } from '../shared/finance/types.ts'
 
 /** Compras privadas en la app real. Cada caso empieza en una base de ensayo vacía. */
 test.beforeEach(async ({ request, page }) => {
@@ -115,7 +115,9 @@ test('desde Añadir movimiento vincula el gasto manual, conserva 70 € y distin
   await scan(page, text)
   await page.getByLabel(/Ya hay gastos/).selectOption('link-manual')
   await page.getByRole('button', { name: 'Vincular sin sumar' }).click()
-  await expect(page.getByText('70,00 €', { exact: true })).toBeVisible()
+  // El Resumen también enseña 70,00 € hasta que se abre Compras: se busca en su presupuesto.
+  const budget = page.getByRole('region', { name: 'Presupuesto de compras' })
+  await expect(budget.getByText('70,00 €', { exact: true })).toBeVisible()
   await expect(page.getByText(/Ticket vinculado sin sumar/)).toBeVisible()
   expect((await accounts(page)).movements).toHaveLength(2)
   await scan(page, text)
@@ -124,7 +126,7 @@ test('desde Añadir movimiento vincula el gasto manual, conserva 70 € y distin
   await scan(page, text.replace('19:24', '20:00'))
   await page.getByLabel(/Ya hay gastos/).selectOption('new')
   await confirm(page)
-  await expect(page.getByText('120,00 €', { exact: true })).toBeVisible()
+  await expect(budget.getByText('120,00 €', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Fijar presupuesto' }).click()
   await page.getByLabel(/Presupuesto mensual para/).fill('0')
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
@@ -237,4 +239,155 @@ test('sin «Guardar los artículos» solo se guarda la cabecera', async ({ page 
   const [saved] = (await accounts(page)).movements
   expect(saved.purchase?.detail).toBeUndefined()
   await expect(page.getByRole('button', { name: /Ver artículos/ })).toHaveCount(0)
+})
+
+/** Un artículo sintético de una compra guardada, como lo devuelve GET /api/data. */
+const article = (rawName: string, quantity: number, amountCents: number | null, extra: Partial<PurchaseLine> = {}): PurchaseLine => ({
+  rawName, alias: null, quantity, unit: 'ud', content: null, unitPriceCents: null, amountCents, discountCents: 0,
+  needsReview: false, ...extra,
+})
+
+/** El segundo ticket, de otra tienda y del mes anterior, escrito a mano: leche más barata y el arroz con su formato. */
+const mercadona = movement({
+  id: 'mercadona', concept: 'Compra en Mercadona', amountCents: 599, paidDate: '2026-09-15',
+  purchase: {
+    storeName: 'Mercadona', importId: 'mercadona-septiembre', sourceFingerprint: 'cd'.repeat(32), revision: 0,
+    detail: {
+      lines: [article('LECHE SEMIDESNATADA', 6, 540), article('ARROZ REDONDO 1KG', 1, 109),
+        article('MANZANA GOLDEN', 1, null, { needsReview: true })],
+      adjustments: [{ label: 'CUPÓN DESCUENTO', amountCents: -50, needsReview: true }],
+    },
+  },
+})
+
+test('Productos: artículos del OCR real, detalle corregido, filtros, precios, cesta fija, agrupar y separar', async ({ page }) => {
+  test.setTimeout(120000)
+  await prepare(page, { categories: categories(), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  await page.getByRole('button', { name: 'Escanear ticket' }).click()
+  await page.getByTestId('ticket-input').setInputFiles('fixtures/tickets/ticket-lidl-ejemplo.png')
+  await page.getByRole('button', { name: 'Leer', exact: true }).click()
+  await expect(page.getByLabel('Total pagado')).toHaveValue('52,51', { timeout: 60000 })
+  await expect(page.getByRole('checkbox', { name: 'Guardar los artículos' })).toBeChecked()
+  await confirm(page)
+  await expect(page.getByText(/Compra registrada/)).toBeVisible()
+  const [ticket] = (await accounts(page)).movements
+  const lines = ticket.purchase!.detail!.lines
+  expect(lines).toEqual(expect.arrayContaining([
+    expect.objectContaining({ rawName: 'LECHE SEMIDESNATADA', alias: null, quantity: 6, unit: 'ud', amountCents: 570, discountCents: 0, needsReview: false }),
+    expect.objectContaining({ rawName: 'ARROZ REDONDO', alias: null, quantity: 1, unit: 'ud', amountCents: 115, discountCents: 0, needsReview: true }),
+    expect.objectContaining({ rawName: 'HUEVOS CAMPEROS L', alias: null }),
+  ]))
+  await expect(page.getByText(`${lines.length} artículos`, { exact: true })).toBeVisible()
+
+  // «Ver artículos» corrige las líneas sin tocar el gasto: el arroz ya está revisado y los huevos tienen nombre propio.
+  await page.getByRole('button', { name: /Ver artículos/ }).click()
+  const detail = page.getByRole('dialog', { name: 'Detalle de la compra' })
+  await detail.getByRole('button', { name: /^ARROZ REDONDO/ }).click()
+  await detail.getByRole('checkbox', { name: 'Revisar más tarde' }).uncheck()
+  await detail.getByRole('button', { name: /HUEVOS CAMPEROS L/ }).click()
+  await detail.getByLabel('Producto').fill('Huevos camperos')
+  await detail.getByRole('button', { name: 'Guardar artículos' }).click()
+  await expect(page.getByText('Artículos guardados')).toBeVisible()
+  await expect(detail).toBeHidden()
+  const [revised] = (await accounts(page)).movements
+  expect(revised).toMatchObject({ id: ticket.id, amountCents: 5251, paidDate: ticket.paidDate, purchase: { revision: 1 } })
+  expect(revised.purchase!.detail!.lines.find(l => l.rawName === 'HUEVOS CAMPEROS L')).toMatchObject({ alias: 'Huevos camperos' })
+  expect(revised.purchase!.detail!.lines.find(l => l.rawName === 'ARROZ REDONDO')).toMatchObject({ alias: null, needsReview: false })
+
+  // El segundo ticket, comparable, llega por PUT /api/data con datos de ensayo.
+  await prepare(page, { categories: categories(), recurring: [], movements: [revised, mercadona] })
+  await page.reload()
+  // Hay dos enlaces «Compras» (menú y selector): se usa el del selector.
+  await page.getByRole('navigation', { name: 'Compras o productos' }).getByRole('link', { name: 'Productos' }).click()
+  await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Huevos camperos', exact: true })).toBeVisible()
+
+  // Tienda y mes: el subtotal suma lo filtrado con importe y el total, lo pagado en esos tickets.
+  await page.getByLabel('Supermercado', { exact: true }).selectOption('Mercadona')
+  await page.getByLabel('Mes', { exact: true }).selectOption({ label: 'Septiembre' })
+  const totals = page.getByRole('region', { name: 'Totales de lo filtrado' })
+  await expect(totals).toContainText(/Subtotal de lo filtrado\s*6,49\s€/)
+  await expect(totals).toContainText(/Total de los tickets\s*5,99\s€/)
+  await expect(page.getByRole('region', { name: 'Huevos camperos', exact: true })).toHaveCount(0)
+  // «Por revisar» sale también en los ajustes del ticket: se busca dentro del producto.
+  const apple = page.getByRole('region', { name: 'MANZANA GOLDEN', exact: true })
+  await expect(apple.getByText('Por revisar', { exact: true })).toBeVisible()
+  await expect(apple.getByText('Sin importe', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Ajustes sin asignar a un producto' })).toContainText('CUPÓN DESCUENTO')
+  await page.getByLabel('Supermercado', { exact: true }).selectOption({ label: 'Todos' })
+  await page.getByLabel('Mes', { exact: true }).selectOption({ label: 'Octubre' })
+  await expect(totals).toContainText(/Total de los tickets\s*52,51\s€/)
+  await page.getByRole('button', { name: 'Quitar filtros' }).click()
+
+  // Comparar precios de la leche entre tiendas y meses, con la más antigua como referencia.
+  const milk = page.getByRole('region', { name: 'LECHE SEMIDESNATADA', exact: true })
+  await milk.getByText('Comparar precios').click()
+  await expect(milk).toContainText(/0,90\s€\/ud/)
+  await expect(milk).toContainText('Referencia')
+  await expect(milk).toContainText(/\+0,05\s€\/ud · \+5,6 %/)
+  await expect(milk).toContainText('Cambiar de tienda no demuestra una subida en la misma tienda.')
+
+  // La cesta fija de septiembre a precios de octubre: el arroz con formato aún es otro producto.
+  const basket = page.getByRole('region', { name: 'Cesta fija' })
+  await expect(basket).toContainText('Comparados 1 de 2 productos')
+  await expect(basket).toContainText('Sin precio en el periodo comparado: ARROZ REDONDO 1KG.')
+
+  // Agrupar los dos arroces y volver a separarlos.
+  await page.getByRole('region', { name: 'Para revisar' })
+    .getByRole('button', { name: 'Es el mismo producto: «ARROZ REDONDO» y «ARROZ REDONDO 1KG»' }).click()
+  await expect(page.getByText('Productos agrupados')).toBeVisible()
+  const rice = page.getByRole('region', { name: 'ARROZ REDONDO', exact: true })
+  await expect(rice.getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('region', { name: 'ARROZ REDONDO 1KG', exact: true })).toHaveCount(0)
+  await expect(basket).toContainText('Comparados 2 de 2 productos')
+  await expect(basket).toContainText(/\+0,36\s€ · \+5,5 %/)
+  expect((await accounts(page)).movements.find(m => m.id === 'mercadona')!.purchase)
+    .toMatchObject({ revision: 1, detail: { lines: [{ alias: null }, { rawName: 'ARROZ REDONDO 1KG', alias: 'ARROZ REDONDO' }, { alias: null }] } })
+  await rice.getByRole('button', { name: 'Separar' }).click()
+  await rice.getByRole('button', { name: 'Sí, separar' }).click()
+  await expect(page.getByText('Producto separado')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'ARROZ REDONDO 1KG', exact: true })).toBeVisible()
+  expect((await accounts(page)).movements.find(m => m.id === 'mercadona')!.purchase)
+    .toMatchObject({ revision: 2, detail: { lines: [{ alias: null }, { alias: null }, { alias: null }] } })
+  expect((await accounts(page)).movements.find(m => m.id === ticket.id)!.purchase).toMatchObject({ revision: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('sin sesión, revisar el detalle y agrupar productos dan 401 y no cambian la compra', async ({ page }) => {
+  await prepare(page, { categories: categories(), recurring: [], movements: [mercadona] })
+  await page.request.post('/api/auth/logout')
+  const line = { movementId: 'mercadona', revision: 0, position: 1 }
+  for (const [method, path, data] of [
+    ['PUT', '/api/compras/mercadona', { revision: 0, detail: mercadona.purchase!.detail }],
+    ['POST', '/api/compras/alias', { alias: 'Arroz', lines: [line] }],
+    ['GET', '/api/data', undefined],
+  ] as const) {
+    const response = await page.request.fetch(path, { method, data })
+    expect(response.status(), `${method} ${path}`).toBe(401)
+    expect((await response.json()).ok).toBe(false)
+  }
+  await signIn(page.request)
+  expect((await accounts(page)).movements).toEqual([mercadona])
+})
+
+test('restaurar una copia de antes de los artículos deja Productos vacío sin errores', async ({ page }) => {
+  await prepare(page, { categories: categories(), recurring: [], movements: [mercadona] })
+  await page.goto('/#productos')
+  await expect(page.getByRole('region', { name: 'LECHE SEMIDESNATADA', exact: true })).toBeVisible()
+  const { detail: _detail, revision: _revision, ...header } = mercadona.purchase!
+  const old = { categories: categories(), recurring: [], movements: [{ ...mercadona, purchase: header }] }
+  await page.goto('/#ajustes')
+  await page.getByTestId('restore-input').setInputFiles({
+    name: 'antes-de-productos.json', mimeType: 'application/json', buffer: Buffer.from(serializeBackup(old, NOW)),
+  })
+  const restore = page.getByRole('dialog', { name: 'Restaurar copia' })
+  await restore.getByRole('button', { name: 'Sustituir mis datos' }).click()
+  await expect(restore).toBeHidden()
+  const [restored] = (await accounts(page)).movements
+  expect(restored.purchase).toEqual({ ...header, revision: 0 })
+  await page.goto('/#productos')
+  await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible()
+  await expect(page.getByText('Todavía no hay artículos guardados')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

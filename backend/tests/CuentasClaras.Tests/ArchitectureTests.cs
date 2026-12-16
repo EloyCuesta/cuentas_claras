@@ -22,6 +22,23 @@ public sealed class ArchitectureTests
             r => Assert.Equal(RouteAccess.Public, r.Access));
     }
 
+    [Fact]
+    public void Toda_ruta_que_no_es_salud_acceso_o_despensa_exige_sesion()
+    {
+        // El host atiende solo la salud y el acceso antes que los módulos; ninguna otra ruta se salta la tabla.
+        Assert.All(ApiHost.HostRoutes, r => Assert.True(
+            r.Pattern == "/api/health" || r.Pattern.StartsWith("/api/auth/", StringComparison.Ordinal), $"Ruta de host inesperada: {r.Pattern}"));
+        var routes = ApiHost.ModuleRoutes().Registered;
+        static bool Public(string pattern) => pattern == "/api/health"
+            || pattern == "/api/auth" || pattern.StartsWith("/api/auth/", StringComparison.Ordinal)
+            || pattern == "/api/despensa" || pattern.StartsWith("/api/despensa/", StringComparison.Ordinal);
+        var privateRoutes = routes.Where(r => !Public(r.Pattern)).ToArray();
+        Assert.NotEmpty(privateRoutes);
+        Assert.All(privateRoutes, r => Assert.True(r.Access == RouteAccess.Session, $"{r.Method} {r.Pattern} debe exigir sesión"));
+        // Las de Despensa siguen públicas: lo privado no se cuela por ellas.
+        Assert.All(routes.Where(r => Public(r.Pattern)), r => Assert.Equal(RouteAccess.Public, r.Access));
+    }
+
     private static readonly Assembly[] Assemblies = [
         typeof(AccessCode).Assembly, typeof(Login).Assembly,
         typeof(InMemorySessionStore).Assembly, typeof(ApiHost).Assembly,
