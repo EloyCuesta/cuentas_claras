@@ -83,7 +83,7 @@ public sealed class MySqlHostTests
         await using (var api = await Running.Start(await ApiHost.CreateConfigured(new HostSettings(Code, Port: 0), test.Variables(),
             ["--Logging:LogLevel:Default=Critical"], log, Token)))
         {
-            Assert.Equal($"[api] Base de datos MySQL: {test.Settings.Describe()} (esquema 6)", log.ToString().Trim());
+            Assert.Equal($"[api] Base de datos MySQL: {test.Settings.Describe()} (esquema 7)", log.ToString().Trim());
             Assert.DoesNotContain(test.Settings.Password, log.ToString());
             using var health = await api.Client.GetAsync("/api/health", Token);
             Assert.Equal(HttpStatusCode.OK, health.StatusCode);

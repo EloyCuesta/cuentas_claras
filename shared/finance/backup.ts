@@ -153,15 +153,15 @@ function readDetail(raw: unknown, label: string): PurchaseDetail {
         rawName: r.string('rawName', { max: 200 }), alias: r.nullableString('alias', 200),
         quantity: r.measurement('quantity'), unit: r.oneOf('unit', ['ud', 'kg', 'g', 'l', 'ml'] as const),
         content: value.content == null ? null : r.measurement('content'),
-        unitPriceCents: r.nullableInteger('unitPriceCents', -MAX_CENTS, MAX_CENTS),
-        amountCents: r.nullableInteger('amountCents', -MAX_CENTS, MAX_CENTS),
-        discountCents: r.integer('discountCents', 0, MAX_CENTS), needsReview: r.review(),
+        unitPriceCents: r.nullableInteger('unitPriceCents', -999_999_999, 999_999_999),
+        amountCents: r.nullableInteger('amountCents', -999_999_999, 999_999_999),
+        discountCents: r.integer('discountCents', 0, 999_999_999), needsReview: r.review(),
       }
     }),
     adjustments: raw.adjustments.map((value, i) => {
       const r = new FieldReader(value, label + ' · ajuste ' + (i + 1))
       return { label: r.string('label', { max: 200 }), needsReview: r.review(),
-        amountCents: r.nullableInteger('amountCents', -MAX_CENTS, MAX_CENTS) }
+        amountCents: r.nullableInteger('amountCents', -999_999_999, 999_999_999) }
     }),
   }
 }
@@ -210,7 +210,7 @@ function readMovement(raw: unknown, label: string): Movement {
     movement.purchase = { importId, sourceFingerprint, storeName: receipt.string('storeName', { max: 200 }) }
     if (isObject(raw.purchase)) {
       if (raw.purchase.detail != null) movement.purchase.detail = readDetail(raw.purchase.detail, label)
-      if (raw.purchase.revision != null) movement.purchase.revision = receipt.integer('revision', 0, 2147483647)
+      if (raw.purchase.revision != null) movement.purchase.revision = receipt.integer('revision', 0, 4294967295)
     }
     if (movement.type !== 'gasto' || movement.status !== 'realizado' ||
         movement.recurringId || movement.occurrenceDate || movement.installmentNumber) {

@@ -15,6 +15,29 @@ public sealed class PurchaseHttpTests
         ["amountCents"] = 5251, ["paidDate"] = Date, ["categoryId"] = Category, ["movementId"] = movement, ["separate"] = separate,
     };
 
+    [Fact]
+    public async Task Revisa_solo_el_detalle_con_sesion_y_version_sin_duplicar_el_gasto()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        var ticket = Ticket();
+        var detail = new { lines = new[] { new { rawName = "Arroz", quantity = 2, unit = "g", content = 500,
+            amountCents = 450, discountCents = 50, needsReview = false } }, adjustments = Array.Empty<object>() };
+        ticket["detail"] = detail;
+        Assert.Equal(200, (await api.Call("POST", Path, ticket)).Status);
+        var original = Assert.Single(await Movements(api));
+        var url = Path + "/" + original.GetProperty("id").GetString();
+        Assert.Equal(450, original.GetProperty("purchase").GetProperty("detail").GetProperty("lines")[0].GetProperty("amountCents").GetInt32());
+        var edit = new { importId = "lectura", revision = 0, detail = new { lines = Array.Empty<object>(), adjustments = Array.Empty<object>() } };
+        Assert.Equal(401, (await api.Call("PUT", url, edit, guest: true)).Status);
+        var results = await Task.WhenAll(api.Call("PUT", url, edit), api.Call("PUT", url, edit));
+        Assert.Equal([200, 409], results.Select(r => r.Status).Order().ToArray());
+        await api.Call("POST", Path, ticket);
+        var updated = Assert.Single(await Movements(api));
+        Assert.Equal(5251, updated.GetProperty("amountCents").GetInt32());
+        Assert.Empty(updated.GetProperty("purchase").GetProperty("detail").GetProperty("lines").EnumerateArray());
+    }
+
     private static async Task<TestApi> Start(TestDatabase database)
     {
         var (opened, _) = await database.Open();
