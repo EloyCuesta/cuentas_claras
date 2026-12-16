@@ -37,7 +37,7 @@ public sealed class SaveMovement(IFinanceStore store, IUnitOfWork unitOfWork)
         await CategoryCheck.Require(store, movement.CategoryId, movement.Type, "El movimiento");
         // El formulario anterior puede omitir el vínculo. Editar conserva el que hay en el servidor.
         var purchase = (await store.GetMovement(movement.Id))?.Purchase;
-        if (movement.Purchase is not null && movement.Purchase != purchase)
+        if (movement.Purchase is not null && movement.Purchase.Header() != purchase?.Header())
             throw new AppError("CONFLICT", "El ticket de este gasto no coincide. Vuelve a cargar los movimientos.");
         if (purchase is not null && !movement.CanHavePurchase())
             throw new AppError("CONFLICT", "Un gasto con ticket debe seguir pagado y sin recurrente.");

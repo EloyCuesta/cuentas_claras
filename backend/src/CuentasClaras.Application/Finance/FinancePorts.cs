@@ -29,6 +29,7 @@ public interface IFinanceStore
     Task<IReadOnlyList<Movement>> FindPurchases(Purchase purchase);
     Task<bool> HasPaidExpense(string paidDate, long amountCents);
     Task InsertMovement(Movement movement);
+    Task UpdatePurchaseDetail(string movementId, PurchaseDetail detail, long revision);
     Task InsertPurchase(string movementId, Purchase purchase);
     /// <summary>Movimientos de un recurrente (sus vencimientos), por id.</summary>
     Task<IReadOnlyList<Movement>> MovementsOfRule(string ruleId);

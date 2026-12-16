@@ -16,7 +16,7 @@ public sealed class ArchitectureTests
     {
         var routes = ApiHost.ModuleRoutes().Registered;
         var purchases = routes.Where(r => r.Pattern.StartsWith("/api/compras", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(["/api/compras", "/api/compras/leer"], purchases.Select(r => r.Pattern).Order(StringComparer.Ordinal));
+        Assert.Equal(["/api/compras", "/api/compras/:id", "/api/compras/leer"], purchases.Select(r => r.Pattern).Order(StringComparer.Ordinal));
         Assert.All(purchases, r => Assert.Equal(RouteAccess.Session, r.Access));
         Assert.All(routes.Where(r => r.Pattern.StartsWith("/api/despensa/", StringComparison.Ordinal)),
             r => Assert.Equal(RouteAccess.Public, r.Access));

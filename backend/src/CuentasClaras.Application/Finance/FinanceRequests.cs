@@ -121,7 +121,7 @@ public static class FinanceRequests
             throw r.Fail("«separate» debe ser verdadero o falso.");
         var movementId = r.NullableString("movementId", 100);
         if (movementId is not null && IsTrue(separate)) throw r.Fail("elige entre vincular el gasto o crear otro.");
-        return new PurchaseRequest(ReadPurchase(r), r.Date("paidDate"), r.Integer("amountCents", 1, MaxCents),
+        return new PurchaseRequest(ReadPurchase(r) with { Revision = 0 }, r.Date("paidDate"), r.Integer("amountCents", 1, MaxCents),
             r.String("categoryId", 100), movementId, IsTrue(separate));
     }));
 
@@ -130,7 +130,29 @@ public static class FinanceRequests
         var importId = r.String("importId", 100);
         var fingerprint = r.String("sourceFingerprint", 64);
         if (fingerprint.Length != 64 || !fingerprint.All(char.IsAsciiHexDigitLower)) throw r.Fail("la huella del ticket no es válida.");
-        return new Purchase(importId, fingerprint, r.String("storeName", 200));
+        return new Purchase(importId, fingerprint, r.String("storeName", 200),
+            IsUndefined(r.Field("detail")) ? null : ReadDetail(r.Field("detail")),
+            r.NullableInteger("revision", 0, uint.MaxValue) ?? 0);
+    }
+
+    internal static (string ImportId, long Revision, PurchaseDetail Detail) ReadReview(JsonElement body) => Valid(Attempt(() =>
+    {
+        var r = new FieldReader(body, "La revisión");
+        return (r.String("importId", 100), r.Integer("revision", 0, uint.MaxValue - 1), ReadDetail(r.Field("detail")));
+    }));
+
+    private static PurchaseDetail ReadDetail(JsonElement raw)
+    {
+        const long limit = 999_999_999;
+        var detail = new FieldReader(raw, "El detalle del ticket");
+        var lines = detail.Rows("lines", 500).Select(r => new PurchaseLine(
+            r.String("rawName", 200), r.NullableString("alias", 200), r.Quantity("quantity"),
+            r.OneOf("unit", ["ud", "kg", "g", "l", "ml"]), IsNullish(r.Field("content")) ? null : r.Quantity("content"),
+            r.NullableInteger("unitPriceCents", -limit, limit), r.NullableInteger("amountCents", -limit, limit),
+            r.Integer("discountCents", 0, limit), r.NeedsReview())).ToArray();
+        var adjustments = detail.Rows("adjustments", 100).Select(r => new PurchaseAdjustment(
+            r.String("label", 200), r.NullableInteger("amountCents", -limit, limit), r.NeedsReview())).ToArray();
+        return new PurchaseDetail(lines, adjustments);
     }
 
     private static RecurringRule ReadRecurring(JsonElement raw, string label)
@@ -240,6 +262,28 @@ public static class FinanceRequests
         }
 
         public Exception Fail(string message) => new BackupError($"{label}: {message}");
+
+        public JsonElement Field(string key) => Get(raw, key);
+
+        public IEnumerable<FieldReader> Rows(string key, int max)
+        {
+            var value = Field(key);
+            if (!IsArray(value) || value.GetArrayLength() > max)
+                throw Fail($"«{key}» debe ser una lista de hasta {max} elementos.");
+            return value.EnumerateArray().Select((item, index) => new FieldReader(item, $"{label} · {key} nº {index + 1}"));
+        }
+
+        public bool NeedsReview() => IsTrue(Field("needsReview")) ? true : IsFalse(Field("needsReview")) ? false
+            : throw Fail("indica si hay que revisar la línea.");
+
+        public decimal Quantity(string key)
+        {
+            var value = Field(key);
+            if (!IsNumber(value) || !value.TryGetDecimal(out var number) || number is <= 0 or > 1_000_000
+                || decimal.Round(number, 6) != number)
+                throw Fail($"«{key}» debe ser positivo, hasta un millón y con seis decimales como máximo.");
+            return number;
+        }
 
         public string String(string key, int max, bool allowEmpty = false)
         {

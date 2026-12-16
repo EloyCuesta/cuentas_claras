@@ -3,6 +3,7 @@ using CuentasClaras.Application.Finance;
 using CuentasClaras.Domain.Finance;
 using CuentasClaras.Infrastructure.Common.MySql;
 using MySqlConnector;
+using System.Text.Json;
 
 namespace CuentasClaras.Infrastructure.Finance;
 
@@ -17,7 +18,7 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     private const string CategoryColumns = "id, name, type, parent_id, order_index, budget_cents";
     private const string MovementColumns =
         "id, concept, amount_cents, type, category_id, status, paid_date, due_date, notes, recurring_id, occurrence_date, installment_number, created_at, updated_at";
-    private const string ReadMovementsSql = $"SELECT {MovementColumns}, import_id, source_fingerprint, store_name " +
+    private const string ReadMovementsSql = $"SELECT {MovementColumns}, import_id, source_fingerprint, store_name, detail_json, revision " +
         "FROM movements LEFT JOIN purchases ON movement_id = id";
     private const string RuleColumns = "id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at";
 
@@ -67,7 +68,9 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         MySqlRead.NullableDate(row, "due_date"), MySqlRead.Text(row, "notes"), MySqlRead.NullableText(row, "recurring_id"),
         MySqlRead.NullableDate(row, "occurrence_date"), (int?)MySqlRead.NullableInteger(row, "installment_number"),
         MySqlRead.Text(row, "created_at"), MySqlRead.Text(row, "updated_at"), MySqlRead.NullableText(row, "import_id") is { } import
-            ? new Purchase(import, MySqlRead.Text(row, "source_fingerprint"), MySqlRead.Text(row, "store_name")) : null);
+            ? new Purchase(import, MySqlRead.Text(row, "source_fingerprint"), MySqlRead.Text(row, "store_name"),
+                MySqlRead.NullableText(row, "detail_json") is { } json ? JsonSerializer.Deserialize<PurchaseDetail>(json) : null,
+                MySqlRead.Integer(row, "revision")) : null);
 
     private static object?[] CategoryValues(Category category) =>
         [category.Id, category.Name, category.Type, category.ParentId, category.Order, category.BudgetCents];
@@ -198,8 +201,13 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     public Task InsertMovement(Movement movement) => database.Run(InsertMovementSql, MovementValues(movement));
 
     public Task InsertPurchase(string movementId, Purchase purchase) => database.Run(
-        "INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name) VALUES (?, ?, ?, ?)",
-        [movementId, purchase.ImportId, purchase.SourceFingerprint, purchase.StoreName]);
+        "INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name, detail_json, revision) VALUES (?, ?, ?, ?, ?, ?)",
+        [movementId, purchase.ImportId, purchase.SourceFingerprint, purchase.StoreName,
+            purchase.Detail is null ? null : JsonSerializer.Serialize(purchase.Detail), purchase.Revision]);
+
+    public Task UpdatePurchaseDetail(string movementId, PurchaseDetail detail, long revision) => database.Run(
+        "UPDATE purchases SET detail_json = ?, revision = ? WHERE movement_id = ?",
+        [JsonSerializer.Serialize(detail), revision, movementId]);
 
     public Task UpsertMovement(Movement movement) => TranslatingOccurrences(async () =>
     {

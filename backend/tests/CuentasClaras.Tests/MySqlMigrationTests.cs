@@ -28,9 +28,9 @@ public sealed class MySqlMigrationTests
     [Fact]
     public void Incrusta_los_archivos_publicados_sin_cambios_y_la_primera_migracion_es_la_5()
     {
-        Assert.Equal([(5, "esquema inicial", "005-esquema-inicial.sql"), (6, "compras", "006-compras.sql")],
+        Assert.Equal([(5, "esquema inicial", "005-esquema-inicial.sql"), (6, "compras", "006-compras.sql"), (7, "detalle compras", "007-detalle-compras.sql")],
             MySqlMigrations.All.Select(migration => (migration.Version, migration.Name, migration.File)));
-        Assert.Equal(6, MySqlMigrations.LatestVersion);
+        Assert.Equal(7, MySqlMigrations.LatestVersion);
         // Las mismas huellas que server/common/mysql/migrations.test.ts (texto con saltos \n): un cambio va en una migración nueva.
         var hashes = MySqlMigrations.EmbeddedFiles().ToDictionary(file => file,
             file => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(MySqlMigrations.ReadEmbedded(file)))));
@@ -38,6 +38,7 @@ public sealed class MySqlMigrationTests
         {
             ["migrations/005-esquema-inicial.sql"] = "7d1782a5b37cf15a2ebb34b83a34558bb6ef24616bd2b30591f0c9c326fe6af0",
             ["migrations/006-compras.sql"] = "882b49270e011d3fd8bfd082587954ec0a3153848dfbf6c8cb464b9f27e69785",
+            ["migrations/007-detalle-compras.sql"] = "dcc5c655e2c6f2b9d9fb02d4f9e4e61672e09bb5e87f278c4442d1ca99311c8b",
             ["schema_migrations.sql"] = "3bcc3de7446105d332753e7131fadfa91827e3c5fd76d8117378196daca38d84",
         }, hashes);
         // Y son los del repositorio, no los de una compilación anterior.
@@ -84,16 +85,30 @@ public sealed class MySqlMigrationTests
     {
         await using var test = await TestDatabase.Create();
         var (_, version) = await test.Open();
-        Assert.Equal(6, version);
+        Assert.Equal(7, version);
         Assert.Equal(AllTables, await test.Tables());
         Assert.Equal((long)DefaultCategories.All.Count, await test.Scalar("SELECT COUNT(*) FROM categories"));
         Assert.Equal([(5, "esquema inicial", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z"),
-            (6, "compras", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z")], await History(test));
+            (6, "compras", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z"),
+            (7, "detalle compras", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z")], await History(test));
         Assert.Equal(["finance", "tickets"], await test.Query("SELECT name FROM app_locks ORDER BY name", reader => reader.GetString(0)));
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]
-    public async Task De_5_a_6_se_conservan_los_datos_y_no_se_convierten_tickets_compartidos_en_gastos()
+    public async Task De_6_a_7_conserva_la_compra_sin_inventar_lineas()
+    {
+        await using var test = await TestDatabase.Create();
+        var (old, version) = await test.Open(migrations: [.. MySqlMigrations.All.Take(2)]);
+        Assert.Equal(6, version);
+        await test.Execute("INSERT INTO movements VALUES ('m', 'Tienda', 100, 'gasto', 'g-ocio', 'realizado', '2026-01-01', NULL, '', NULL, NULL, NULL, 'a', 'b')");
+        await test.Execute("INSERT INTO purchases VALUES ('m', 'ticket', REPEAT('a',64), 'Tienda')");
+        await old.DisposeAsync();
+        Assert.Equal(7, (await test.Open()).SchemaVersion);
+        Assert.Equal(1L, await test.Scalar("SELECT COUNT(*) FROM purchases WHERE import_id='ticket' AND detail_json IS NULL AND revision=0"));
+    }
+
+    [Fact, Trait("Categoria", TestDatabase.Category)]
+    public async Task De_5_a_7_se_conservan_los_datos_y_no_se_convierten_tickets_compartidos_en_gastos()
     {
         await using var test = await TestDatabase.Create();
         var (old, version) = await test.Open(migrations: [MySqlMigrations.All[0]]);
@@ -104,7 +119,7 @@ public sealed class MySqlMigrationTests
         var before = await Snapshot(test, original);
         await old.DisposeAsync();
 
-        Assert.Equal(6, (await test.Open()).SchemaVersion);
+        Assert.Equal(7, (await test.Open()).SchemaVersion);
         var after = await Snapshot(test, original);
         Assert.Equal(before.History, after.History.Take(1));
         Assert.Equal(before.Rows, after.Rows);
@@ -127,7 +142,7 @@ public sealed class MySqlMigrationTests
         {
             var clock = new FixedClock(1_793_822_400_000 + reopen);
             var (database, version) = await test.Open(clock);
-            Assert.Equal(6, version);
+            Assert.Equal(7, version);
             var after = await Snapshot(test);
             Assert.Equal(before.History, after.History);
             Assert.Equal(before.Rows, after.Rows);
@@ -152,9 +167,9 @@ public sealed class MySqlMigrationTests
     {
         await using var test = await TestDatabase.Create();
         var opened = await Task.WhenAll(test.Open(), test.Open());
-        Assert.Equal([6, 6], opened.Select(result => result.SchemaVersion));
+        Assert.Equal([7, 7], opened.Select(result => result.SchemaVersion));
         Assert.Equal((long)DefaultCategories.All.Count, await test.Scalar("SELECT COUNT(*) FROM categories"));
-        Assert.Equal(2L, await test.Scalar("SELECT COUNT(*) FROM schema_migrations"));
+        Assert.Equal(3L, await test.Scalar("SELECT COUNT(*) FROM schema_migrations"));
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]
@@ -169,7 +184,7 @@ public sealed class MySqlMigrationTests
         Assert.False(opening.IsCompleted);
         Assert.Empty(await test.Tables());
         await MySqlCommands.Query(express, null, "SELECT RELEASE_LOCK(?)", [key], reader => reader.GetValue(0), TestContext.Current.CancellationToken);
-        Assert.Equal(6, (await opening).SchemaVersion);
+        Assert.Equal(7, (await opening).SchemaVersion);
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]

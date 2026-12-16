@@ -166,6 +166,8 @@ public sealed class MySqlSchemaTests
         var first = new string('a', 64);
         var second = new string('b', 64);
         await database.Run(sql, ["a", "lectura", first, "Tienda"], Token);
+        Assert.Equal(3819, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(
+            "UPDATE purchases SET detail_json = 'roto' WHERE movement_id = 'a'", [], Token))).Number);
         foreach (var (id, import, source) in new[] { ("a", "otra", second), ("b", "lectura", second), ("b", "otra", first) })
             Assert.Equal(1062, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(sql, [id, import, source, "Otra"], Token))).Number);
         foreach (var (import, source, store) in new[] { ("", second, "Otra"), ("otra", "ab", "Otra"), ("otra", second, "") })

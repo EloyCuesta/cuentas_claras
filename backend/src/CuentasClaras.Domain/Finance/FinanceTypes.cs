@@ -1,7 +1,16 @@
 namespace CuentasClaras.Domain.Finance;
 
 /// <summary>Identidad del ticket privado. Solo el movimiento aporta importe, fecha y categoría.</summary>
-public sealed record Purchase(string ImportId, string SourceFingerprint, string StoreName);
+public sealed record Purchase(string ImportId, string SourceFingerprint, string StoreName,
+    PurchaseDetail? Detail = null, long Revision = 0)
+{
+    public Purchase Header() => this with { Detail = null };
+}
+
+public sealed record PurchaseDetail(IReadOnlyList<PurchaseLine> Lines, IReadOnlyList<PurchaseAdjustment> Adjustments);
+public sealed record PurchaseLine(string RawName, string? Alias, decimal Quantity, string Unit, decimal? Content,
+    long? UnitPriceCents, long? AmountCents, long DiscountCents, bool NeedsReview);
+public sealed record PurchaseAdjustment(string Label, long? AmountCents, bool NeedsReview);
 
 /// <summary>
 /// Un movimiento (shared/finance/types.ts): importe positivo en céntimos, tipo «ingreso» o «gasto» y estado «pendiente»

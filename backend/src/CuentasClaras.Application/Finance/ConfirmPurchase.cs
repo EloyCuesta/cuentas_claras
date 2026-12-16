@@ -21,6 +21,19 @@ public sealed class ConfirmPurchase(IFinanceStore store, IClock clock, IIdGenera
         return unitOfWork.Run(() => Confirm(request), LockName.Finance);
     }
 
+    public Task<MovementView> Review(string movementId, JsonElement body)
+    {
+        var (importId, revision, detail) = FinanceRequests.ReadReview(body);
+        return unitOfWork.Run(async () =>
+        {
+            var movement = await store.GetMovement(movementId);
+            if (movement?.Purchase is not { } purchase || purchase.ImportId != importId || purchase.Revision != revision)
+                throw new AppError("CONFLICT", "El ticket ha cambiado o ya no existe. Vuelve a cargar las compras.");
+            await store.UpdatePurchaseDetail(movementId, detail, revision + 1);
+            return MovementView.From(movement with { Purchase = purchase with { Detail = detail, Revision = revision + 1 } });
+        }, LockName.Finance);
+    }
+
     private async Task<PurchaseResult> Confirm(PurchaseRequest request)
     {
         var purchase = request.Purchase;

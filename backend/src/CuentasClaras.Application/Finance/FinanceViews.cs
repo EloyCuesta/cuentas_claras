@@ -11,7 +11,9 @@ public sealed record CategoryView(string Id, string Name, string Type, string? P
 }
 
 /// <summary>El vínculo privado del ticket confirmado. No contiene imágenes ni apunta al catálogo compartido.</summary>
-public sealed record PurchaseView(string ImportId, string SourceFingerprint, string StoreName);
+public sealed record PurchaseView(string ImportId, string SourceFingerprint, string StoreName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PurchaseDetail? Detail,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] long Revision);
 
 /// <summary>Un movimiento como lo devuelve la API. Sin ticket conserva el formato anterior.</summary>
 public sealed record MovementView(
@@ -23,7 +25,7 @@ public sealed record MovementView(
         movement.Id, movement.Concept, movement.AmountCents, movement.Type, movement.CategoryId, movement.Status,
         movement.PaidDate, movement.DueDate, movement.Notes, movement.RecurringId, movement.OccurrenceDate,
         movement.InstallmentNumber, movement.CreatedAt, movement.UpdatedAt, movement.Purchase is { } p
-            ? new PurchaseView(p.ImportId, p.SourceFingerprint, p.StoreName) : null);
+            ? new PurchaseView(p.ImportId, p.SourceFingerprint, p.StoreName, p.Detail, p.Revision) : null);
 }
 
 /// <summary>Un recurrente como lo devuelve la API, con sus fechas excluidas.</summary>

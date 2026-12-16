@@ -88,11 +88,11 @@ public sealed class MySqlHostTests
             using var health = await api.Client.GetAsync("/api/health", Token);
             Assert.Equal(HttpStatusCode.OK, health.StatusCode);
             Assert.Equal("no-store", health.Headers.CacheControl?.ToString());
-            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":6}}", await health.Content.ReadAsStringAsync(Token));
+            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":7}}", await health.Content.ReadAsStringAsync(Token));
             // La versión se lee en cada petición, no se recuerda la del arranque.
             await MySqlCommands.Execute(await test.Connect(), null,
-                "INSERT INTO schema_migrations (version, name, started_at, applied_at) VALUES (7, 'sintetica', 'x', 'x')", [], Token);
-            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":7}}",
+                "INSERT INTO schema_migrations (version, name, started_at, applied_at) VALUES (8, 'sintetica', 'x', 'x')", [], Token);
+            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":8}}",
                 await (await api.Client.GetAsync("/api/health", Token)).Content.ReadAsStringAsync(Token));
             // El acceso sigue igual con almacenamiento.
             using var login = await api.Client.PostAsync("/api/auth/login",

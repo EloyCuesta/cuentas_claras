@@ -33,6 +33,9 @@ public static class FinanceRoutes
         routes.Map("POST", "/api/import", RouteAccess.Session, async request =>
             await ApiResponse.Data(request.Http, await useCases.ImportBrowserData.Handle(request.Body), 201));
 
+        routes.Map("PUT", "/api/compras/:id", RouteAccess.Session, async request =>
+            await ApiResponse.Data(request.Http, await useCases.ConfirmPurchase.Review(request.Param("id"), request.Body)));
+
         routes.Map("POST", "/api/compras", RouteAccess.Session, async request =>
             await ApiResponse.Data(request.Http, await useCases.ConfirmPurchase.Handle(request.Body)));
 
