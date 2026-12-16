@@ -1,22 +1,23 @@
 # Base de datos
 
-Una base de datos MySQL de este equipo: `cuentas_claras`, en MySQL Server 8.4 (se administra con MySQL Workbench). La base tiene que existir con su usuario (README, «Preparar MySQL»); la aplicación crea sus tablas. Al arrancar, `openDatabase` (server/common/mysql/MysqlDatabase.ts):
+La aplicación usa MySQL local. La base y su usuario deben existir antes de arrancar (README, «Preparar MySQL»). El backend .NET crea las tablas y al arrancar
 - lee la conexión de `CUENTAS_DB_*` (`backend/src/CuentasClaras.Infrastructure/Common/MySql/MySqlSettings.cs`) y comprueba que MySQL responde;
 - fija la sesión de cada conexión: utf8mb4 con `utf8mb4_0900_bin`, el modo estricto y REPEATABLE READ;
 - aplica las migraciones pendientes de `database/mysql/` (`backend/src/CuentasClaras.Infrastructure/Common/MySql/MySqlMigrations.cs`).
 
-Nunca borra ni sobrescribe datos al abrir. Si MySQL no responde, rechaza el usuario o la base no existe, el servidor no arranca y explica qué revisar. Ningún test ni ningún agente toca `cuentas_claras`: las pruebas usan bases `cuentas_test_*` y `cuentas_claras_e2e`.
+Nunca borra ni sobrescribe datos al abrir. Si MySQL no responde, rechaza el usuario o la base no existe, el servidor no arranca y explica qué revisar. Ningún test ni ningún agente toca `cuentas_claras`: las pruebas usan bases `cuentas_test_*`.
 
 Antes de MySQL los datos estaban en un archivo SQLite, server/data/cuentas.db. Su esquema (migraciones 001 a 005) y el importador que pasaba una copia a MySQL se retiraron en RET-04 (están en la etiqueta git express-final); la copia que había solo tenía pruebas (DATA-02).
 
 ## Tablas
 
-Doce tablas de la aplicación y dos técnicas. Cada tabla de la aplicación tiene un módulo dueño: solo su adaptador MySQL la lee o la escribe.
+Trece tablas de la aplicación y dos técnicas. Cada módulo accede a sus tablas mediante su adaptador MySQL.
 
 | Tabla | Módulo | Contenido |
 | --- | --- | --- |
 | `categories` | finance | Categorías y subcategorías (`parent_id`, un solo nivel). El presupuesto mensual es una columna (`budget_cents`). |
 | `movements` | finance | Ingresos y gastos, realizados o pendientes. Incluye los vencimientos de los recurrentes (`recurring_id`, `occurrence_date`) y el número de cuota. |
+| `purchases` | finance | Un vínculo privado por gasto. `movement_id` es clave primaria y foránea a `movements` con borrado en cascada. `import_id` y `source_fingerprint` son únicos por separado. Solo añade la tienda (`store_name`), sin repetir fecha, importe ni categoría y sin referencias a la Despensa. |
 | `recurring_rules` | finance | Pagos y cobros recurrentes. Las financiaciones son recurrentes con un número de cuotas (`installments`). |
 | `recurring_excluded_dates` | finance | Vencimientos eliminados que no deben volver a crearse. |
 | `meta` | finance | Datos auxiliares: fecha de la última copia y de la importación desde el navegador. |
@@ -52,7 +53,8 @@ Están en `database/mysql/migrations/`, como archivos `.sql` que aplica igual el
 
 | Versión | Archivo | Qué hace |
 | --- | --- | --- |
-| 5 | `database/mysql/migrations/005-esquema-inicial.sql` | El esquema final de SQLite tras sus migraciones 001 a 005, con las mismas columnas en el mismo orden, sus claves, CHECK e índices, más `app_locks`. Empieza en 5 para que `/api/health` siga diciendo 5. Las categorías iniciales las siembra el servidor solo en una base nueva, nunca al importar. |
+| 5 | `database/mysql/migrations/005-esquema-inicial.sql` | El esquema final de SQLite tras sus migraciones 001 a 005, con las mismas columnas en el mismo orden, sus claves, CHECK e índices, más `app_locks`. Las categorías iniciales las siembra el servidor solo en una base nueva, nunca al importar. |
+| 6 | `database/mysql/migrations/006-compras.sql` | Crea `purchases` vacía. Conserva movimientos y tickets anteriores. |
 
 Reglas:
 - **Una migración publicada no se edita**: los cambios van en una migración nueva. `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` guarda la huella de cada archivo y falla si cambia.
@@ -60,7 +62,7 @@ Reglas:
 
 ### Cómo añadir una
 
-1. `database/mysql/migrations/006-<que-hace>.sql`, con un comentario que explique qué cambia y por qué no se pierde nada, y el formato de `database/mysql/AGENTS.md` (una sentencia por «;» al final de línea, sin `DELIMITER`).
+1. Sigue la [guía de migraciones](../database/mysql/AGENTS.md) para el nombre y el formato del nuevo archivo.
 2. Una prueba en `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` que parta de una base de la versión anterior con datos y compruebe que no se pierde nada, y las restricciones nuevas en `backend/tests/CuentasClaras.Tests/MySqlSchemaTests.cs`.
-3. Actualiza el adaptador MySQL del módulo dueño, esta página y el AGENTS.md del módulo. Si cambia una tabla que importa el importador, también el importador.
+3. Actualiza el adaptador MySQL del módulo dueño, esta página y el AGENTS.md del módulo.
 4. Cuando se publique, añade su huella al test de las migraciones publicadas.

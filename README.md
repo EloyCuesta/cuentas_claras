@@ -4,6 +4,7 @@ Aplicación web para apuntar ingresos, gastos y próximos pagos, y responder de 
 
 - ¿Cuánto dinero he ingresado y gastado este mes?
 - ¿En qué se me va el dinero?
+- ¿Cuánto me queda de Alimentación después de la compra?
 - ¿Qué pagos tengo pendientes?
 - ¿Cuánto me quedará después de pagar los gastos previstos?
 - ¿Cómo va el año, mes a mes y por categoría?
@@ -49,7 +50,7 @@ npm run preview      # en otra: la web en http://localhost:4173 (también envía
 
 **Resumen** empieza en Mes. Después recuerda en este navegador si elegiste Mes o Año. Desde Año puedes abrir cualquier mes y volver con «Año» al mismo punto.
 
-**En el móvil**, la barra de abajo tiene Resumen, Movimientos, Recurrentes, Despensa y Ajustes; los presupuestos se abren desde su bloque del Resumen. Si hay pagos o cobros vencidos, un aviso arriba del Resumen lleva a ellos.
+**En el móvil**, la barra de abajo tiene Resumen, Movimientos, Recurrentes, Compras y Ajustes. Los presupuestos se abren desde su bloque del Resumen. Si hay pagos o cobros vencidos, un aviso arriba del Resumen lleva a ellos.
 
 **Datos de ejemplo**: la app empieza vacía. Si quieres verla con datos, ve a *Ajustes › Restaurar una copia…* y elige `ejemplo/copia-de-ejemplo.json` (un mes de octubre de 2026 con nómina, alquiler, un préstamo a 48 cuotas, recibos y presupuestos). En *Resumen › Año* se ve el año completo, con noviembre y diciembre previstos a partir de los recurrentes.
 
@@ -137,8 +138,8 @@ Las cuentas solo se ven con un código que pones tú. Sin él, cualquiera de cas
 
 Cómo funciona:
 
-- **Invitado** (sin código): ve y edita la Despensa (personas, productos, tickets, presupuesto y lista de la compra). No ve el resumen, los movimientos, los recurrentes, los presupuestos ni los ajustes. Un enlace como `#resumen` también lleva a la Despensa.
-- **Con el código** («Tengo el código»): toda la aplicación, con la Despensa en el menú.
+- **Invitado** (sin código): ve y edita la Despensa (personas, productos, tickets, presupuesto y lista de la compra). No ve Compras, el resumen, los movimientos, los recurrentes, los presupuestos ni los ajustes. Un enlace como `#resumen` también lleva a la Despensa.
+- **Con el código** («Tengo el código») puedes abrir Compras y, desde allí, la Despensa compartida.
 - La protección está en el **servidor**: cualquier petición a una ruta financiera sin sesión responde `401`, aunque alguien la escriba a mano. Ocultar botones no bastaría, porque Vite reenvía `/api` al servidor.
 - Al acertar el código, el servidor da una **sesión de 12 horas** en una cookie `HttpOnly` (el JavaScript de la página no la puede leer). Sobrevive a recargar la página. El código no se guarda en el navegador.
 - **Cerrar sesión** está en *Ajustes › Sesión*. También se pierde al **reiniciar el servidor** (las sesiones viven en memoria): hay que volver a escribir el código.
@@ -158,6 +159,21 @@ Cómo funciona:
 Al guardar, el formulario se cierra en cuanto el servidor lo confirma.
 
 **Marcar pagado** (o cobrado) un pendiente se puede deshacer desde el aviso: vuelve a estar pendiente, con su fecha prevista y su importe de antes.
+
+## Compras
+
+1. Entra con tu código y abre **Compras → Escanear ticket**. También puedes pulsar «Escanear ticket» al añadir un gasto nuevo.
+2. Elige la foto, las capturas o el texto del ticket. La lectura se hace en este equipo. Antes de confirmar puedes cancelar sin apuntar nada.
+3. Revisa la tienda, la fecha de pago, el **total pagado** después de cupones y descuentos y la categoría. Si falta el importe, escríbelo. Si aparece una duda, corrígelo o confirma que lo has comprobado. Puedes abrir «Revisar detalle del ticket» aunque solo se haya leído la cabecera.
+4. Pulsa **Confirmar compra**. Todo el ticket, incluidos limpieza e higiene, queda en un solo gasto. Se propone Supermercado si conservas esa subcategoría inicial, incluso si la has renombrado. También puedes elegir otra categoría.
+
+**Si ya lo apuntaste a mano**, elige el gasto de la misma fecha e importe y pulsa «Vincular sin sumar». Se conserva su categoría. Si son dos pagos distintos, elige «Es otra compra distinta». Al volver a leer el mismo archivo puedes ver la compra ya registrada.
+
+**Cuánto te queda.** Compras abre el mes de pago y muestra el presupuesto de la categoría principal. Con 300 € en Alimentación, 160 € pagados en Supermercado y 40 € en Comidas fuera, un ticket de 52,51 € deja **47,49 €**. Los 252,51 € pagados incluyen los gastos a mano. Los pendientes se muestran aparte. Si aún no tienes límite, verás cuánto llevas y podrás pulsar «Fijar presupuesto».
+
+En «Historial de compras» puedes editar el gasto. Si lo borras también se elimina el vínculo con el ticket. La copia JSON de Ajustes conserva estos vínculos y te avisa antes de restaurar una copia a la que le falte alguno.
+
+**Privacidad.** Compras descarta las imágenes y el detalle de productos. Si quieres consultar la lista o seguir las existencias, abre «Despensa compartida» junto al historial. Se conservan el enlace `#despensa`, los productos y los tickets anteriores. Guardar o borrar un ticket allí no modifica las cuentas.
 
 ## Despensa
 
@@ -270,6 +286,6 @@ Cómo está hecha por dentro, cómo se prueba y por qué es así:
 - Los tickets:
   - Las capturas nítidas de la app se leen bien; una foto movida, arrugada o con poca luz puede dejar importes ilegibles o dudosos, que la revisión marca. Conviene mirar siempre que «Cuadra con el total».
   - La lectura está afinada para Lidl. En otras tiendas se leen con reglas generales, sin el formato concreto de cada una.
-  - Una compra solo «cuenta» si se guarda su ticket o se pulsa «Lo he comprado»: lo comprado sin apuntar hará que la app avise antes de tiempo (con «Queda» se corrige).
-  - Los tickets y su historial son parte de la Despensa: los ve y los cambia cualquiera de casa, también sin el código, y no aparecen en las cuentas ni en las copias.
+  - El ritmo de la Despensa se actualiza al guardar allí el ticket o al pulsar «Lo he comprado». Una compra apuntada solo en las cuentas no actualiza el ritmo.
+  - Los tickets guardados en la Despensa y su historial están a la vista de cualquiera de casa y quedan fuera de la copia JSON de finanzas.
 - La app va por HTTP en la red de casa: el código y los datos no viajan cifrados. No la expongas a Internet.

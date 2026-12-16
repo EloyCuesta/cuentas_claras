@@ -28,7 +28,7 @@ La ruta la atiende ApiRouter (`backend/src/CuentasClaras.Api/Composition/ApiRout
 
 ## Reglas que no se rompen
 - Nunca devuelve servidores, nombres de bases ni datos.
-- `schemaVersion` es la última migración aplicada según `schema_migrations` (la 5 hoy), nunca una versión inventada: sin almacenamiento responde 500.
+- `schemaVersion` es la última migración aplicada según `schema_migrations`, nunca una versión inventada: sin almacenamiento responde 500.
 
 ## Datos
 Solo lee `schema_migrations`.

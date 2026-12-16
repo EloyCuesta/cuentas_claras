@@ -8,7 +8,7 @@ Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los 
 
 - **Una persona y su casa** (decisión). Una instalación en un ordenador de casa, usada desde ese ordenador y desde los móviles por la wifi. Un solo código de acceso para las cuentas; sin usuarios ni permisos por persona.
 - **Las cuentas** responden de un vistazo: cuánto entra y sale este mes, en qué se va, qué pagos quedan, cuánto quedará después de lo previsto y cómo va el año (hecho).
-- **Compras** (decisión). Al volver del supermercado quiero confirmar el ticket completo con mi código y ver al momento cuánto me queda de Alimentación. [El registro de Compras](docs/compras.md#trabajo-consecutivo) distingue lo decidido de lo ya comprobado.
+- **Compras** (hecho). Con el código puedes confirmar el total del ticket y ver cuánto queda de Alimentación en el mes de pago. El [recorrido probado](docs/compras.md#comprobaciones-y-registro) incluye compras a mano y con ticket.
 - **La despensa** la usa cualquiera de casa, sin el código: qué hay, qué se está acabando (con los tickets), el repaso de la semana y la lista de la compra para WhatsApp (hecho).
 - **Fácil y rápida en el móvil** (decisión, medida en UX-00 a UX-07 de [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)): apuntar un gasto con una categoría habitual en 3 toques más el importe y el concepto, + / − del producto a la vista, y nada de esperas innecesarias.
 
@@ -17,7 +17,7 @@ Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los 
 1. Apuntar un gasto o un ingreso, y marcar pagado un pendiente (con «Deshacer»).
 2. Ver el mes y el año: lo real frente a lo previsto, por categoría, con presupuestos.
 3. Recurrentes: sus vencimientos aparecen solos, sin duplicarse.
-4. Con sesión, confirmar el total pagado o vincular el ticket a un gasto ya apuntado, sin exigir el detalle de los productos (decisión).
+4. Con sesión, confirmar el total pagado o vincular el ticket a un gasto ya apuntado, sin exigir el detalle de los productos (hecho).
 5. En la Despensa compartida, seguir productos con los tickets, hacer el repaso de la semana y preparar la lista de la compra.
 6. Copias: descargar y restaurar las finanzas (JSON) y la copia completa de MySQL.
 
@@ -33,7 +33,7 @@ La regla canónica está en el enlace; aquí solo se resume.
 | Un vencimiento no existe dos veces, aunque se abran varias pestañas o móviles | hecho | `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
 | + y − suman sobre el valor del servidor; editar un producto cambiado por otro da conflicto, no lo pisa | hecho | `backend/src/CuentasClaras.Application/Pantry/AGENTS.md` |
 | Un ticket de la Despensa no se guarda dos veces, y guardarlo es todo o nada | hecho | `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` |
-| Un único gasto por ticket confirmado. Supermercado y Comidas fuera consumen el mismo presupuesto de Alimentación en el mes de pago, también al apuntar gastos a mano | decisión | [Compras](docs/compras.md#criterios-para-implementar) |
+| Un único gasto por ticket confirmado. Supermercado y Comidas fuera consumen el mismo presupuesto de Alimentación en el mes de pago, también al apuntar gastos a mano | hecho | [Compras](docs/compras.md#criterios-para-implementar) |
 | Ninguna cifra de un ticket mal leída sin marcar. El total nunca decide el importe de una línea | hecho en el banco sintético (0 mal sin marcar, `tools/banco-tickets/despues.md`); con tickets reales, hipótesis | `shared/AGENTS.md` y `tools/banco-tickets/AGENTS.md` |
 | OCR en el propio equipo; las imágenes no se guardan y nada sale a Internet | hecho | `docs/decisiones.md` («Tickets con OCR local») |
 | Sin el código no se ve nada financiero (la protección está en el servidor) | hecho | `backend/src/CuentasClaras.Application/Auth/AGENTS.md` |
@@ -57,10 +57,10 @@ Decisiones escritas en el [README](README.md) («Límites de esta versión») y 
 - **Tickets reales.** La lectura está medida con tickets sintéticos con el formato de Lidl Plus y con una captura real; la fila «real-N» del banco falta (PERSONA, en [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)). Hasta medirla no se sabe si con tickets reales también queda 0 mal sin marcar, ni si las dos relecturas de la banda podrían votar solas (`docs/decisiones.md`, FIX-02).
 - **Otras tiendas.** La lectura está afinada para Lidl; que las demás se lean «con reglas generales» de forma útil no está medido.
 - **Datos antiguos del navegador.** Retirar la migración desde IndexedDB depende de que ningún navegador de casa conserve datos sin pasar (`docs/decisiones.md`, «Pendiente»).
-- **El backend .NET con MySQL 8.0.36.** El uso diario ya va en .NET (CUT-FINAL, 15 de diciembre de 2026), pero las suites se pasaron en MySQL 8.4.13 de ensayo y no se han repetido en la 8.0.36 de la persona (`docs/migration/STATUS.md`).
+- **Propuestas para Compras.** Queda por validar si ayudan las comparaciones de precios por unidad, el análisis por productos, las previsiones de compra o los recorridos para otros sectores. No forman parte del [alcance aprobado](docs/compras.md#criterios-para-implementar).
 
 ## Decisiones pendientes de la persona
 
-- **Qué versión de MySQL se da por buena.** El README pide MySQL Server 8.4; STATUS registra que su instalación es la 8.0.36 y que las suites no se han repetido en ella.
+- **Qué versión de MySQL se da por buena.** El README pide 8.4. El [corte](docs/migration/STATUS.md) se ensayó en 8.4.13 y [Compras](docs/compras.md#comprobaciones-y-registro) en una instancia aislada 8.0.36. La instalación de uso diario quedó al margen de las pruebas.
 - **Retirar la migración de los datos del navegador** (un PR aparte, cuando se confirme la hipótesis de arriba).
 - **Líneas transcritas de tickets reales en las pruebas**: se quedan como están o se sustituyen por inventadas sin debilitar el lector (`docs/decisiones.md`, «Pendiente»).

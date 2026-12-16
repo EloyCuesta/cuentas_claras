@@ -21,7 +21,7 @@ El código, la cookie, la caducidad y el bloqueo están en [el módulo Auth](src
 
 `src/CuentasClaras.Api/Program.cs` lee la configuración del entorno y, solo si el arranque lo pide con `--env-file-if-exists=.env` (los scripts `*:dotnet` de `../package.json`), también del archivo, con `src/CuentasClaras.Api/Composition/EnvFile.cs`: el formato del `--env-file` de Node y el entorno por delante, como Express.
 
-Cada módulo registra sus rutas en una ApiRouteTable (`src/CuentasClaras.Api/Common/ApiRoutes.cs`) desde `Api/<Módulo>/`, con sus casos de uso ya compuestos; Composition (MapModules) los construye en el orden en que los montaba Express: despensa y tickets (públicos), después finanzas (con sesión). Acceso y salud los atiende ApiRouter directamente.
+Cada módulo registra sus rutas en una ApiRouteTable (`src/CuentasClaras.Api/Common/ApiRoutes.cs`) desde `Api/<Módulo>/`, con sus casos de uso ya compuestos; Composition (MapModules) los construye por módulo. El acceso se declara por ruta, también dentro de Tickets. Acceso y salud los atiende ApiRouter directamente.
 
 ## Casos de uso y rutas
 
@@ -31,11 +31,11 @@ Cada módulo tiene su AGENTS.md junto a sus casos de uso, en `src/CuentasClaras.
 | --- | --- | --- |
 | Auth | /api/auth/login, /api/auth/me, /api/auth/logout y la sesión de las financieras | [Auth](src/CuentasClaras.Application/Auth/AGENTS.md) |
 | Health | /api/health | [Health](src/CuentasClaras.Application/Health/AGENTS.md) |
-| Finance | /api/data, /api/import, /api/movements, /api/categories, /api/recurring, /api/occurrences, /api/meta y /api/summary | [Finance](src/CuentasClaras.Application/Finance/AGENTS.md) |
+| Finance | /api/compras, /api/data, /api/import, /api/movements, /api/categories, /api/recurring, /api/occurrences, /api/meta y /api/summary | [Finance](src/CuentasClaras.Application/Finance/AGENTS.md) |
 | Pantry | /api/despensa/personas, productos, comprado, revisiones, presupuesto, repaso y actividad | [Pantry](src/CuentasClaras.Application/Pantry/AGENTS.md) |
-| Tickets | /api/despensa/tickets | [Tickets](src/CuentasClaras.Application/Tickets/AGENTS.md) |
+| Tickets | /api/despensa/tickets (públicas) y /api/compras/leer (sesión) | [Tickets](src/CuentasClaras.Application/Tickets/AGENTS.md) |
 
-Una ruta de `/api` desconocida pide sesión (401 sin ella, 404 con ella). `tests/CuentasClaras.Tests/HttpContractTests.cs` comprueba que .NET atiende exactamente los 39 pares de Express (más las dos consultas de resumen) y que cada uno tiene un paso 2xx en los contratos.
+Una ruta de `/api` desconocida pide sesión (401 sin ella, 404 con ella). `tests/CuentasClaras.Tests/HttpContractTests.cs` comprueba los 39 pares heredados de Express con sus pasos 2xx. Las dos consultas de resumen y las dos rutas de Compras tienen pruebas HTTP propias.
 
 ## Puertos
 

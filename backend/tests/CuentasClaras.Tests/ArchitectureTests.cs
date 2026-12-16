@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Xml.Linq;
+using CuentasClaras.Api.Common;
 using CuentasClaras.Api.Composition;
 using CuentasClaras.Application.Auth;
 using CuentasClaras.Domain.Auth;
@@ -10,6 +11,17 @@ namespace CuentasClaras.Tests;
 /// <summary>Impide invertir capas o mezclar módulos, incluso mediante nombres cualificados o genéricos.</summary>
 public sealed class ArchitectureTests
 {
+    [Fact]
+    public void La_lectura_y_el_registro_de_Compras_son_privados_y_la_despensa_sigue_siendo_publica()
+    {
+        var routes = ApiHost.ModuleRoutes().Registered;
+        var purchases = routes.Where(r => r.Pattern.StartsWith("/api/compras", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(["/api/compras", "/api/compras/leer"], purchases.Select(r => r.Pattern).Order(StringComparer.Ordinal));
+        Assert.All(purchases, r => Assert.Equal(RouteAccess.Session, r.Access));
+        Assert.All(routes.Where(r => r.Pattern.StartsWith("/api/despensa/", StringComparison.Ordinal)),
+            r => Assert.Equal(RouteAccess.Public, r.Access));
+    }
+
     private static readonly Assembly[] Assemblies = [
         typeof(AccessCode).Assembly, typeof(Login).Assembly,
         typeof(InMemorySessionStore).Assembly, typeof(ApiHost).Assembly,

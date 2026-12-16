@@ -6,7 +6,7 @@
 Lee un ticket (captura, foto o texto pegado) con OCR en este equipo, propone qué producto es cada línea y si ya estaba guardado, y lo guarda una vez revisado. Además aprende lo que es cada nombre en cada tienda y da a la despensa el historial de compras para el ritmo.
 
 ## Acceso
-Público, como la despensa (`RouteAccess.Public`): lo usa cualquiera de casa. No guarda imágenes ni toca las finanzas.
+Las rutas de Despensa son públicas. La vista previa de Compras exige `RouteAccess.Session`. Ninguna lectura guarda imágenes ni escribe en las cuentas.
 
 ## API pública
 | Capa | Carpeta | Qué hay |
@@ -17,10 +17,11 @@ Público, como la despensa (`RouteAccess.Public`): lo usa cualquiera de casa. No
 | Api | `backend/src/CuentasClaras.Api/Tickets/` | TicketRoutes |
 
 ## Casos de uso y rutas
-Todas bajo /api/despensa.
+Las rutas que empiezan por /tickets o /actividad llevan el prefijo /api/despensa.
 
 | Ruta | Caso de uso | Cuerpo → respuesta | Errores |
 | --- | --- | --- | --- |
+| POST /api/compras/leer | ReadTicket.Preview | Misma entrada que la lectura compartida → borrador con `ticket`, `sourceFingerprint`, `importId`, `suggestions` vacío y ambos indicadores de duplicado a null. Acepta una cabecera sin productos y no consulta la Despensa. | 401 sin sesión · 400 entrada inválida o fallo de OCR |
 | POST /tickets/leer | ReadTicket; la petición la valida TicketReadRequest y los duplicados los busca TicketDuplicates | `{ imagenes }`, `{ franjas }` o `{ texto }`, y `{ hoy }` → el borrador (no guarda nada) | 400: sin imágenes, demasiadas, no PNG/JPEG, demasiado grandes, franjas desordenadas, texto vacío, OCR fallido o «ningún producto» |
 | POST /tickets | SaveTicket | TicketSaveInput → 201 `{ ticket, items }` | 400 (decisiones, productos que no existen) · 409 ya guardado o posible duplicado sin confirmar |
 | GET /tickets | TicketQueries (ListTickets) | → los últimos 100 (resumen) | — |
@@ -47,7 +48,7 @@ La actividad (GET /actividad) es de Pantry: la sirve PantryActivityQueries con l
 - Un producto nuevo por nombre y persona, aunque venga en varias líneas.
 - El total del ticket nunca decide un importe.
 - El OCR es local y nada sale a Internet. Las imágenes no se guardan.
-- Límites: el cuerpo de `/tickets/leer` hasta 30 MiB (descomprimido); cada imagen hasta 8 MB, 20 MB en total, 6 imágenes o 24 franjas, y el texto hasta 20 000 caracteres. Cada imagen, hasta 8000 px de ancho, 40 000 de alto y 40 millones de píxeles, y 4096 de alto por franja (TicketReadRequest); el decodificador PNG del worker los vuelve a aplicar.
+- Límites: el cuerpo de cada ruta de lectura hasta 30 MiB (descomprimido); cada imagen hasta 8 MB, 20 MB en total, 6 imágenes o 24 franjas, y el texto hasta 20 000 caracteres. Cada imagen, hasta 8000 px de ancho, 40 000 de alto y 40 millones de píxeles, y 4096 de alto por franja (TicketReadRequest); el decodificador PNG del worker los vuelve a aplicar.
 - Domain.Tickets no usa Domain.Pantry, y sus reglas no leen el reloj ni el azar (ArchitectureTests).
 
 ## Datos
@@ -58,7 +59,7 @@ La actividad (GET /actividad) es de Pantry: la sirve PantryActivityQueries con l
 Son de `database/mysql/migrations/005-esquema-inicial.sql`: ver `docs/base-de-datos.md`. Ajustes, avisos y evidencia van en `MEDIUMTEXT` con el JSON tal cual, y se devuelven tal cual, también los que guardó Express.
 
 ## Pruebas
-- `backend/tests/CuentasClaras.Tests/TicketReadHttpTests.cs` (MySql): la lectura con un lector falso, el primer paso de `fixtures/migration/http-tickets.json` exacto, los límites de imágenes y franjas, y los duplicados por origen, por contenido y posibles. En el mismo archivo, OcrWorkerTests (categoría Ocr): el worker real con las dos imágenes de `fixtures/tickets/`; necesita Node y node_modules.
+- `backend/tests/CuentasClaras.Tests/TicketReadHttpTests.cs` (MySql): la vista previa privada sin productos, la lectura con un lector falso, el primer paso de `fixtures/migration/http-tickets.json` exacto, los límites de imágenes y franjas, y los duplicados por origen, por contenido y posibles. En el mismo archivo, OcrWorkerTests (categoría Ocr): el worker real con las dos imágenes de `fixtures/tickets/`; necesita Node y node_modules.
 - `backend/tests/CuentasClaras.Tests/TicketSaveHttpTests.cs` (MySql): guardar (productos nuevos, lo aprendido, precio y cantidad, decisiones, líneas dudosas, huellas golden), un fallo real de MySQL en la segunda línea que no deja nada, dos guardados iguales a la vez (201 y 409, también sin productos que bloquear), un ticket y un + a la vez, y cambiar una línea y borrar tickets.
 - `backend/tests/CuentasClaras.Tests/TicketRulesCorpusTests.cs`: las reglas de Domain dan exactamente `fixtures/migration/rules-tickets.json` (545 casos, con las tres huellas golden). `backend/tests/CuentasClaras.Tests/TicketReadCorpusTests.cs`: `fixtures/migration/rules-ticket-read.json`.
 - `fixtures/migration/http-tickets.json`, en HttpContractTests; y en el navegador, `e2e/tickets.spec.ts`, con el OCR real.

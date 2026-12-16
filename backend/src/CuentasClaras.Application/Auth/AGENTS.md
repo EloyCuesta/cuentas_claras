@@ -6,7 +6,7 @@
 Las cuentas solo se ven con un código que pone el dueño en `CUENTAS_CODIGO`. Quien lo escribe abre una sesión de 12 horas en ese navegador; sin el código, solo se usa la Despensa. Tras 5 códigos incorrectos desde un mismo dispositivo, los intentos se bloquean 15 minutos.
 
 ## Acceso
-Sus rutas son públicas: hay que poder entrar sin sesión. Lo que protege las finanzas es la comprobación del router: una ruta registrada con `RouteAccess.Session` (todas las de Finance) da 401 sin sesión antes de mirar nada más, y una ruta de `/api` desconocida pide sesión antes de decir que no existe (401 sin ella, 404 con ella), como el requireAdmin de Express.
+Las rutas de acceso son públicas. Tras validar el cuerpo JSON, ApiRouter exige `RouteAccess.Session` para todas las rutas de Finance y para la vista previa de Compras en Tickets. Sin sesión devuelve 401 antes de ejecutar el caso de uso. Una ruta desconocida de `/api` también pide sesión (401 sin ella, 404 con ella).
 
 ## API pública
 El módulo está repartido por capas, cada una en su proyecto:

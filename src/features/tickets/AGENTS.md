@@ -1,6 +1,6 @@
 # Feature tickets — Tickets de la compra
 
-> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/` y `shared/tickets/`. Lo usan: la feature pantry, que abre estos diálogos desde la Despensa y les da las acciones (TicketActions). En el servidor es el módulo tickets (server/modules/tickets/).
+> Lee antes la guía raíz y `src/AGENTS.md`. Usa `src/api/`, `src/ui/` y `shared/tickets/`. La Despensa y Compras abren el escáner con [contratos distintos](../../../backend/src/CuentasClaras.Application/Tickets/AGENTS.md#casos-de-uso-y-rutas).
 
 ## Qué ve la persona
 «Escanear ticket» en la Despensa abre «Escanear un ticket», y la pantalla se piensa primero para el móvil.
@@ -35,9 +35,9 @@ Leyendo: el paso y los segundos («Uniendo 3 capturas», «Leyendo el ticket… 
 | ticketImageAnalysis | `ticketImageAnalysis.ts` | El cálculo, en funciones puras sobre píxeles en gris: tono y recorte del papel, altura de las letras, pantalla o foto, bandas fijas, solape (de grueso a fino) y orden de las capturas | `ticketImageAnalysis.test.ts` |
 
 ## Estado y datos
-- Esta feature no hace peticiones ni guarda estado global: los diálogos reciben `actions: TicketActions` (`ticketActions.ts`).
+- Los diálogos reciben las acciones y no hacen peticiones propias. La Despensa aporta `TicketActions` (`ticketActions.ts`).
 - Las implementa PantryProvider (feature pantry), porque guardar, cambiar o borrar un ticket cambia productos, compras y tickets a la vez. Las peticiones (/api/despensa/tickets/leer, /tickets, /tickets/:id y /tickets/:id/lineas/:lineId) están en el `api.ts` de pantry.
-- La dependencia va en un solo sentido: pantry → tickets.
+- En Compras, Finance solo aporta `readTicket` y `renderPurchase` al escáner. Al terminar la lectura, el formulario privado recibe el borrador, las imágenes temporales y una función para volver a leer. Nunca se llama a `saveTicket` desde este recorrido. La dependencia va de Finance y Pantry hacia Tickets.
 - `index.ts` exporta TicketScanDialog y TicketDetailDialog con `lazyComponent` (UX-06): se descargan al abrirlos por primera vez, con su lectura, el análisis de imágenes y la revisión.
 
 ## Textos y accesibilidad
@@ -68,7 +68,7 @@ Los e2e usan estos nombres y atributos; no los cambies sin cambiar el test:
 - Cualquier edición de una línea la deja sin confirmar; las acciones («Usar…», «Confirmar», «Dejar pendiente») dicen ellas mismas cómo queda.
 - Las líneas con el mismo nombre normalizado van al mismo producto: si se asocian a productos distintos, no se puede guardar.
 - La imagen que se compara es la original; al servidor va una copia preparada, en franjas de como mucho 4096 px de alto. Las capturas que se solapan se unen en una: el `imageIndex` de una franja es el de la imagen unida, no el de la captura elegida.
-- La escala sale de la altura de las mayúsculas medida en la imagen (`TARGET_TEXT_HEIGHT`, elegida con el banco de `tools/banco-tickets/`): con letras más grandes Tesseract pierde la columna de importes. Cambiar la preparación cambia la huella de origen (los bytes de las franjas): un ticket ya guardado vuelve a salir como posible duplicado, no como repetido (server/modules/tickets/tickets.test.ts).
+- La escala sale de la altura de las mayúsculas medida en la imagen (`TARGET_TEXT_HEIGHT`, elegida con el banco de `tools/banco-tickets/`): con letras más grandes Tesseract pierde la columna de importes. Cambiar la preparación puede cambiar la huella calculada con los bytes de las franjas. Revisa tanto la detección de duplicados en Despensa como el [contrato privado de Compras](../../../backend/src/CuentasClaras.Application/Finance/AGENTS.md#reglas-que-no-se-rompen).
 - El recorte a mano en porcentajes ya no se ofrece: lo sustituye el recorte automático al papel. La opción `crop` de TicketImageOptions sigue existiendo (y validándose) para quien la use.
 - Las franjas pueden ser PNG (pantalla) o JPEG (fotos). Para enseñarlas, cada una lleva la URL local de su Blob (ShownSegment), no la imagen en base64 (hasta 8 MB por tarjeta). Las URL de las franjas y de las imágenes elegidas se liberan al quitar una imagen, al volver a leer y al cerrar.
 - El análisis de solapes (con dos imágenes o más) va en un Web Worker (`ticketPlan.worker.ts`, que Vite empaqueta como módulo: `worker.format` en `vite.config.ts`). Si el navegador no puede crearlo, el mismo cálculo va en el hilo principal. Lo que calcula queda en la caché de la ventana (createTicketImageCache): «Leer» lo reutiliza y girar una imagen solo vuelve a preparar esa.
@@ -79,6 +79,6 @@ Los e2e usan estos nombres y atributos; no los cambies sin cambiar el test:
 - Los productos se pliegan solo cuando no queda ninguna línea dudosa y no hay ningún editor abierto en la lista; añadir un producto los despliega.
 
 ## Si cambias esta pantalla
-- Textos o `data-testid`: `e2e/tickets.spec.ts`.
+- Textos o `data-testid` del escáner compartido por los dos recorridos se comprueban en `e2e/tickets.spec.ts` y `e2e/compras.spec.ts`.
 - Lo que se envía al guardar: la validación del servidor (`shared/tickets/ticketValidation.ts`) y `backend/src/CuentasClaras.Application/Tickets/`.
 - Las acciones: `TicketActions` y su implementación en `src/features/pantry/PantryProvider.tsx`.

@@ -1,7 +1,7 @@
 # Cuentas claras — Guía para agentes
 
 ## Qué es
-Una app web para una sola persona: ingresos, gastos y próximos pagos, y la despensa de casa (productos por persona, tickets leídos con OCR local, ritmo de compra, repaso de la semana y lista de la compra). Se usa en local y desde el móvil por la red de casa, y tiene que ser fácil de usar. Lo que hace, para personas, está en `README.md`.
+Una app web de cuentas personales y despensa compartida. Con sesión permite registrar ingresos, gastos y próximos pagos y confirmar tickets en Compras para ver el presupuesto del mes. Sin código se puede usar la Despensa de casa, sus productos, tickets, repaso y lista. El OCR es local. Se usa desde el ordenador o el móvil por la red de casa. Los recorridos están en `README.md`.
 
 ## Antes de tocar nada
 1. Este archivo.
@@ -53,9 +53,9 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 | `database/mysql/` o `backend/src/CuentasClaras.Infrastructure/Common/MySql/` | `database/mysql/AGENTS.md`, `docs/base-de-datos.md` y `docs/migration/DATA.md` |
 | `shared/` | `shared/AGENTS.md`: el cambio afecta a la web y al servidor |
 | `src/features/auth/` | su AGENTS.md y `src/AGENTS.md` |
-| `src/features/finance/` | su AGENTS.md, `src/AGENTS.md` y `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
+| `src/features/finance/` | su AGENTS.md, `src/AGENTS.md` y `backend/src/CuentasClaras.Application/Finance/AGENTS.md`. Para Compras, también el de `src/features/tickets/` |
 | `src/features/pantry/` | su AGENTS.md, el de `src/features/tickets/` (abre sus diálogos) y `backend/src/CuentasClaras.Application/Pantry/AGENTS.md` |
-| `src/features/tickets/` | su AGENTS.md, el de `src/features/pantry/` (implementa TicketActions) y `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` |
+| `src/features/tickets/` | su AGENTS.md, el de `src/features/pantry/` (acciones compartidas), el de `src/features/finance/` (lectura privada) y `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` |
 | `src/ui/`, `src/api/` o la raíz de `src/` | `src/AGENTS.md` y `docs/frontend.md` |
 | `src/styles.css` | `docs/frontend.md` (estilos) y `docs/convenciones.md` (CSS) |
 | `e2e/` o `playwright.dotnet.config.ts` | `e2e/AGENTS.md` y `docs/pruebas.md` |
