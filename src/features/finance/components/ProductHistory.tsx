@@ -1,3 +1,4 @@
+import { PriceComparison } from './PriceComparison.tsx'
 import { useState } from 'react'
 import { formatDate } from '#shared/common/dates.ts'
 import { formatEuros } from '#shared/common/money.ts'
@@ -39,6 +40,7 @@ export function ProductHistory({ products, onEdit }: { products: boolean; onEdit
       </div>
       <p className="muted small">Artículos con importe, sin ajustes generales. Total de tickets completos · {formatEuros(selected.reduce((s, t) => s + t.movement.amountCents, 0))}</p>
     </div>
+    {products && <PriceComparison tickets={selected} />}
     {!selected.length && <p>Sin tickets para esta selección.</p>}
     {products && !rows.length && <p>Sin artículos. Añade el detalle desde Compras.</p>}
     {selected.map(({ movement, purchase, date, rows }) => <article key={movement.id} className="sheet stack stack--tight">

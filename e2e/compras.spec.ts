@@ -100,7 +100,9 @@ test('ticket de 52,51 € con OCR real, de 300 € quedan 47,49 € sin publicar
   await expect(budget).toContainText('252,51 € de 300,00 €')
   await expect(budget).toContainText('Quedan 47,49 €')
   await expect(budget).toContainText('10,00 € pendientes')
-  expect((await accounts(page)).movements).toHaveLength(4)
+  const saved = (await accounts(page)).movements
+  expect(saved).toHaveLength(4)
+  expect(saved.find(m => m.purchase)?.purchase?.detail?.lines.length).toBeGreaterThan(0)
   for (const resource of ['tickets', 'productos']) {
     expect((await (await page.request.get('/api/despensa/' + resource)).json()).data).toEqual([])
   }
@@ -115,9 +117,11 @@ test('desde Añadir movimiento vincula el gasto manual, conserva 70 € y distin
   await scan(page, text)
   await page.getByLabel(/Ya hay gastos/).selectOption('link-manual')
   await page.getByRole('button', { name: 'Vincular sin sumar' }).click()
-  await expect(page.getByText('70,00 €', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Presupuesto de compras' }).getByText('70,00 €', { exact: true })).toBeVisible()
   await expect(page.getByText(/Ticket vinculado sin sumar/)).toBeVisible()
-  expect((await accounts(page)).movements).toHaveLength(2)
+  const linked = (await accounts(page)).movements
+  expect(linked).toHaveLength(2)
+  expect(linked.find(m => m.id === 'manual')?.purchase?.detail?.lines[0].quantity).toBe(1)
   await scan(page, text)
   await expect(page.getByText(/Este ticket ya está apuntado/)).toBeVisible()
   await page.getByRole('button', { name: 'Ver compra' }).click()
@@ -188,4 +192,45 @@ test('un total dudoso exige comprobarlo y sin Supermercado se elige la categorí
   await confirm(page)
   await expect(page.getByText(/Compra registrada/)).toBeVisible()
   expect((await accounts(page)).movements).toMatchObject([{ amountCents: 5000, categoryId: outside }])
+})
+
+test('Productos compara formatos y conserva filtros y alias privados al revisar', async ({ page }) => {
+  const cola = { rawName: 'Coca-Cola Original 1,5 l', alias: null, quantity: 2, content: 1.5,
+    unit: 'l' as const, amountCents: 450, discountCents: 0, unitPriceCents: 225, needsReview: false }
+  const jan = movement({ id: 'enero', paidDate: '2026-01-03', amountCents: 450,
+    purchase: { importId: 'uno', sourceFingerprint: 'ab'.repeat(32), storeName: 'Lidl',
+      detail: { lines: [cola], adjustments: [] } } })
+  const mar = movement({ id: 'marzo', paidDate: '2026-03-08', amountCents: 340,
+    purchase: { importId: 'dos', sourceFingerprint: 'cd'.repeat(32), storeName: 'Barrio',
+      detail: { lines: [{ ...cola, rawName: 'Refresco', amountCents: 340, content: 2, quantity: 1, unitPriceCents: 340 }], adjustments: [] } } })
+  await prepare(page, { categories: categories(), movements: [jan, mar], recurring: [] })
+  await page.goto('/#compras')
+  await page.getByRole('link', { name: 'Productos' }).click()
+  const history = page.getByRole('region', { name: 'Consulta de tickets' })
+  const compare = page.getByRole('region', { name: 'Comparar precios' })
+  await expect(compare).toContainText('0 de 1')
+  async function alias(value: string) {
+    await history.getByRole('article').filter({ hasText: 'Barrio' }).getByText('Editar artículos').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('summary').first().click()
+    await dialog.getByLabel('Alias privado').fill(value)
+    await dialog.getByText('Guardar detalle').click()
+    await expect(dialog).toBeHidden()
+  }
+  await alias('Coca-Cola Original')
+  await expect(compare).toContainText('1,50 €/l')
+  await expect(compare).toContainText('1,70 €/l (+0,20 € +13,3 %)')
+  await expect(compare).toContainText('1,10 €')
+  await history.getByLabel('Producto', { exact: true }).selectOption('coca cola original')
+  await history.getByLabel('Supermercado').selectOption('barrio')
+  await history.getByLabel('Mes de pago').selectOption('03')
+  await history.getByLabel('Año de pago').selectOption('2026')
+  await page.getByText('Volver a Compras').click()
+  await expect(history.getByRole('article')).toHaveCount(1)
+  await expect(history).toContainText('Subtotal filtrado · 3,40 €')
+  await page.getByRole('link', { name: 'Productos' }).click()
+  await alias('Coca-Cola Zero')
+  await expect(compare).toContainText('0 de 1')
+  expect((await accounts(page)).movements.find(m => m.id === 'marzo')?.amountCents).toBe(340)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
