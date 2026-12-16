@@ -262,6 +262,12 @@ Lo contrario también se cuida:
 
 **Respuesta al pulsar «Tinta».** Antes, `brightness(.86)` volvía de golpe y dependía del color: no hacía nada sobre negro, apagaba las acciones claras del modo oscuro y le quitaba la sombra al botón flotante. Además, la escala .988 no se notaba en los botones pequeños y el resaltado de pasar por encima se quedaba pegado en el móvil. Ahora el fondo se tiñe hacia el color del texto y vuelve con una transición que se puede interrumpir. El «ocupado» de la acción principal es su ojal girando, así el botón no se ensancha. Se descartaron mover solo el ojal sin escala (B) y cambiar solo el color (C, poco físico en un toque rápido).
 
+## De Compras (16 de diciembre de 2026)
+
+**Confirmar el gasto sin llevar el inventario.** La persona quiere saber cuánto le queda de Alimentación al volver del súper. Decide imputar el ticket entero, también limpieza e higiene, por el total pagado tras promociones y cupones. Revisar productos es opcional. El total confirmado fija el gasto y nunca se usa para reconstruir una línea dudosa.
+
+**Dos recorridos con distinto acceso.** Cualquiera de casa puede seguir usando la Despensa y sus tickets. Para que eso no exponga las cuentas, solo con sesión se puede ver el efecto de la compra y decidir si crear un gasto o vincular uno existente. Escanear en Compras no publica el ticket. Movimientos ya reúne el gasto manual y el pagado en las subcategorías de Alimentación. Es la fuente del presupuesto, independiente de la estimación de la Despensa. El [plan de Compras](compras.md) recoge los casos de aceptación y su estado.
+
 ## Pendiente
 
 **Retirar la migración de los datos del navegador** (IndexedDB → la base de datos del servidor), en un PR aparte, cuando se confirme que ningún navegador (el móvil, por ejemplo) tiene datos antiguos sin pasar. Se ganaría:

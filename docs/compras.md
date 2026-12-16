@@ -6,7 +6,7 @@ Quiero confirmar el ticket, dejar apuntado el gasto una sola vez y saber cuánto
 
 **Decisiones de producto.** Se imputa todo el ticket del supermercado, incluidos limpieza e higiene, a un único gasto. Supermercado y Comidas fuera consumen el mismo presupuesto mensual de Alimentación. Se cuentan también las compras apuntadas a mano.
 
-**Punto de partida.** El ticket se guarda en la despensa compartida. Su estimación mensual se calcula a partir de productos y frecuencias. El escáner actual puede conservar líneas dudosas y rechaza una lectura sin productos. La integración con Movimientos cambia el alcance inicial de [Producto](../PRODUCTO.md). El registro de tareas indica qué se ha comprobado.
+**Punto de partida en `69a5c76`.** Solo la Despensa compartida guardaba tickets. Su estimación mensual se calculaba a partir de productos y frecuencias. El escáner permitía conservar líneas dudosas y rechazaba una lectura sin productos. La integración con Movimientos amplía el alcance de [Producto](../PRODUCTO.md). El registro de tareas indica qué se ha comprobado.
 
 ## Prompt para una sesión de Codex o Claude
 
@@ -38,7 +38,7 @@ Los estados son pendiente, en curso, implementado, verificado o bloqueado. Una t
 
 | Tarea | Depende de | Resultado comprobable | Estado |
 | --- | --- | --- | --- |
-| COM-01 · Directrices | — | Revisar las decisiones de producto, identificar las reglas que cambian y documentar el límite entre invitado y sesión. | Pendiente |
+| COM-01 · Directrices | — | Revisar las decisiones de producto, identificar las reglas que cambian y documentar el límite entre invitado y sesión. | Verificado |
 | COM-02 · Contrato y datos | COM-01 | Definir y probar cómo se vinculan compra y movimiento, quién puede verlos y qué ocurre al editar, borrar o restaurar. Si cambia MySQL, añadir una migración compatible. | Pendiente |
 | COM-03 · Registro privado | COM-02 | Al confirmar, crear el gasto pagado o vincular uno existente. Probar reintentos, concurrencia, conflictos y fallo parcial. | Pendiente |
 | COM-04 · Lectura rápida | COM-03 | Proponer tienda, fecha e importe con corrección manual. Permitir confirmar el total sin clasificar productos. Conservar la revisión detallada opcional. | Pendiente |
@@ -67,3 +67,9 @@ Los estados son pendiente, en curso, implementado, verificado o bloqueado. Una t
 Seguir [las pruebas del proyecto](pruebas.md) y [las convenciones](convenciones.md). Ejecutar `npm run check`, compilación web, pruebas .NET y navegador con MySQL de ensayo. Usar únicamente datos sintéticos y bases `cuentas_test_*`. Mantener la cobertura de arquitectura, acceso, OCR y flujos existentes. Actualizar las guías locales, sus enlaces y las reglas de Claude que correspondan. Conservar los archivos CLAUDE.md que remiten a AGENTS.md.
 
 Registrar aquí la fecha, la tarea, los cambios y la evidencia al avanzar. Marcar como verificado solo lo probado. Las comparaciones de precios por unidad, el análisis por productos, las previsiones y la ampliación a otros tipos de comercio quedan como propuestas para validar tras este recorrido.
+
+### 16 de diciembre de 2026 · COM-01
+
+En `69a5c76` pasó `npm run check` con 1.380 pruebas en 45 archivos y el aviso previo de React en TicketScanDialog. El responsable de directrices contrastó la [decisión](decisiones.md#de-compras-16-de-diciembre-de-2026) con ApiRouter, ReadTicket, DefaultCategories y FinanceSummaries.BudgetLines. La categoría principal ya suma lo pagado en sus subcategorías y separa lo pendiente. [Producto](../PRODUCTO.md) admite el gasto por ticket solo con confirmación privada. La [guía raíz](../AGENTS.md) y la regla de rutas de Claude conservan el acceso compartido sin efectos financieros.
+
+Pasaron las 18 pruebas de `tests/docs.test.ts` y `tests/architecture.test.ts` tras los cambios de guías. COM-02 puede definir el vínculo privado y su comportamiento al editar, borrar y restaurar.

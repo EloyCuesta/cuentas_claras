@@ -11,7 +11,7 @@ Una app web para una sola persona: ingresos, gastos y próximos pagos, y la desp
 5. `npm run check`, para saber de qué estado partes.
 
 ## De Despensa a Compras
-Para este cambio sigue el [plan y el prompt de Compras](docs/compras.md). El responsable de directrices mantiene las guías y el integrador de Compras implementa con la sesión principal. Ambos perfiles existen en Claude y Codex. El plan distingue el objetivo de lo que ya se puede usar.
+Para este cambio sigue el [plan de Compras](docs/compras.md). Autoriza los textos, la navegación y los contratos privados necesarios para registrar la compra con sesión. Conserva los enlaces y contratos públicos existentes. El responsable de directrices mantiene las guías y el integrador de Compras implementa con la sesión principal. Ambos perfiles existen en Claude y Codex.
 
 ## Migración a ASP.NET Core y MySQL
 La app usa .NET sobre MySQL. Express, el importador y el esquema SQLite se quitaron en RET-04; la vuelta atrás es la etiqueta git express-final. Para el contexto y la verificación del corte, lee [la entrada de migración](docs/migration/README.md) y [STATUS.md](docs/migration/STATUS.md), y después arquitectura, datos y módulos según la tarea. Elige la primera tarea pendiente con dependencias verificadas y contrasta siempre el diseño con el código de esta rama. Registra resultados reales y validaciones pendientes; no confundas el destino propuesto con una implementación disponible. Las reglas actuales de este archivo siguen vigentes.
@@ -64,7 +64,7 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 
 ## Reglas que no se rompen
 - **Mismo comportamiento.** Mismas rutas, métodos, cuerpos, respuestas y códigos HTTP. El sobre es siempre `{ ok, data }` / `{ ok: false, error: { code, message } }`, con los mensajes en español (`docs/api.md`).
-- **Acceso.** Salud, acceso, despensa y tickets son públicos; lo financiero pide sesión (RouteAccess.Session).
+- **Acceso.** Salud, acceso, Despensa y sus tickets compartidos son públicos. Lo financiero exige `RouteAccess.Session`, incluida la vista previa de Compras. Las rutas públicas nunca revelan vínculos privados ni cambian movimientos.
   - Cookie HttpOnly `cc_sesion`, con sesiones en memoria de 12 h.
   - 5 fallos desde una IP bloquean 15 minutos, y el proxy solo es de confianza desde loopback.
   - Sin un `CUENTAS_CODIGO` válido, el servidor no arranca.
