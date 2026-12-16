@@ -190,7 +190,6 @@ public sealed class MovementHttpTests
         var stored = new { categories, movements = new[] { new Dictionary<string, object?>(movement) { ["purchase"] = storedPurchase } }, old.recurring };
         Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(stored), await api.Data("GET", "/api/data")));
         await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
-        Assert.Empty((await api.Data("GET", "/api/despensa/tickets")).EnumerateArray());
 
         // Cambiar importe, fecha o categoría cambia la compra a través de su movimiento, aun sin enviar el vínculo.
         var edited = Movement("m", amountCents: 5000, paidDate: "2026-09-11", categoryId: "g-ocio");

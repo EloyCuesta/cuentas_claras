@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using CuentasClaras.Application.Tickets;
 using CuentasClaras.Domain.Common;
 using CuentasClaras.Domain.Tickets;
 using static CuentasClaras.Tests.CorpusJson;
@@ -23,18 +22,14 @@ internal static partial class TicketRulesCorpus
         ["formatEuros"] = input => String(Money.FormatEuros(Long(input, "cents"), TextOrNull(input, "sign") == "always")),
         ["isValidISODate"] = input => JsonValue.Create(Get(input, "value") is { ValueKind: JsonValueKind.String } value && IsoDates.IsValid(Text(value))),
         ["toISODate"] = input => String(IsoDates.ToIsoDate((int)Long(input, "year"), (int)Long(input, "month"), (int)Long(input, "day"))),
+        // JavaScript: toLocaleLowerCase('es'), lo que porta JsCase (TicketParser pone así el nombre de la tienda)
+        ["toLocaleLowerCaseEach"] = input => Strings(Items(input, "texts").Select(text => JsCase.ToLower(Text(text)))),
         // shared/tickets/ticketText.ts
         ["nameKey"] = input => String(TicketText.NameKey(Text(input, "text"))),
         ["nameKeyEach"] = input => Strings(Items(input, "texts").Select(text => TicketText.NameKey(Text(text)))),
         ["similarity"] = input => Number(TicketText.Similarity(Text(input, "a"), Text(input, "b"))),
-        ["prettyName"] = input => String(TicketText.PrettyName(Text(input, "raw"))),
-        ["prettyNameEach"] = input => Strings(Items(input, "texts").Select(text => TicketText.PrettyName(Text(text)))),
-        ["guessFrequency"] = input => String(TicketText.GuessFrequency(Text(input, "raw"))),
         // shared/tickets/ticketArithmetic.ts
         ["roundRatio"] = input => Number(TicketArithmetic.RoundRatio(Double(input, "numerator"), Double(input, "denominator"))),
-        ["calculatedAmount"] = input => Number(TicketArithmetic.CalculatedAmount(ReadSaveLine(Get(input, "line")))),
-        ["lineProblems"] = input => Strings(TicketArithmetic.LineProblems(ReadSaveLine(Get(input, "line")))),
-        ["canApplyLine"] = input => JsonValue.Create(TicketArithmetic.CanApplyLine(ReadSaveLine(Get(input, "line")))),
         // shared/tickets/ticketEvidence.ts
         ["singleDigitEdit"] = input => String(TicketEvidenceRules.SingleDigitEdit(Text(input, "read"), Text(input, "expected"))),
         ["singleEditVariants"] = input => Strings(TicketEvidenceRules.SingleEditVariants(Text(input, "digits"))),
@@ -57,27 +52,7 @@ internal static partial class TicketRulesCorpus
             BoolOrNull(Get(input, "options"), "incomplete") == true)),
         ["endsProducts"] = input => JsonValue.Create(TicketParser.EndsProducts(Text(input, "text"))),
         ["checkLabels"] = _ => Object([.. TicketParser.CheckLabels.Select(label => (label.Key, (object?)label.Value))]),
-        // shared/tickets/ticketMatch.ts: el Map, como lista de pares en su orden
-        ["suggestForTicket"] = input => Array(TicketMatcher.SuggestForTicket(
-            [.. Items(input, "lines").Select(line => new SuggestionLine(Text(line, "key"), Text(line, "rawName")))],
-            [.. Items(input, "aliases").Select(alias => new AliasRecord(Text(alias, "key"), TextOrNull(alias, "itemId")))],
-            [.. Items(input, "items").Select(item => new CatalogItem(Text(item, "id"), Text(item, "name")))])
-            .Select(entry => Array([String(entry.Key), Json(entry.Value)]))),
-        // shared/tickets/ticketValidation.ts, en Application.Tickets
-        ["validateTicketSave"] = input => Json(TicketRequests.ValidateTicketSave(BodyOf(input)), Json),
-        ["validateLineUpdate"] = input => Json(TicketRequests.ValidateLineUpdate(BodyOf(input)), update => Object(("itemId", update.ItemId))),
-        // server/modules/tickets/domain/ticketPurchase.ts
-        ["priceFromLines"] = input => Number(TicketPurchaseRules.PriceFromLines([.. Items(input, "lines").Select(ReadSaveLine)], Text(input, "unit"))),
-        ["quantityFromLines"] = input => Number(TicketPurchaseRules.QuantityFromLines([.. Items(input, "lines").Select(ReadSaveLine)], Text(input, "unit"))),
-        ["newItemUnit"] = input => String(TicketPurchaseRules.NewItemUnit([.. Items(input, "lines").Select(ReadSaveLine)])),
-        ["lineReviewStatus"] = input => String(TicketPurchaseRules.LineReviewStatus(ReadSaveLine(Get(input, "line")))),
         // server/modules/tickets/domain/ticketIdentity.ts: el texto o las partes y su SHA-256, como el Hasher
-        ["aliasStoreOf"] = input => String(TicketIdentity.AliasStoreOf(Text(input, "store"), Text(input, "storeName"))),
-        ["fingerprintSource"] = input =>
-        {
-            var source = TicketIdentity.FingerprintSource(ReadFingerprint(Get(input, "input")));
-            return Object(("source", source), ("sha256", Sha256([new FingerprintPart(source, null)])));
-        },
         ["pastedTextSource"] = input =>
         {
             var source = TicketIdentity.PastedTextSource(Text(input, "text"));
@@ -94,12 +69,6 @@ internal static partial class TicketRulesCorpus
                 ? Object(("length", bytes.Length), ("sha256", Sha256([new FingerprintPart(null, bytes)])))
                 : String(part.Text)))), ("sha256", Sha256(parts)));
         },
-        // server/modules/tickets/domain/purchaseHistory.ts
-        ["purchasesFromLines"] = input => Array(PurchaseHistory.PurchasesFromLines([.. Items(input, "lines").Select(line => new PurchaseLine(
-            Text(line, "ticketId"), Text(line, "itemId"), Long(line, "quantity"), LongOrNull(line, "amountCents"), Long(line, "discountCents"),
-            DoubleOrNull(line, "weightKg"), Text(line, "date"), Text(line, "store"), Text(line, "recordedAt")))]).Select(purchase => Object(
-            ("itemId", purchase.ItemId), ("date", purchase.Date), ("amount", purchase.Amount), ("measure", purchase.Measure), ("costCents", purchase.CostCents),
-            ("store", purchase.Store), ("ticketId", purchase.TicketId), ("recordedAt", purchase.RecordedAt)))),
     };
 
     /// <summary>
@@ -113,18 +82,10 @@ internal static partial class TicketRulesCorpus
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    private static FingerprintInput ReadFingerprint(JsonElement input) => new(
-        Text(input, "store"), Text(input, "storeName"), Text(input, "date"), TextOrNull(input, "time"), LongOrNull(input, "totalCents"),
-        [.. Items(input, "lines").Select(line => new FingerprintLine(Text(line, "rawName"), Long(line, "quantity"), LongOrNull(line, "unitPriceCents"),
-            LongOrNull(line, "amountCents"), Long(line, "discountCents"), DoubleOrNull(line, "weightKg"), LongOrNull(line, "pricePerKgCents")))],
-        Has(input, "adjustments") ? [.. Items(input, "adjustments").Select(adjustment => new FingerprintAdjustment(Text(adjustment, "kind"), LongOrNull(adjustment, "amountCents")))] : null);
-
-    /// <summary>Las operaciones de tickets de rules.json (BASE-01), que reciben la línea directamente.</summary>
+    /// <summary>La operación de tickets que queda en rules.json (BASE-01).</summary>
     private static readonly Dictionary<string, Func<JsonElement, JsonNode?>> BaseOperations = new(StringComparer.Ordinal)
     {
         ["roundRatio"] = input => Number(TicketArithmetic.RoundRatio(Double(input, "numerator"), Double(input, "denominator"))),
-        ["calculatedAmount"] = input => Number(TicketArithmetic.CalculatedAmount(ReadSaveLine(input))),
-        ["canApplyLine"] = input => JsonValue.Create(TicketArithmetic.CanApplyLine(ReadSaveLine(input))),
     };
 
     public static IReadOnlyCollection<string> Ported => Operations.Keys;
@@ -167,25 +128,6 @@ internal static partial class TicketRulesCorpus
     private static IReadOnlyList<IReadOnlyList<OcrLine>> ReadPages(JsonElement input) =>
         [.. Items(input, "pages").Select(page => (IReadOnlyList<OcrLine>)[.. page.EnumerateArray().Select(ReadOcrLine)])];
 
-    private static TicketDiscrepancy? ReadDiscrepancy(JsonElement discrepancy) => discrepancy.ValueKind != JsonValueKind.Object ? null : new(
-        Text(discrepancy, "kind"), Text(discrepancy, "verdict"), Long(discrepancy, "recognizedCents"), Long(discrepancy, "calculatedCents"),
-        Text(discrepancy, "explanation"), [.. Items(discrepancy, "reasons").Select(Text)]);
-
-    private static TicketEvidence? ReadEvidence(JsonElement evidence) => evidence.ValueKind != JsonValueKind.Object ? null : new(
-        Text(evidence, "text"), TextOrNull(evidence, "reread"), LongOrNull(evidence, "recognizedCents"), LongOrNull(evidence, "calculatedCents"),
-        Text(evidence, "selectedBy"), [.. Items(evidence, "issues").Select(Text)], TextOrNull(evidence, "normalized"),
-        ReadDiscrepancy(Get(evidence, "discrepancy")),
-        Has(evidence, "options") ? [.. Items(evidence, "options").Select(option => new TicketAmountOption(Long(option, "cents"), Text(option, "origin")))] : null,
-        ReadSource(Get(evidence, "source")));
-
-    /// <summary>El cuerpo de una petición: «bodyJson» es el texto tal cual (JSON.parse), «body» ya es JSON y sin ninguno es undefined.</summary>
-    private static JsonElement BodyOf(JsonElement input)
-    {
-        if (TextOrNull(input, "bodyJson") is { } text)
-            return JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 256 }).RootElement;
-        return Get(input, "body");
-    }
-
     private static TicketTaxGroup ReadTaxGroup(JsonElement group) => new(
         Text(group, "code"), Long(group, "rateBasisPoints"), Long(group, "baseCents"), Long(group, "taxCents"), Long(group, "grossCents"));
 
@@ -196,11 +138,6 @@ internal static partial class TicketRulesCorpus
         ReadAmountReading(Get(input, "recognized")), [.. Items(input, "readings").Select(ReadAmountReading)],
         BoolOrNull(input, "inputsStable") ?? false, BoolOrNull(input, "amountStable") ?? false,
         Get(input, "confidence") is { ValueKind: JsonValueKind.Object } confidence ? new OcrConfidence(DoubleOrNull(confidence, "amount"), DoubleOrNull(confidence, "inputs")) : null);
-
-    private static TicketSaveLine ReadSaveLine(JsonElement line) => new(
-        TextOrNull(line, "rawName") ?? "", Long(line, "quantity"), LongOrNull(line, "unitPriceCents"), LongOrNull(line, "amountCents"),
-        LongOrNull(line, "discountCents") ?? 0, DoubleOrNull(line, "weightKg"), LongOrNull(line, "pricePerKgCents"), TextOrNull(line, "taxCode"),
-        BoolOrNull(line, "occasional") ?? false, TextOrNull(line, "reviewStatus"), BoolOrNull(line, "confirmed"), ReadEvidence(Get(line, "evidence")));
 
     // -------------------------------------------------------------------------------------------
     // Salidas: de los tipos de C# al JSON que escribiría JSON.stringify.
@@ -256,36 +193,4 @@ internal static partial class TicketRulesCorpus
         ("taxGroups", Array(ticket.TaxGroups.Select(Json))), ("paymentMethod", ticket.PaymentMethod),
         ("nonProducts", ticket.NonProducts is null ? Omit : Array(ticket.NonProducts.Select(line =>
             Object(("text", line.Text), ("source", line.Source is null ? Omit : Json(line.Source)))))));
-
-    private static JsonObject Json(TicketSuggestion suggestion) => suggestion switch
-    {
-        ItemSuggestion item => Object(("kind", item.Kind), ("itemId", item.ItemId), ("how", item.How)),
-        IgnoreSuggestion ignore => Object(("kind", ignore.Kind), ("how", ignore.How)),
-        NewSuggestion created => Object(("kind", created.Kind), ("name", created.Name), ("frequency", created.Frequency)),
-        _ => throw new InvalidOperationException("Sugerencia desconocida."),
-    };
-
-    private static JsonObject Json<T>(ValidationResult<T> result, Func<T, JsonNode> value) =>
-        result.Ok ? Object(("ok", true), ("value", value(result.Value!))) : Object(("ok", false), ("error", result.Error));
-
-    private static JsonObject Json(TicketDecision decision) => decision switch
-    {
-        ItemDecision item => Object(("kind", item.Kind), ("itemId", item.ItemId)),
-        NewItemDecision created => Object(("kind", created.Kind), ("name", created.Name), ("ownerId", created.OwnerId), ("frequency", created.Frequency)),
-        IgnoreDecision ignore => Object(("kind", ignore.Kind)),
-        _ => throw new InvalidOperationException("Decisión desconocida."),
-    };
-
-    private static JsonObject Json(TicketSaveInput input) => Object(
-        ("store", input.Store), ("storeName", input.StoreName), ("address", input.Address), ("date", input.Date), ("time", input.Time),
-        ("totalCents", input.TotalCents), ("lines", Array(input.Lines.Select(Json))),
-        ("decisions", Object([.. input.Decisions.Select(decision => (decision.Key, (object?)Json(decision.Value)))])),
-        ("adjustments", Array(input.Adjustments.Select(Json))), ("issues", Strings(input.Issues)), ("acknowledged", input.Acknowledged),
-        ("importId", OrOmit(input.ImportId)), ("sourceFingerprint", OrOmit(input.SourceFingerprint)), ("distinctPurchase", input.DistinctPurchase));
-
-    private static JsonObject Json(TicketSaveLine line) => Object(
-        ("rawName", line.RawName), ("quantity", line.Quantity), ("unitPriceCents", line.UnitPriceCents), ("amountCents", line.AmountCents),
-        ("discountCents", line.DiscountCents), ("weightKg", line.WeightKg), ("pricePerKgCents", line.PricePerKgCents), ("taxCode", line.TaxCode),
-        ("occasional", line.Occasional), ("confirmed", OrOmit(line.Confirmed)), ("evidence", line.Evidence is null ? Omit : Json(line.Evidence)),
-        ("reviewStatus", OrOmit(line.ReviewStatus)));
 }

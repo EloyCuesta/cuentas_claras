@@ -14,8 +14,8 @@ public sealed class TicketRulesCorpusTests
     private static readonly JsonDocument BaseRules = CorpusJson.Load("rules.json");
     private static readonly string[] Cultures = ["es-ES", ""];
 
-    /// <summary>Las operaciones de tickets que ya tenía el corpus de reglas de BASE-01 (rules.json).</summary>
-    private static readonly string[] BaseTicketOperations = ["roundRatio", "calculatedAmount", "canApplyLine"];
+    /// <summary>La operación de tickets que queda en el corpus de reglas de BASE-01 (rules.json): calculatedAmount y canApplyLine se fueron con la Despensa.</summary>
+    private static readonly string[] BaseTicketOperations = ["roundRatio"];
 
     public static TheoryData<string, string> Cases()
     {
@@ -43,27 +43,28 @@ public sealed class TicketRulesCorpusTests
         Assert.Equal("cuentas-claras-ticket-rules-v1", root.GetProperty("format").GetString());
         Assert.Contains("Sin datos de la instalación", root.GetProperty("provenance").GetString());
         var cases = root.GetProperty("cases").EnumerateArray().ToArray();
-        Assert.Equal(545, cases.Length);
+        // 545 hasta que se retiró la Despensa: sus 261 casos (emparejar, guardar, la huella del ticket guardado…) se fueron con ella,
+        // y las minúsculas de cada carácter (toLocaleLowerCaseEach) sustituyen a prettyNameEach.
+        Assert.Equal(285, cases.Length);
         Assert.Equal(cases.Length, cases.Select(test => test.GetProperty("id").GetString()).Distinct().Count());
         var operations = root.GetProperty("operations").EnumerateArray().Select(op => op.GetString()!).ToArray();
         Assert.Equal(operations, cases.Select(test => test.GetProperty("operation").GetString()!).Distinct().Order(StringComparer.Ordinal));
         // Cada operación del corpus tiene su regla en C#, y C# no tiene ninguna que el corpus no pruebe.
         Assert.Equal(operations.Order(StringComparer.Ordinal), TicketRulesCorpus.Ported.Order(StringComparer.Ordinal));
-        // Las reglas de tickets de rules.json siguen siendo diez y todas tienen su regla en C#.
+        // Las reglas de tickets de rules.json quedan en las cuatro de roundRatio (eran diez) y tienen su regla en C#.
         var baseCases = BaseRules.RootElement.GetProperty("cases").EnumerateArray()
             .Where(test => BaseTicketOperations.Contains(test.GetProperty("operation").GetString())).ToArray();
-        Assert.Equal(10, baseCases.Length);
+        Assert.Equal(4, baseCases.Length);
         Assert.Equal(BaseTicketOperations.Order(StringComparer.Ordinal), TicketRulesCorpus.BasePorted.Order(StringComparer.Ordinal));
     }
 
     [Fact]
-    public void El_corpus_contiene_las_tres_huellas_golden_de_los_tickets_guardados()
+    public void El_corpus_contiene_las_dos_huellas_golden_del_origen_de_una_lectura()
     {
         var golden = new Dictionary<string, string>
         {
             ["huella-golden-texto"] = "a8737b2f4204b7b1b9c9b81440ae55228438a252a379693401a3cdfdc19a71e4",
             ["huella-golden-imagenes"] = "74707bc9bd62595e3ac455802d512b5aa806bf0bc49a863157e635ad2b397a5e",
-            ["huella-golden-ticket"] = "4ee26779153a9a0ba92b3af35f8f543155cfe656884bd3d4d5693140d5baeb30",
         };
         foreach (var (id, sha256) in golden)
             Assert.Equal(sha256, Find(Corpus, id).GetProperty("expected").GetProperty("sha256").GetString());

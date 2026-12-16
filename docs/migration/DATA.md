@@ -26,7 +26,7 @@ La copia JSON v1 de la aplicación contiene categorías, movimientos y recurrent
 | `meta` | Común | Metadatos, incluida fecha de copia financiera |
 | `schema_migrations` | Archivo de procedencia | Se comprueba que el origen está en la versión 5; no se copia: MySQL tiene su propio historial |
 
-Son 12 tablas de aplicación más el control de migraciones SQLite. MySQL tiene su propio `schema_migrations` (desde la versión 5) y la tabla técnica `app_locks`, que no son datos de la persona. Las sesiones actuales están en memoria y no se importan; el usuario vuelve a iniciar sesión al cambiar de servidor.
+Son 12 tablas de aplicación más el control de migraciones SQLite. Las siete de la Despensa siguen en MySQL sin uso desde que se retiró, el 16 de diciembre de 2026 ([base de datos](../base-de-datos.md#tablas-retiradas-de-la-despensa)). MySQL tiene su propio `schema_migrations` (desde la versión 5) y la tabla técnica `app_locks`, que no son datos de la persona. Las sesiones actuales están en memoria y no se importan; el usuario vuelve a iniciar sesión al cambiar de servidor.
 
 El inventario se contrasta con las migraciones de SQLite y con la comprobación de las tablas de una base nueva. La importación `POST /api/import` pasa únicamente finanzas desde IndexedDB a la base del servidor; no era el importador completo SQLite→MySQL de MYSQL-03.
 

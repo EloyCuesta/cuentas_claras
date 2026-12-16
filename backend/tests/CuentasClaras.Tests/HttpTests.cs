@@ -99,7 +99,6 @@ public sealed class HttpTests
 
     [Theory]
     [InlineData("/api/auth/login", 20, 400)]
-    [InlineData("/api/despensa/tickets/leer", 30, 400)]
     [InlineData("/api/compras/leer", 30, 401)]
     public async Task Limites_de_bytes_exactos_y_un_byte_mas_tambien_en_cuerpos_comprimidos(
         string path, int mib, int acceptedStatus)
@@ -136,6 +135,22 @@ public sealed class HttpTests
         await AssertError(reset, 404, "NOT_FOUND", "No existe POST /api/test/reset.");
         using var unknown = await api.Client.GetAsync("/api/no-existe?origen=ensayo", TestContext.Current.CancellationToken);
         await AssertError(unknown, 404, "NOT_FOUND", "No existe GET /api/no-existe?origen=ensayo.");
+    }
+
+    [Fact]
+    public async Task Las_rutas_de_la_despensa_ya_no_existen()
+    {
+        // Sin base de datos: una ruta desconocida pide sesión y no llega a MySQL, así que no puede dar 500.
+        await using var api = await RunningApi.Start();
+        using var products = await api.Client.GetAsync("/api/despensa/productos", TestContext.Current.CancellationToken);
+        await AssertError(products, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.");
+        using var read = await api.Client.PostAsync("/api/despensa/tickets/leer",
+            JsonContent(JsonSerializer.Serialize(new { texto = "LIDL" })), TestContext.Current.CancellationToken);
+        await AssertError(read, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.");
+        using var login = await api.Login();
+        api.Client.DefaultRequestHeaders.Add("Cookie", Header(login, "set-cookie")!.Split(';')[0]);
+        using var known = await api.Client.GetAsync("/api/despensa/productos", TestContext.Current.CancellationToken);
+        await AssertError(known, 404, "NOT_FOUND", "No existe GET /api/despensa/productos.");
     }
 
     [Fact]

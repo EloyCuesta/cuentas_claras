@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using CuentasClaras.Domain.Tickets;
 
@@ -6,25 +5,6 @@ namespace CuentasClaras.Application.Tickets;
 
 // Lo que devuelve la API de tickets, con los campos y el orden de Express (shared/tickets/types.ts y ticketParse.ts). Una
 // propiedad que TypeScript deja undefined no se escribe (JsonIgnore WhenWritingNull); las que pueden ser null, sí.
-
-/// <summary>Un ticket guardado, en resumen (PantryTicketSummary).</summary>
-public sealed record TicketSummaryView(
-    string Id, string Store, string StoreName, string Address, string Date, string? Time, long? TotalCents, long LinesCount,
-    long ProductsCount, string CreatedAt);
-
-/// <summary>Una línea guardada (PantryTicketLine). La evidencia es el JSON que se guardó, tal cual; sin ella no se escribe.</summary>
-public sealed record TicketLineView(
-    string Id, int Position, string RawName, long Quantity, long? UnitPriceCents, long? AmountCents, long DiscountCents, double? WeightKg,
-    long? PricePerKgCents, string? TaxCode, string? ItemId, bool Occasional, string ReviewStatus, bool Confirmed,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Evidence);
-
-/// <summary>Un ticket guardado con sus líneas en orden, y sus ajustes y avisos tal como se guardaron (PantryTicket).</summary>
-public sealed record TicketView(
-    string Id, string Store, string StoreName, string Address, string Date, string? Time, long? TotalCents, long LinesCount,
-    long ProductsCount, string CreatedAt, IReadOnlyList<TicketLineView> Lines, JsonElement Adjustments, JsonElement Issues)
-{
-    public TicketSummaryView Summary() => new(Id, Store, StoreName, Address, Date, Time, TotalCents, LinesCount, ProductsCount, CreatedAt);
-}
 
 public sealed record TicketBoxView(double X0, double Y0, double X1, double Y1)
 {
@@ -103,39 +83,10 @@ public sealed record ParsedTicketView(
 /// <summary>Una línea que no parece un producto (texto y, si lo hay, de dónde sale).</summary>
 public sealed record NonProductView(string Text, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TicketSourceView? Source);
 
-/// <summary>Qué hacer con cada producto del ticket (TicketSuggestion): un producto, no seguirlo o uno nuevo.</summary>
-public sealed record ItemSuggestionView(string Kind, string ItemId, string How);
-
-public sealed record IgnoreSuggestionView(string Kind, string How);
-
-public sealed record NewSuggestionView(string Kind, string Name, string Frequency);
-
 /// <summary>
-/// POST /api/despensa/tickets/leer (TicketDraft): el ticket leído, la sugerencia de cada clave (en el orden de
-/// suggestForTicket), el ticket igual ya guardado (resumen, o entero si se reconoció por su contenido), el posible
-/// duplicado, la huella del origen y el id de esta lectura.
+/// POST /api/compras/leer (TicketDraft): el ticket leído, la huella del origen y el id de esta lectura. `suggestions` vacío y
+/// los dos duplicados a null se conservan para que la respuesta no cambie: eran de la Despensa, retirada.
 /// </summary>
 public sealed record TicketDraftView(
-    ParsedTicketView Ticket, IReadOnlyDictionary<string, object> Suggestions, object? Duplicate, TicketSummaryView? PossibleDuplicate,
-    string SourceFingerprint, string ImportId)
-{
-    /// <summary>
-    /// El orden de las claves de un objeto de JavaScript: primero las que son índices de lista (un entero de 0 a 2^32 − 2 escrito
-    /// sin ceros delante), de menor a mayor; después las demás, en el orden en que se añadieron.
-    /// </summary>
-    public static IReadOnlyList<string> JsObjectKeyOrder(IEnumerable<string> keys)
-    {
-        static bool IsIndex(string key) =>
-            key.Length is > 0 and <= 10 && key.All(char.IsAsciiDigit) && (key == "0" || key[0] != '0') && ulong.Parse(key, System.Globalization.CultureInfo.InvariantCulture) < uint.MaxValue;
-        var list = keys.ToList();
-        return [.. list.Where(IsIndex).OrderBy(key => ulong.Parse(key, System.Globalization.CultureInfo.InvariantCulture)), .. list.Where(key => !IsIndex(key))];
-    }
-
-    public static object Suggestion(TicketSuggestion suggestion) => suggestion switch
-    {
-        ItemSuggestion item => new ItemSuggestionView(item.Kind, item.ItemId, item.How),
-        IgnoreSuggestion ignore => new IgnoreSuggestionView(ignore.Kind, ignore.How),
-        NewSuggestion created => new NewSuggestionView(created.Kind, created.Name, created.Frequency),
-        _ => throw new ArgumentOutOfRangeException(nameof(suggestion)),
-    };
-}
+    ParsedTicketView Ticket, IReadOnlyDictionary<string, object> Suggestions, object? Duplicate, object? PossibleDuplicate,
+    string SourceFingerprint, string ImportId);

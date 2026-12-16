@@ -15,7 +15,7 @@ public static class BackupRules
 
     /// <summary>
     /// hasUserData: hay algo del usuario (movimientos, recurrentes o categorías distintas de las iniciales: nombres,
-    /// presupuestos, orden…). Sirve para no importar encima de datos que ya existen. La despensa no cuenta.
+    /// presupuestos, orden…). Sirve para no importar encima de datos que ya existen. Las tablas de la Despensa retirada no cuentan.
     /// </summary>
     public static bool HasUserData(FinanceData data)
     {

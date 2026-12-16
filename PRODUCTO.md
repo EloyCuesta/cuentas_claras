@@ -10,8 +10,8 @@ Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los 
 - **Las cuentas** responden de un vistazo: cuánto entra y sale este mes, en qué se va, qué pagos quedan, cuánto quedará después de lo previsto y cómo va el año (hecho).
 - **Compras** (hecho). Con el código puedes confirmar el total del ticket y ver cuánto queda de Alimentación en el mes de pago. El [recorrido probado](docs/compras.md#comprobaciones-y-registro) incluye compras a mano y con ticket.
 - **Productos** (hecho). Al confirmar en Compras se guardan los artículos y cantidades junto al gasto, sin cambiarlo. Productos compara el mismo producto por supermercado, mes y año, con el precio por unidad y una cesta fija. Recorrido en el [README](README.md#productos-y-precios) y [segunda fase de Compras](docs/compras.md#productos-y-precios), con su registro.
-- **La despensa** la usa cualquiera de casa, sin el código: qué hay, qué se está acabando (con los tickets), el repaso de la semana y la lista de la compra para WhatsApp (hecho).
-- **Fácil y rápida en el móvil** (decisión, medida en UX-00 a UX-07 de [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)): apuntar un gasto con una categoría habitual en 3 toques más el importe y el concepto, + / − del producto a la vista, y nada de esperas innecesarias.
+- **La Despensa compartida se retiró** el 16 de diciembre de 2026 (decisión): sin el código solo se ve la pantalla de entrada, y los tickets se leen solo desde Compras. Sus datos siguen en la base, sin uso ([decisiones](docs/decisiones.md)).
+- **Fácil y rápida en el móvil** (decisión, medida en UX-00 a UX-07 de [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)): apuntar un gasto con una categoría habitual en 3 toques más el importe y el concepto, y nada de esperas innecesarias.
 
 ## Flujos prioritarios
 
@@ -19,8 +19,7 @@ Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los 
 2. Ver el mes y el año: lo real frente a lo previsto, por categoría, con presupuestos.
 3. Recurrentes: sus vencimientos aparecen solos, sin duplicarse.
 4. Con sesión, confirmar el total pagado o vincular el ticket a un gasto ya apuntado, sin exigir el detalle de los productos (hecho). Guardar los artículos es opcional y sirve para comparar precios en Productos (hecho).
-5. En la Despensa compartida, seguir productos con los tickets, hacer el repaso de la semana y preparar la lista de la compra.
-6. Copias: descargar y restaurar las finanzas (JSON) y la copia completa de MySQL.
+5. Copias: descargar y restaurar las finanzas (JSON) y la copia completa de MySQL.
 
 ## Requisitos observables
 
@@ -32,14 +31,13 @@ La regla canónica está en el enlace; aquí solo se resume.
 | Fechas de calendario sin hora; «hoy» lo pone el navegador | hecho | `docs/convenciones.md` y `docs/decisiones.md` |
 | Lo realizado cuenta en su fecha de pago, lo pendiente en su vencimiento; lo previsto se ve «a lápiz» y con su etiqueta | hecho | `docs/decisiones.md` («Real y previsto») y `docs/frontend.md` |
 | Un vencimiento no existe dos veces, aunque se abran varias pestañas o móviles | hecho | `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
-| + y − suman sobre el valor del servidor; editar un producto cambiado por otro da conflicto, no lo pisa | hecho | `backend/src/CuentasClaras.Application/Pantry/AGENTS.md` |
-| Un ticket de la Despensa no se guarda dos veces, y guardarlo es todo o nada | hecho | `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` |
+| El mismo ticket (la misma huella de su origen) no se registra dos veces como compra, y confirmarla es todo o nada | hecho | `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
 | Un único gasto por ticket confirmado. Supermercado y Comidas fuera consumen el mismo presupuesto de Alimentación en el mes de pago, también al apuntar gastos a mano | hecho | [Compras](docs/compras.md#criterios-para-implementar) |
 | Revisar o agrupar los artículos de una compra nunca cambia el gasto; la agrupación es exacta y solo la decide la persona | hecho | [Productos y precios](docs/compras.md#productos-y-precios) y `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
 | Ninguna cifra de un ticket mal leída sin marcar. El total nunca decide el importe de una línea | hecho en el banco sintético (0 mal sin marcar, `tools/banco-tickets/despues.md`); con tickets reales, hipótesis | `shared/AGENTS.md` y `tools/banco-tickets/AGENTS.md` |
 | OCR en el propio equipo; las imágenes no se guardan y nada sale a Internet | hecho | `docs/decisiones.md` («Tickets con OCR local») |
-| Sin el código no se ve nada financiero (la protección está en el servidor) | hecho | `backend/src/CuentasClaras.Application/Auth/AGENTS.md` |
-| Restaurar una copia de finanzas deja intactos la despensa y sus tickets compartidos | hecho | `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
+| Sin el código solo se ve la pantalla de entrada; fuera de la salud y el acceso, todo pide sesión (la protección está en el servidor) | hecho | `backend/src/CuentasClaras.Application/Auth/AGENTS.md` |
+| Restaurar una copia de finanzas o importar los datos del navegador no toca las tablas de la Despensa retirada | hecho | `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
 | Los datos reales nunca se usan en pruebas ni los lee un agente | decisión | [AGENTS.md](AGENTS.md) («Reglas que no se rompen») |
 | Escritorio y móvil, claro y oscuro, contraste AA y teclado | hecho | `docs/frontend.md` |
 
@@ -51,7 +49,7 @@ Decisiones escritas en el [README](README.md) («Límites de esta versión») y 
 - Varios usuarios, permisos por persona o sincronización.
 - Exponer la app a Internet: va por HTTP en casa, sin cifrar.
 - Funcionar sin conexión (no hay service worker).
-- Que una acción compartida cambie las cuentas, que se carguen como gastos los tickets antiguos o que la despensa entre en la copia JSON.
+- Que se carguen como gastos los tickets antiguos de la Despensa o que sus tablas entren en la copia JSON.
 - Tablas de vivienda, préstamos o seguros: son categorías y recurrentes.
 
 ## Hipótesis por validar
@@ -63,6 +61,7 @@ Decisiones escritas en el [README](README.md) («Límites de esta versión») y 
 
 ## Decisiones pendientes de la persona
 
+- **Borrar las tablas de la Despensa retirada** (pendiente): la migración 008 no está hecha. Su [propuesta](docs/base-de-datos.md#tablas-retiradas-de-la-despensa) pide antes una copia comprobada, porque sin ella no hay vuelta atrás.
 - **Qué versión de MySQL se da por buena.** El README pide 8.4. El [corte](docs/migration/STATUS.md) se ensayó en 8.4.13 y [Compras](docs/compras.md#comprobaciones-y-registro) en una instancia aislada 8.0.36, y Productos y precios en una 8.4 de ensayo. La instalación de uso diario quedó al margen de las pruebas.
 - **Retirar la migración de los datos del navegador** (un PR aparte, cuando se confirme la hipótesis de arriba).
 - **Líneas transcritas de tickets reales en las pruebas**: se quedan como están o se sustituyen por inventadas sin debilitar el lector (`docs/decisiones.md`, «Pendiente»).

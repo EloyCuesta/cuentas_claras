@@ -10,7 +10,7 @@ import { resetDatabase, signIn } from './auth.ts'
  * (cuentas_test_e2e_dotnet, ver playwright.dotnet.config.ts), que se vacía antes de cada prueba.
  *
  * Son pruebas de las funciones financieras: el navegador inicia sesión con el
- * código antes de cada una (las del invitado están en despensa.spec.ts).
+ * código antes de cada una (las de la pantalla de entrada están en acceso.spec.ts).
  */
 
 test.beforeEach(async ({ request, page }) => {

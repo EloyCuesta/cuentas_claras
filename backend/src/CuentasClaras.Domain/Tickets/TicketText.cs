@@ -5,19 +5,17 @@ using CuentasClaras.Domain.Common;
 namespace CuentasClaras.Domain.Tickets;
 
 /// <summary>
-/// Texto de los tickets (shared/tickets/ticketText.ts): normalizar nombres para emparejarlos,
-/// compararlos aunque el OCR se equivoque en alguna letra y ponerlos bonitos al crear un producto.
+/// Texto de los tickets (shared/tickets/ticketText.ts): la clave de un nombre y el parecido entre dos,
+/// aunque el OCR se equivoque en alguna letra.
 /// </summary>
 public static class TicketText
 {
     private static readonly Regex NotKey = JsRegex.Create("[^A-Z0-9]+");
     private static readonly Regex Spaces = JsRegex.Create(@"\s+");
-    /// <summary>Tallas que se quedan en mayúsculas: «HUEVOS CAMPEROS L» → «Huevos camperos L».</summary>
-    private static readonly Regex SizeWord = JsRegex.Create("^(?:[B-DF-NP-TV-XZ]|X{1,3}[SL])$");
 
     /// <summary>
     /// nameKey: mayúsculas, sin tildes ni signos («Jamón serrano reser.» → «JAMON SERRANO RESER»). Es la
-    /// clave de pantry_aliases y de las huellas: tiene que dar lo mismo que JavaScript carácter a carácter.
+    /// clave (key) de cada línea leída: tiene que dar lo mismo que JavaScript carácter a carácter.
     /// </summary>
     public static string NameKey(string text)
     {
@@ -42,33 +40,6 @@ public static class TicketText
         var longest = Math.Max(compactA.Length, compactB.Length);
         var edit = longest == 0 ? 0 : 1 - (double)EditDistance(compactA, compactB) / longest;
         return Math.Max(edit, Dice(keyA, keyB));
-    }
-
-    /// <summary>prettyName: «PAN DE MOLDE INTEGRA» → «Pan de molde integra», con las minúsculas y mayúsculas de JavaScript en español.</summary>
-    public static string PrettyName(string raw)
-    {
-        var words = JsText.Trim(Spaces.Replace(raw, " ")).Split(' ');
-        var lower = string.Join(' ', words.Select(word => SizeWord.IsMatch(word) ? word : JsCase.ToLower(word)));
-        // charAt(0) es la primera unidad UTF-16, no el primer carácter: una letra fuera del plano básico no cambia.
-        return lower.Length == 0 ? "" : JsCase.ToUpper(lower[..1]) + lower[1..];
-    }
-
-    /// <summary>Palabras de lo que se compra una vez al mes (una primera suposición hasta conocer el ritmo).</summary>
-    private static readonly string[] MonthlyWords =
-    [
-        "ACEITE", "ARROZ", "AZUCAR", "HARINA", "SAL", "CAFE", "INFUSION", "TE ", "CACAO", "PASTA", "MACARRON", "ESPAGUETI", "FIDEO",
-        "NOODLES", "LEGUMBRE", "GARBANZO", "LENTEJA", "ALUBIA", "CONSERVA", "ATUN", "SARDINA", "MEJILLON", "ACEITUNA", "PEPINILLO",
-        "PIMIENTO", "TOMATE TRITURADO", "TOMATE FRITO", "MELOCOTON EN", "CALDO", "VINAGRE", "ESPECIA", "PIMIENTA", "MAYONESA", "KETCHUP",
-        "MOSTAZA", "PAPEL", "SERVILLETA", "DETERGENTE", "SUAVIZANTE", "LEJIA", "LAVAVAJILLAS", "FRIEGASUELOS", "LIMPIA", "BAYETA",
-        "ESTROPAJO", "BOLSA BASURA", "GEL", "CHAMPU", "DENTIFRICO", "PASTA DIENTES", "CEPILLO", "DESODORANTE", "COMPRESA", "PANAL",
-        "TOALLITA", "ALGODON", "BASTONC", "PILAS", "ALUMINIO", "FILM", "CONGELAD",
-    ];
-
-    /// <summary>guessFrequency: «mensual» si alguna palabra del nombre empieza como una de las mensuales.</summary>
-    public static string GuessFrequency(string raw)
-    {
-        var key = $" {NameKey(raw)} ";
-        return MonthlyWords.Any(word => key.Contains(" " + word, StringComparison.Ordinal)) ? TicketVocabulary.Monthly : TicketVocabulary.Weekly;
     }
 
     /// <summary>Distancia de edición (letras cambiadas, añadidas o quitadas), por unidades UTF-16.</summary>

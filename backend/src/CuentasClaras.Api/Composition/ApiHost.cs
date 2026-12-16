@@ -1,20 +1,17 @@
 using System.Net;
 using CuentasClaras.Api.Common;
 using CuentasClaras.Api.Finance;
-using CuentasClaras.Api.Pantry;
 using CuentasClaras.Api.Tickets;
 using CuentasClaras.Application.Auth;
 using CuentasClaras.Application.Common;
 using CuentasClaras.Application.Finance;
 using CuentasClaras.Application.Health;
-using CuentasClaras.Application.Pantry;
 using CuentasClaras.Application.Tickets;
 using CuentasClaras.Infrastructure.Auth;
 using CuentasClaras.Infrastructure.Common;
 using CuentasClaras.Infrastructure.Common.MySql;
 using CuentasClaras.Infrastructure.Finance;
 using CuentasClaras.Infrastructure.Health;
-using CuentasClaras.Infrastructure.Pantry;
 using CuentasClaras.Infrastructure.Tickets;
 
 namespace CuentasClaras.Api.Composition;
@@ -121,40 +118,8 @@ public static class ApiHost
     {
         var unitOfWork = new MySqlUnitOfWork(services.Database);
 
-        // La despensa, pública (antes que requireAdmin en Express).
-        var pantryStore = new MySqlPantryStore(services.Database);
-        var pantryQueries = new PantryQueries(pantryStore);
-        var addEvent = new AddEvent(pantryStore, services.Clock, services.Ids, unitOfWork);
-        var createItem = new CreateItem(pantryStore, services.Clock, services.Ids, unitOfWork);
-        PantryRoutes.Map(routes, new PantryUseCases(
-            pantryQueries,
-            new CreatePerson(pantryStore, services.Clock, services.Ids, unitOfWork),
-            new RenamePerson(pantryStore, unitOfWork),
-            new DeletePerson(pantryStore, unitOfWork),
-            createItem,
-            new UpdateItem(pantryStore, services.Clock, unitOfWork),
-            new DeleteItem(pantryStore, unitOfWork),
-            new AdjustItem(pantryStore, services.Clock, unitOfWork),
-            new MarkPurchased(pantryStore, pantryQueries, addEvent, services.Clock, unitOfWork),
-            new UndoPurchase(pantryStore, pantryQueries, services.Clock, unitOfWork),
-            addEvent,
-            new DeleteEvent(pantryStore, unitOfWork),
-            new SetBudget(pantryStore, unitOfWork),
-            new SetReviewDate(pantryStore, unitOfWork),
-            // Las compras de la actividad las da Tickets, por el contrato de la despensa.
-            new PantryActivityQueries(pantryStore, new MySqlTicketPurchaseHistory(services.Database), services.Clock)));
-
-        // Los tickets, públicos como la despensa: usan de ella solo su catálogo (Application.Pantry.Contracts).
-        var catalog = new PantryCatalog(pantryStore, pantryQueries, createItem, new ApplyTicketPurchase(pantryStore, services.Clock, unitOfWork));
-        var ticketStore = new MySqlTicketStore(services.Database);
-        var hasher = new Sha256Hasher();
-        var ticketQueries = new TicketQueries(ticketStore);
-        TicketRoutes.Map(routes, new TicketUseCases(
-            new ReadTicket(ticketStore, catalog, services.Reader, hasher, services.Clock, services.Ids),
-            new SaveTicket(ticketStore, catalog, hasher, services.Clock, services.Ids, unitOfWork),
-            ticketQueries,
-            new SetLineItem(ticketStore, catalog, ticketQueries, services.Clock, unitOfWork),
-            new DeleteTicket(ticketStore, unitOfWork)));
+        // La lectura de tickets de Compras, con sesión: no guarda nada (POST /api/compras/leer).
+        TicketRoutes.Map(routes, new ReadTicket(services.Reader, new Sha256Hasher(), services.Ids));
 
         // Las finanzas, con sesión.
         var financeStore = new MySqlFinanceStore(services.Database);

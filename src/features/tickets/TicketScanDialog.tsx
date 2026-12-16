@@ -1,26 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { todayISO } from '#shared/common/dates.ts'
-import type { TicketDraft } from '#shared/tickets/ticketMatch.ts'
-import type { PantryItem, PantryPerson } from '#shared/pantry/types.ts'
-import type { PantryTicket } from '#shared/tickets/types.ts'
+import type { TicketDraft } from '#shared/tickets/types.ts'
 import { describeStorageError } from '../../api/storageErrors.ts'
-import type { TicketActions } from './ticketActions.ts'
+import type { TicketReader } from './ticketReader.ts'
 import {
   analyzeTicketImages, createTicketImageCache, defaultImageOptions, prepareTicketImages, TicketImageError, type TicketImageOptions, type TicketImagesAnalysis,
 } from './ticketImages.ts'
-import { ConfirmDialog, Dialog, DialogError } from '../../ui/Dialog.tsx'
+import { Dialog, DialogError } from '../../ui/Dialog.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { TicketReview } from './TicketReview.tsx'
-import type { ShownSegment } from './TicketLineCheck.tsx'
-import { initialReview, reviewToInput, reviewWarnings, type HeaderField, type ReviewState } from './ticketReviewState.ts'
 
 type Step = { kind: 'elegir' } | { kind: 'leyendo'; images: number } | { kind: 'revisar'; draft: TicketDraft }
 
 const MAX_IMAGES = 6
 
 /**
- * Escanear un ticket: elegir la captura (o capturas) de la app de la tienda, o
- * una foto del ticket de papel, o pegar su texto; leerlo; revisarlo y guardarlo.
+ * Escanear un ticket para Compras: elegir la captura (o capturas) de la app de la
+ * tienda, o una foto del ticket de papel, o pegar su texto; leerlo y pasar el
+ * borrador a «Confirmar compra», que lo pinta quien abre el escáner (Finance).
  *
  * Pasos (`step`):
  * - «elegir»: hasta 6 imágenes en fila (número, girar y quitar), o el texto
@@ -30,57 +25,33 @@ const MAX_IMAGES = 6
  *   va en el pie.
  * - «leyendo»: el navegador prepara las imágenes (ticketImages.ts: gira, une las
  *   capturas, recorta al papel, escala por la altura de las letras y divide en
- *   franjas) y las envía como `franjas` a POST /api/despensa/tickets/leer; se ve
- *   el paso y los segundos. El texto va tal cual. Si algo falla se vuelve a
- *   «elegir» con el error.
- * - «revisar»: TicketReview con el estado de ticketReviewState.ts.
- * - Al guardar: si hay una posible compra duplicada sin confirmar, se avisa; si
- *   quedan advertencias (no cuadra, líneas pendientes…), se pide confirmación
- *   («Guardar con advertencias») y solo las líneas fiables cambian la despensa.
+ *   franjas) y las envía como `franjas` a POST /api/compras/leer, que lee sin
+ *   guardar nada; se ve el paso y los segundos. El texto va tal cual. Si algo
+ *   falla se vuelve a «elegir» con el error.
+ * - «revisar»: `renderPurchase` con el borrador, las imágenes elegidas (si se
+ *   leyó de ellas) y una función para volver a «elegir».
  *
  * Reglas: como mucho 24 franjas y 20 MB en total (los mismos límites que el
- * servidor); la imagen original no se toca y es la que se ve al comparar; las URL
- * locales (de cada imagen elegida y de cada franja) se liberan al quitarla, al
- * volver a leer y al cerrar.
+ * servidor); las URL locales de cada imagen elegida se liberan al quitarla y al
+ * cerrar.
  */
 
 interface Selected { file: File; options: TicketImageOptions; url: string }
-interface SharedScan {
-  items: readonly PantryItem[]
-  people: readonly PantryPerson[]
-  /** Persona elegida arriba en la despensa ('' = Compartido): dueña de los productos nuevos. */
-  defaultOwnerId: string
-  actions: TicketActions
-  onSaved: (ticket: PantryTicket) => void
-  onClose: () => void
-}
-
-/** El recorrido privado comparte la captura, sin disponer de acciones de escritura de la despensa. */
-interface PrivateScan {
-  actions: Pick<TicketActions, 'readTicket'>
+interface Props {
+  actions: TicketReader
   renderPurchase: (draft: TicketDraft, images: string[], restart: () => void) => ReactNode
   onClose: () => void
 }
 
-export function TicketScanDialog(props: SharedScan | PrivateScan) {
-  const { actions, onClose } = props
-  const shared = 'renderPurchase' in props ? null : props
+export function TicketScanDialog({ actions, renderPurchase, onClose }: Props) {
   const [step, setStep] = useState<Step>({ kind: 'elegir' })
-  const [review, setReview] = useState<ReviewState | null>(null)
   const [pasting, setPasting] = useState(false)
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
-  /** El dato de la cabecera que ha impedido guardar: la revisión abre «Editar datos del ticket» y lleva el foco a él. */
-  const [headerError, setHeaderError] = useState<{ field: HeaderField; message: string } | null>(null)
-  // El botón aún puede recibir una segunda activación antes de que React pinte disabled.
-  const savingNow = useRef(false)
-  const [saving, setSaving] = useState(false)
   const [selected, setSelected] = useState<Selected[]>([])
-  /** Si lo que se revisa salió de las imágenes elegidas (no del texto pegado): solo entonces se comparan. */
+  /** Si el borrador salió de las imágenes elegidas (no del texto pegado): solo entonces se pasan a «Confirmar compra». */
   const [fromImages, setFromImages] = useState(false)
-  const [segments, setSegments] = useState<ShownSegment[]>([])
   const [cache] = useState(createTicketImageCache)
-  const [confirmation, setConfirmation] = useState<string[] | null>(null)
   const [analyzed, setAnalyzed] = useState<{ files: Selected[]; result: TicketImagesAnalysis } | null>(null)
   const analysis = analyzed?.files === selected ? analyzed.result : null
   const [progress, setProgress] = useState<{ label: string; since: number }>({ label: 'Leyendo el ticket…', since: 0 })
@@ -91,13 +62,6 @@ export function TicketScanDialog(props: SharedScan | PrivateScan) {
   const selectedNow = useRef(selected)
   useEffect(() => { selectedNow.current = selected }, [selected])
   useEffect(() => () => selectedNow.current.forEach((s) => URL.revokeObjectURL(s.url)), [])
-  // Las franjas leídas, también: al volver a leer y al cerrar.
-  useEffect(() => () => segments.forEach((s) => URL.revokeObjectURL(s.url)), [segments])
-
-  const startReview = (draft: TicketDraft) => {
-    if (shared) setReview(initialReview(draft, todayISO(), shared.defaultOwnerId))
-    setStep({ kind: 'revisar', draft })
-  }
 
   // Al elegir (o girar, o quitar) imágenes, se comprueba antes de leer si las capturas se solapan. Con una sola, no hay nada que comparar.
   useEffect(() => {
@@ -127,15 +91,13 @@ export function TicketScanDialog(props: SharedScan | PrivateScan) {
     setStep({ kind: 'leyendo', images: files.length })
     setProgress({ label: 'Preparando las imágenes', since: Date.now() })
     try {
-      const { segments: prepared, warnings, blobs } = await prepareTicketImages(selected, (s) => setProgress({ since: Date.now(),
+      const { segments: prepared, warnings } = await prepareTicketImages(selected, (s) => setProgress({ since: Date.now(),
         label: s.kind === 'uniendo' ? `Uniendo ${s.total} capturas` : s.total > 1 ? `Preparando la imagen ${s.image} de ${s.total}` : 'Preparando la imagen' }), cache)
       setProgress({ label: 'Leyendo el ticket…', since: Date.now() })
       const draft = await actions.readTicket({ franjas: prepared })
       draft.ticket.issues.push(...warnings)
-      // Cada franja se enseña desde una URL local (no como texto en base64, que puede ocupar 8 MB por tarjeta).
-      if (shared) setSegments(prepared.map(({ image: _image, ...segment }, i) => ({ ...segment, url: URL.createObjectURL(blobs[i]) })))
       setFromImages(true)
-      startReview(draft)
+      setStep({ kind: 'revisar', draft })
     } catch (failure) {
       setError(failure instanceof TicketImageError ? failure.message : describeStorageError(failure))
       setStep({ kind: 'elegir' })
@@ -155,59 +117,22 @@ export function TicketScanDialog(props: SharedScan | PrivateScan) {
     try {
       const draft = await actions.readTicket({ texto: text })
       setFromImages(false)
-      setSegments([])
-      startReview(draft)
+      setStep({ kind: 'revisar', draft })
     } catch (failure) {
       setError(describeStorageError(failure))
       setStep({ kind: 'elegir' })
     }
   }
 
-  const save = async (acknowledged = false) => {
-    if (!shared || step.kind !== 'revisar' || !review || savingNow.current || step.draft.duplicate) return
-    const result = reviewToInput(step.draft, review, acknowledged)
-    if (!result.ok) {
-      setError(result.field ? null : result.error)
-      setHeaderError(result.field ? { field: result.field, message: result.error } : null)
-      return
-    }
-    setHeaderError(null)
-    if (step.draft.possibleDuplicate && !review.distinctPurchase) {
-      setError('Comprueba la posible compra duplicada y confirma si esta es otra compra.')
-      return
-    }
-    const warnings = [...new Set([...reviewWarnings(review), ...(result.input.issues ?? [])])]
-    if (!acknowledged && warnings.length) { setConfirmation(warnings); return }
-    setConfirmation(null)
-    savingNow.current = true
-    setSaving(true)
-    setError(null)
-    try {
-      shared.onSaved(await shared.actions.saveTicket(result.input))
-      onClose()
-    } catch (failure) {
-      setError(describeStorageError(failure))
-      savingNow.current = false
-      setSaving(false)
-    }
+  if (step.kind === 'revisar') {
+    return renderPurchase(step.draft, fromImages ? selected.map(s => s.url) : [], () => setStep({ kind: 'elegir' }))
   }
-
-  if ('renderPurchase' in props && step.kind === 'revisar') {
-    return props.renderPurchase(step.draft, fromImages ? selected.map(s => s.url) : [], () => setStep({ kind: 'elegir' }))
-  }
-
-  if (confirmation) return <ConfirmDialog title="Guardar con advertencias" confirmLabel="Guardar solo líneas fiables en la despensa"
-    onClose={() => setConfirmation(null)} onConfirm={() => void save(true)}>
-    <p>Se guardará el ticket completo. Las líneas pendientes no cambiarán cantidades, precios ni historial de la despensa.</p>
-    <ul>{confirmation.map(w => <li key={w}>{w}</li>)}</ul>
-  </ConfirmDialog>
 
   return (
-    <Dialog title={step.kind === 'revisar' ? 'Revisar el ticket' : 'Escanear un ticket'} onClose={onClose} size="wide">
+    <Dialog title="Escanear un ticket" onClose={onClose} size="wide">
       <div className="dialog__body">
         {step.kind === 'elegir' && (
           <div className="stack">
-            {!shared && <p>Solo para tus cuentas. La compra no se publicará en la Despensa.</p>}
             <p className="ticket-tip">
               Lo mejor es la <strong>imagen completa del ticket</strong> que da Lidl Plus (<em>Tickets</em>, el ticket y compartir o guardar la
               imagen). Si no, una captura larga o varias que se solapen un poco. También vale una foto del ticket de papel.
@@ -293,27 +218,6 @@ export function TicketScanDialog(props: SharedScan | PrivateScan) {
             </p>
           </div>
         )}
-
-        {shared && step.kind === 'revisar' && review && (
-          <>
-            <TicketReview
-              draft={step.draft}
-              review={review}
-              onChange={setReview}
-              items={shared.items}
-              people={shared.people}
-              previews={fromImages ? selected.map(s => s.url) : []}
-              segments={segments}
-              headerError={headerError}
-              onRestart={() => {
-                setError(null)
-                setHeaderError(null)
-                setStep({ kind: 'elegir' })
-              }}
-            />
-            <DialogError message={error} />
-          </>
-        )}
       </div>
       <div className="dialog__footer">
         <button type="button" className="btn" onClick={onClose}>
@@ -322,11 +226,6 @@ export function TicketScanDialog(props: SharedScan | PrivateScan) {
         {step.kind === 'elegir' && (
           <button type="button" className="btn btn--primary" onClick={() => void readImages()} disabled={selected.length === 0}>
             Leer
-          </button>
-        )}
-        {step.kind === 'revisar' && (
-          <button type="button" className="btn btn--primary" onClick={() => void save()} aria-busy={saving} disabled={saving || step.draft.duplicate !== null}>
-            {saving ? 'Guardando…' : 'Guardar ticket'}
           </button>
         )}
       </div>

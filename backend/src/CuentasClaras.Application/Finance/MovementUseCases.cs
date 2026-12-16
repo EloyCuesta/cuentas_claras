@@ -65,7 +65,7 @@ public sealed class DeleteMovement(IFinanceStore store, IUnitOfWork unitOfWork)
 /// <summary>
 /// Restaurar una copia de seguridad (RestoreBackup.ts): sustituye todas las finanzas, entero o nada. La copia llega
 /// validada con las reglas de la web (validateFinanceData); si aun así algo no encaja (una clave foránea), no cambia nada.
-/// No toca la despensa ni los metadatos.
+/// No toca los metadatos ni las tablas de la Despensa retirada.
 /// </summary>
 public sealed class RestoreBackup(IFinanceStore store, IUnitOfWork unitOfWork)
 {

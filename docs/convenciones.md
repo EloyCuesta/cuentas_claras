@@ -6,9 +6,9 @@ Cómo se escribe el código de Cuentas claras. Antes de cambiar un archivo, imit
 
 | En inglés | En español |
 | --- | --- |
-| Identificadores (`AdjustItem`, `priceCents`), archivos y carpetas de código (`backend/src/CuentasClaras.Application/Pantry/`, `PantryProvider.tsx`) | Textos de la interfaz, mensajes de error, comentarios, documentación, nombres de tests y commits |
+| Identificadores (`SaveMovement`, `amountCents`), archivos y carpetas de código (`backend/src/CuentasClaras.Application/Finance/`, `FinanceProvider.tsx`) | Textos de la interfaz, mensajes de error, comentarios, documentación, nombres de tests y commits |
 
-Las migraciones y los documentos también se nombran en español: `database/mysql/migrations/005-esquema-inicial.sql`, `docs/base-de-datos.md`. Algunos nombres de la API son españoles porque ya lo eran (`/api/despensa/productos`, `{ codigo }`, `{ hoy }`): no se traducen.
+Las migraciones y los documentos también se nombran en español: `database/mysql/migrations/005-esquema-inicial.sql`, `docs/base-de-datos.md`. Algunos nombres de la API son españoles porque ya lo eran (`/api/compras/leer`, `{ codigo }`, `{ hoy }`): no se traducen.
 
 ## TypeScript
 
@@ -16,20 +16,18 @@ Las migraciones y los documentos también se nombran en español: `database/mysq
 - `erasableSyntaxOnly`: nada de `enum`, `namespace` ni propiedades en el constructor. Se declara el campo y se asigna:
 
   ```ts
-  export class AdjustItem {
-    private readonly repository: PantryRepository
-    private readonly clock: Clock
-    private readonly unitOfWork: UnitOfWork
+  export class PurchaseScan {
+    private readonly reader: TicketReader
+    private readonly today: ISODate
 
-    constructor(repository: PantryRepository, clock: Clock, unitOfWork: UnitOfWork) {
-      this.repository = repository
-      this.clock = clock
-      this.unitOfWork = unitOfWork
+    constructor(reader: TicketReader, today: ISODate) {
+      this.reader = reader
+      this.today = today
     }
   ```
 
-- `verbatimModuleSyntax`: los tipos se importan con `import type` (o `type` dentro de las llaves: `import { checkQuantity, type QuantityCheck }`).
-- Los imports llevan la extensión: `'./ports.ts'`, `'./TicketReview.tsx'`.
+- `verbatimModuleSyntax`: los tipos se importan con `import type` (o `type` dentro de las llaves: `import { parseAmount, type ISODate }`).
+- Los imports llevan la extensión: `'./ports.ts'`, `'./TicketScanDialog.tsx'`.
 - Desde `src/`, `ocr/`, `tools/` y los tests, el dominio compartido se importa con `#shared/…` (campo `imports` de `package.json`): `import { formatEuros } from '#shared/common/money.ts'`. Dentro de `shared/`, los imports son relativos.
 
 ## Estilo
@@ -40,37 +38,38 @@ Las migraciones y los documentos también se nombran en español: `database/mysq
 - Funciones pequeñas con nombre. Comentarios para el porqué, no para el qué:
 
   ```ts
-  // Una sola escritura para todos los productos que se cuentan.
-  if (pending.length > 0) await this.repository.fillToTarget(pending.map((item) => item.id), this.clock.nowISO())
+  // Al worker solo va lo que necesita (la imagen original no se puede copiar).
+  const inputs: PlanSource[] = sources.map(({ gray, tone, dark, autoCrop }) => ({ gray, tone, dark, autoCrop }))
   ```
 
 ## Nombres
 
 | Qué | Cómo | Ejemplo |
 | --- | --- | --- |
-| Componente de React | `PascalCase.tsx`, un componente principal por archivo | `ShoppingListDialog.tsx` |
-| Módulo de funciones | `camelCase.ts` | `ticketReviewState.ts`, `pantryRhythm.ts` |
-| Caso de uso | Un archivo y una clase PascalCase, verbo + nombre, con `execute` | `AdjustItem`, `SaveTicket`, `GenerateOccurrences` |
-| Lecturas de un módulo | `server/modules/<módulo>/application/queries.ts`, una clase `<Módulo>Queries` | `PantryQueries` |
-| Puerto | Por lo que hace | `TicketReader`, `Clock`, `PantryRepository` |
-| Adaptador | Tecnología + nombre del puerto | `MysqlPantryRepository`, `MysqlFinanceStore`, `TesseractTicketReader`, `Sha256Hasher` |
-| Router | `server/modules/<módulo>/adapters/http/routes.ts` (finanzas reparte los suyos en varios archivos y los monta ahí) | `pantryRoutes(deps)` |
+| Componente de React | `PascalCase.tsx`, un componente principal por archivo | `PurchaseDialog.tsx` |
+| Módulo de funciones | `camelCase.ts` | `ticketPlan.ts`, `purchaseDetail.ts` |
+| Caso de uso (.NET) | Una clase `public sealed class`, verbo + nombre, con `Handle` y `Execute` (`.claude/rules/casos-de-uso.md`) | `SaveMovement`, `ReadTicket`, `GenerateOccurrences` |
+| Lecturas de un módulo (.NET) | Una clase `<Módulo>Queries` en Application | `FinanceQueries` |
+| Puerto | Por lo que hace | `ITicketReader`, `IClock`, `IFinanceStore` |
+| Adaptador | Tecnología + nombre del puerto | `MySqlFinanceStore`, `NodeTicketReader`, `Sha256Hasher` |
+| Rutas (.NET) | `backend/src/CuentasClaras.Api/<Módulo>/`, una clase `<Módulo>Routes` con `Map` | `FinanceRoutes`, `TicketRoutes` |
 | Contexto de React | `xContext.ts` (contexto y hook) + `XProvider.tsx`, como pide `react/only-export-components` | `authContext.ts` + `AuthProvider.tsx` |
-| Test | `<archivo>.test.ts`, junto al código que prueba | `shared/pantry/pantry.test.ts` |
+| Test | `<archivo>.test.ts`, junto al código que prueba; los de .NET, en `backend/tests/CuentasClaras.Tests/` | `shared/finance/annual.test.ts` |
 
 ## El comentario de cabecera
 
-Cada archivo empieza (o empieza su export principal) con un comentario `/** … */` en español: qué hace, por qué, y qué reglas sigue o qué no debe hacerse. Ejemplo de server/modules/pantry/application/AdjustItem.ts:
+Cada archivo empieza (o empieza su export principal) con un comentario `/** … */` en español: qué hace, por qué, y qué reglas sigue o qué no debe hacerse. Ejemplo de `src/features/finance/ApiFinanceRepository.ts`:
 
 ```ts
 /**
- * Botones + y −: suma o resta sobre la cantidad que hay ahora en el servidor,
- * no sobre la que vio el móvil, así que dos móviles a la vez no se pisan.
- * Nunca baja de cero, y solo g, kg, ml y l admiten decimales.
+ * FinanceRepository que guarda en la base de datos MySQL del servidor a través
+ * de la API REST. Es el mismo contrato que usaba la app con IndexedDB: la
+ * interfaz no cambia. Cada método es una petición, y el servidor la ejecuta
+ * entera en una transacción.
  */
 ```
 
-Los componentes complejos (TicketReview, WeeklyReview, ShoppingListDialog, TicketScanDialog) cuentan además por qué estados pasan.
+Los componentes complejos, como TicketScanDialog, cuentan además por qué estados pasan.
 
 ## Dinero y fechas
 
@@ -83,18 +82,18 @@ Los componentes complejos (TicketReview, WeeklyReview, ShoppingListDialog, Ticke
 
 Para la persona que usa la app, en español: qué ha pasado y qué hacer. Viajan tal cual del servidor a la pantalla.
 
-- «Esa persona ya no existe. Vuelve a cargar la despensa.»
+- «El ticket de este gasto no coincide. Vuelve a cargar los movimientos.»
 - «La categoría tiene movimientos: elige a qué categoría pasarlos.»
-- «No se puede deshacer: algún producto ha cambiado o se ha borrado después de la compra (quizá desde otro dispositivo). No se ha tocado nada.»
+- «Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.»
 
 En la API se lanza `AppError(código, mensaje)` (`backend/src/CuentasClaras.Application/Common/AppError.cs`); el código decide el estado HTTP (`docs/api.md`). Los mensajes no se cambian sin cambiar los tests que los comprueban.
 
 ## CSS
 
-- Clases `bloque__elemento--modificador`: `pantry-item__name`, `btn--primary`, `chip--late`.
+- Clases `bloque__elemento--modificador`: `ticket-row__amount`, `btn--primary`, `chip--late`.
 - Colores, tipografía y radios solo con las variables de `:root` (`var(--accent)`, `var(--step-1)`). El modo oscuro las redefine en `@media (prefers-color-scheme: dark)`.
 - Todo está en `src/styles.css`, por secciones numeradas (de los tokens a las utilidades); el orden importa por la cascada. Ver `docs/frontend.md`.
 
 ## Commits
 
-En español y pequeños: un paso que se entiende solo, con `npm run check` en verde. El asunto dice qué cambia («Módulo pantry», «Mueve las fixtures de tickets a fixtures/tickets») y el cuerpo explica por qué y qué no cambia.
+En español y pequeños: un paso que se entiende solo, con `npm run check` en verde. El asunto dice qué cambia («Deja el escáner solo para Compras», «Mueve las fixtures de tickets a fixtures/tickets») y el cuerpo explica por qué y qué no cambia.

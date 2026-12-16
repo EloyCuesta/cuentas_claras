@@ -1,7 +1,7 @@
 {
   "name": "Cuentas claras",
   "short_name": "Cuentas",
-  "description": "Ingresos, gastos y próximos pagos, y la despensa de casa.",
+  "description": "Ingresos, gastos, próximos pagos y compras.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

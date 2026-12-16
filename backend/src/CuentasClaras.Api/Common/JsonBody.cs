@@ -61,13 +61,8 @@ public static class JsonBody
         }
     }
 
-    private static bool IsTicketReader(string path)
-    {
-        const string prefix = "/api/despensa/tickets/leer";
-        return path.TrimEnd('/').Equals("/api/compras/leer", StringComparison.OrdinalIgnoreCase)
-            || path.Equals(prefix, StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
-    }
+    private static bool IsTicketReader(string path) =>
+        path.TrimEnd('/').Equals("/api/compras/leer", StringComparison.OrdinalIgnoreCase);
 
     private static Stream? Decompress(HttpRequest request) => request.Headers.ContentEncoding.ToString().ToLowerInvariant() switch
     {

@@ -1,12 +1,10 @@
 import { createHash } from 'node:crypto'
 import { isValidISODate, toISODate } from '../shared/common/dates.ts'
 import { formatEuros } from '../shared/common/money.ts'
-import { calculatedAmount, canApplyLine, lineProblems, roundRatio } from '../shared/tickets/ticketArithmetic.ts'
+import { roundRatio } from '../shared/tickets/ticketArithmetic.ts'
 import { assessUnits, assessWeight, printedDigits, singleDigitEdit, singleEditVariants } from '../shared/tickets/ticketEvidence.ts'
-import { suggestForTicket } from '../shared/tickets/ticketMatch.ts'
 import { CHECK_LABELS, checkTaxGroups, checkTicket, endsProducts, linesFromText, mergePages, parseTicket, readTaxGroups } from '../shared/tickets/ticketParse.ts'
-import { guessFrequency, nameKey, prettyName, similarity } from '../shared/tickets/ticketText.ts'
-import { validateLineUpdate, validateTicketSave } from '../shared/tickets/ticketValidation.ts'
+import { nameKey, similarity } from '../shared/tickets/ticketText.ts'
 
 /**
  * Ejecutor del corpus de reglas de tickets (fixtures/migration/rules-tickets.json), común al
@@ -29,26 +27,19 @@ const sha256 = (parts: readonly (string | Uint8Array)[]) => {
   return hash.digest('hex')
 }
 
-/** Un cuerpo de petición: `bodyJson` es el texto tal cual llegaría (JSON.parse), `body` ya es JSON y sin ninguno es undefined. */
-const bodyOf = (input: Input): unknown => typeof input.bodyJson === 'string' ? JSON.parse(input.bodyJson) : input.body
-
 const OPERATIONS: Record<string, (input: Input) => unknown> = {
   // shared/common
   formatEuros: (i) => formatEuros(i.cents, i.sign),
   isValidISODate: (i) => isValidISODate(i.value),
   toISODate: (i) => toISODate(i.year, i.month, i.day),
+  // JavaScript: las minúsculas que porta JsCase (ticketParse.ts pone así el nombre de la tienda)
+  toLocaleLowerCaseEach: (i) => (i.texts as string[]).map((text) => text.toLocaleLowerCase('es')),
   // shared/tickets/ticketText.ts
   nameKey: (i) => nameKey(i.text),
   nameKeyEach: (i) => (i.texts as string[]).map(nameKey),
   similarity: (i) => similarity(i.a, i.b),
-  prettyName: (i) => prettyName(i.raw),
-  prettyNameEach: (i) => (i.texts as string[]).map(prettyName),
-  guessFrequency: (i) => guessFrequency(i.raw),
   // shared/tickets/ticketArithmetic.ts
   roundRatio: (i) => roundRatio(i.numerator, i.denominator),
-  calculatedAmount: (i) => calculatedAmount(i.line),
-  lineProblems: (i) => lineProblems(i.line),
-  canApplyLine: (i) => canApplyLine(i.line),
   // shared/tickets/ticketEvidence.ts
   singleDigitEdit: (i) => singleDigitEdit(i.read, i.expected),
   singleEditVariants: (i) => singleEditVariants(i.digits),
@@ -64,18 +55,13 @@ const OPERATIONS: Record<string, (input: Input) => unknown> = {
   checkTicket: (i) => checkTicket(i.lines, i.totalCents, i.adjustments, i.options),
   endsProducts: (i) => endsProducts(i.text),
   checkLabels: () => CHECK_LABELS,
-  // shared/tickets/ticketMatch.ts
-  suggestForTicket: (i) => suggestForTicket(i.lines, i.aliases, i.items),
-  // shared/tickets/ticketValidation.ts
-  validateTicketSave: (i) => validateTicketSave(bodyOf(i)),
-  validateLineUpdate: (i) => validateLineUpdate(bodyOf(i)),
 }
 
-/** Las del dominio de tickets de Express: sus casos quedan fijos en el corpus y los comprueba solo C# (RET-02). */
-export const FIXED_TICKET_OPERATIONS = [
-  'aliasStoreOf', 'fingerprintSource', 'imagesSource', 'lineReviewStatus', 'newItemUnit',
-  'pastedTextSource', 'priceFromLines', 'purchasesFromLines', 'quantityFromLines',
-]
+/**
+ * Las del dominio de tickets de Express: sus casos quedan fijos en el corpus y los comprueba solo C# (RET-02).
+ * Desde que se retiró la Despensa solo quedan las de la huella del origen de una lectura, que Compras guarda.
+ */
+export const FIXED_TICKET_OPERATIONS = ['imagesSource', 'pastedTextSource']
 
 /** Todas las operaciones del corpus: las que ejecuta TypeScript y las fijas. */
 export const TICKET_OPERATIONS = [...Object.keys(OPERATIONS), ...FIXED_TICKET_OPERATIONS].sort()

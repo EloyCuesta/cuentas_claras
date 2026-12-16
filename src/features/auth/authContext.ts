@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-/** «admin» ha escrito el código y ve todo; «invitado» solo ve la despensa. */
+/** «admin» ha escrito el código y ve todo; «invitado» solo ve la pantalla de entrada. */
 export type Role = 'admin' | 'invitado'
 
 export interface AuthContextValue {

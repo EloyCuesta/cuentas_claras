@@ -1,5 +1,7 @@
 # De Despensa a Compras
 
+> **Nota del 16 de diciembre de 2026.** La Despensa compartida se retiró ([decisiones](decisiones.md)). Lo que este plan pide conservar de ella (el acceso de un invitado a las funciones compartidas, los contratos públicos, `#despensa`, la lista, los productos y los datos anteriores fuera del recorrido rápido) ya no rige: sin el código solo se ve la pantalla de entrada. Lo demás sigue vigente, y el registro de abajo se conserva tal cual.
+
 ## Para qué abriría la app después de comprar
 
 Quiero confirmar el ticket, dejar apuntado el gasto una sola vez y saber cuánto me queda de Alimentación. Poder cerrar la app en ese momento es el criterio de éxito. Mantener existencias o revisar cada producto no forma parte de ese trabajo.

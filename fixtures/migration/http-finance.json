@@ -1026,84 +1026,10 @@
         "today": "2026-11-01",
         "login": true,
         "testMode": false,
-        "ids": [
-          "00000000-0000-4000-8000-000000000001",
-          "00000000-0000-4000-8000-000000000002"
-        ],
+        "ids": [],
         "accessCode": "codigo-de-prueba"
       },
       "steps": [
-        {
-          "name": "crear una persona pública antes de importar",
-          "request": {
-            "method": "POST",
-            "path": "/api/despensa/personas",
-            "body": {
-              "name": "Persona de ensayo"
-            }
-          },
-          "expected": {
-            "status": 201,
-            "body": {
-              "ok": true,
-              "data": {
-                "id": "00000000-0000-4000-8000-000000000001",
-                "name": "Persona de ensayo",
-                "createdAt": "2026-11-01T08:00:00.000Z"
-              }
-            },
-            "headers": {
-              "cache-control": "no-store",
-              "content-type": "application/json; charset=utf-8",
-              "set-cookie": null,
-              "retry-after": null
-            }
-          }
-        },
-        {
-          "name": "crear producto ajeno a las finanzas",
-          "request": {
-            "method": "POST",
-            "path": "/api/despensa/productos",
-            "body": {
-              "name": "Leche de ensayo",
-              "ownerId": "00000000-0000-4000-8000-000000000001",
-              "unit": "l",
-              "quantity": 0.125,
-              "target": 2,
-              "frequency": "semanal",
-              "priceCents": null,
-              "notes": ""
-            }
-          },
-          "expected": {
-            "status": 201,
-            "body": {
-              "ok": true,
-              "data": {
-                "id": "00000000-0000-4000-8000-000000000002",
-                "name": "Leche de ensayo",
-                "ownerId": "00000000-0000-4000-8000-000000000001",
-                "unit": "l",
-                "tracking": "cantidad",
-                "quantity": 0.125,
-                "target": 2,
-                "frequency": "semanal",
-                "priceCents": null,
-                "notes": "",
-                "version": 1,
-                "createdAt": "2026-11-01T08:00:00.000Z",
-                "updatedAt": "2026-11-01T08:00:00.000Z"
-              }
-            },
-            "headers": {
-              "cache-control": "no-store",
-              "content-type": "application/json; charset=utf-8",
-              "set-cookie": null,
-              "retry-after": null
-            }
-          }
-        },
         {
           "name": "importar finanzas del navegador",
           "request": {
@@ -1294,68 +1220,6 @@
             "body": {
               "ok": true,
               "data": null
-            },
-            "headers": {
-              "cache-control": "no-store",
-              "content-type": "application/json; charset=utf-8",
-              "set-cookie": null,
-              "retry-after": null
-            }
-          }
-        },
-        {
-          "name": "producto y persona siguen intactos",
-          "request": {
-            "method": "GET",
-            "path": "/api/despensa/productos"
-          },
-          "expected": {
-            "status": 200,
-            "body": {
-              "ok": true,
-              "data": [
-                {
-                  "id": "00000000-0000-4000-8000-000000000002",
-                  "name": "Leche de ensayo",
-                  "ownerId": "00000000-0000-4000-8000-000000000001",
-                  "unit": "l",
-                  "tracking": "cantidad",
-                  "quantity": 0.125,
-                  "target": 2,
-                  "frequency": "semanal",
-                  "priceCents": null,
-                  "notes": "",
-                  "version": 1,
-                  "createdAt": "2026-11-01T08:00:00.000Z",
-                  "updatedAt": "2026-11-01T08:00:00.000Z"
-                }
-              ]
-            },
-            "headers": {
-              "cache-control": "no-store",
-              "content-type": "application/json; charset=utf-8",
-              "set-cookie": null,
-              "retry-after": null
-            }
-          }
-        },
-        {
-          "name": "persona sigue intacta",
-          "request": {
-            "method": "GET",
-            "path": "/api/despensa/personas"
-          },
-          "expected": {
-            "status": 200,
-            "body": {
-              "ok": true,
-              "data": [
-                {
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "name": "Persona de ensayo",
-                  "createdAt": "2026-11-01T08:00:00.000Z"
-                }
-              ]
             },
             "headers": {
               "cache-control": "no-store",

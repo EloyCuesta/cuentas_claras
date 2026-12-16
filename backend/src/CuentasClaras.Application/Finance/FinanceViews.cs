@@ -69,7 +69,7 @@ public sealed record RecurringView(
         rule.Installments, rule.Notes, rule.ExcludedDates, rule.CreatedAt, rule.UpdatedAt);
 }
 
-/// <summary>GET /api/data: solo finanzas (categorías, movimientos y recurrentes), nunca la despensa.</summary>
+/// <summary>GET /api/data: solo finanzas (categorías, movimientos y recurrentes, con sus compras).</summary>
 public sealed record FinanceDataView(IReadOnlyList<CategoryView> Categories, IReadOnlyList<MovementView> Movements, IReadOnlyList<RecurringView> Recurring)
 {
     public static FinanceDataView From(FinanceData data) => new(

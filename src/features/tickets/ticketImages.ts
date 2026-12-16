@@ -415,12 +415,11 @@ export async function analyzeTicketImages(selections: readonly TicketImageSelect
 
 /**
  * Prepara todas las imágenes elegidas de un ticket tal como se envían a leer
- * (las capturas que se solapan, unidas). La usan la revisión y el banco de
+ * (las capturas que se solapan, unidas). La usan el escáner y el banco de
  * medida (`tools/banco-tickets/`), para medir exactamente lo que hace la app.
- * Devuelve también cada franja como Blob, para enseñarla con una URL local.
  */
 export async function prepareTicketImages(selections: readonly TicketImageSelection[], onStep?: (step: TicketImageStep) => void,
-  cache: TicketImageCache = createTicketImageCache()): Promise<{ segments: TicketSegment[]; warnings: string[]; blobs: Blob[] }> {
+  cache: TicketImageCache = createTicketImageCache()): Promise<{ segments: TicketSegment[]; warnings: string[] }> {
   if (selections.length === 0) throw new TicketImageError('Elige una imagen del ticket.')
   const sources = await decodeAll(selections, cache, onStep)
   const plan = await cache.plan(sources)
@@ -432,7 +431,6 @@ export async function prepareTicketImages(selections: readonly TicketImageSelect
     if (width > height * 1.5) warnings.push('La imagen es horizontal. Si el texto está girado, vuelve atrás y gira la foto antes de leer.')
   }
   const segments: TicketSegment[] = []
-  const blobs: Blob[] = []
   let bytes = 0
   for (const [imageIndex, group] of groups.entries()) {
     const sourcesOf = group.sources.map((i) => sources[i])
@@ -495,9 +493,8 @@ export async function prepareTicketImages(selections: readonly TicketImageSelect
       bytes += blob.size
       if (blob.size > MAX_SEGMENT_BYTES || bytes > MAX_TOTAL_BYTES) throw new TicketImageError('Las imágenes son demasiado grandes. Recorta los márgenes y la publicidad.')
       segments.push({ image: await toBase64(blob), imageIndex, segmentIndex, offsetY, fullHeight: outputHeight })
-      blobs.push(blob)
     }
   }
   if (segments.length > MAX_SEGMENTS || bytes > MAX_TOTAL_BYTES) throw new TicketImageError('El conjunto supera 24 franjas o 20 MB. Recorta las zonas informativas antes de leer.')
-  return { segments, warnings: [...new Set(warnings)], blobs }
+  return { segments, warnings: [...new Set(warnings)] }
 }

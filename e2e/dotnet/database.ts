@@ -56,15 +56,17 @@ export function dropDotnetDatabase(): Promise<void> {
   })
 }
 
-/** Las tablas en el orden de sus claves foráneas: primero lo que apunta a otras. */
+/**
+ * Las tablas en el orden de sus claves foráneas: primero lo que apunta a otras. Las pantry_* de la Despensa retirada
+ * siguen en el esquema, pero la app ya no las escribe: no hace falta vaciarlas.
+ */
 const TABLES = [
-  'pantry_ticket_lines', 'pantry_tickets', 'pantry_aliases', 'pantry_events', 'pantry_items', 'pantry_people', 'pantry_settings',
   'purchase_adjustments', 'purchase_lines', 'purchases', 'movements', 'recurring_excluded_dates', 'recurring_rules', 'categories', 'meta',
 ] as const
 
 /**
  * Lo que hacía POST /api/test/reset de Express: la base como recién creada (las categorías iniciales y nada más), en
- * una transacción con los bloqueos de finanzas y de tickets. Comprueba antes que la conexión está en la base del ensayo.
+ * una transacción con el bloqueo de finanzas. Comprueba antes que la conexión está en la base del ensayo.
  */
 export async function resetDotnetDatabase(): Promise<void> {
   const settings = config()
@@ -74,7 +76,7 @@ export async function resetDotnetDatabase(): Promise<void> {
     if (rows[0]?.name !== DOTNET_E2E_DATABASE) throw new Error(`[e2e .NET] La conexión no está en ${DOTNET_E2E_DATABASE}: no se vacía nada.`)
     await connection.beginTransaction()
     try {
-      await connection.query("SELECT name FROM app_locks WHERE name IN ('finance', 'tickets') ORDER BY name FOR UPDATE")
+      await connection.query("SELECT name FROM app_locks WHERE name = 'finance' FOR UPDATE")
       for (const table of TABLES) await connection.query(`DELETE FROM ${table}`)
       // DEFAULT_CATEGORIES pone cada principal antes que sus subcategorías (clave foránea parent_id).
       for (const category of DEFAULT_CATEGORIES) {

@@ -2,7 +2,7 @@ import { Component, type ReactNode } from 'react'
 
 /**
  * Mientras carga: la forma de lo que viene, en gris (decorativa, oculta a los lectores de pantalla), con el texto de
- * carga de siempre («Cargando la despensa…»), visible y anunciado (role="status").
+ * carga de siempre («Abriendo tus cuentas…»), visible y anunciado (role="status").
  */
 export function Skeleton({ label, blocks = 3 }: { label: string; blocks?: number }) {
   return (

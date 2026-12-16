@@ -8,10 +8,9 @@ using CuentasClaras.Infrastructure.Tickets;
 namespace CuentasClaras.Tests;
 
 /// <summary>
-/// La lectura de tickets en .NET (TIC-02), por HTTP sobre MySQL real y como invitado: como «API de tickets» de
-/// server/modules/tickets/tickets.test.ts, con un lector falso que devuelve el OCR guardado del ticket de ejemplo
-/// (fixtures/tickets/ticket-lidl-ejemplo.ocr.json). Validación y límites de las imágenes y las franjas, duplicados por
-/// origen, por contenido y posibles, y el primer paso del contrato http-tickets.json, exacto.
+/// La lectura de tickets de Compras (POST /api/compras/leer), por HTTP sobre MySQL real y con sesión, con un lector falso
+/// que devuelve el OCR guardado del ticket de ejemplo (fixtures/tickets/ticket-lidl-ejemplo.ocr.json): lo que devuelve sin
+/// guardar nada, la huella del origen, y la validación y los límites de las imágenes y las franjas.
 /// </summary>
 [Trait("Categoria", TestDatabase.Category)]
 public sealed class TicketReadHttpTests
@@ -47,7 +46,7 @@ public sealed class TicketReadHttpTests
         var database = await TestDatabase.Create();
         var clock = new FixedClock(DateTimeOffset.Parse(Now, CultureInfo.InvariantCulture).ToUnixTimeMilliseconds()) { TodayDate = today };
         var (opened, _) = await database.Open(clock);
-        return (database, await TestApi.Start(opened, clock, ids.Length > 0 ? new QueuedIds(ids) : null, login: false, reader: reader));
+        return (database, await TestApi.Start(opened, clock, ids.Length > 0 ? new QueuedIds(ids) : null, reader: reader));
     }
 
     /// <summary>La cabecera de un PNG de ese tamaño (imageInfo solo lee la cabecera), con relleno hasta <paramref name="bytes"/>.</summary>
@@ -71,65 +70,97 @@ public sealed class TicketReadHttpTests
 
     private static string Base64(byte[] bytes) => Convert.ToBase64String(bytes);
 
+    private const string ReadPath = "/api/compras/leer";
+
+    /// <summary>
+    /// La respuesta exacta de Express a este texto (http-tickets.json, retirado con la Despensa), con las sugerencias
+    /// vacías: Compras no empareja productos. Fija la forma del borrador que usa la web (orden, nulls y evidencia).
+    /// </summary>
+    private const string ExpressTextBody = """
+        {"ok":true,"data":{"ticket":{"store":"lidl","storeName":"Lidl","address":"","date":"2026-10-31","time":null,
+        "totalCents":100,"lines":[{"position":0,"rawName":"PAN ENSAYO","key":"PAN ENSAYO","quantity":1,"unitPriceCents":null,
+        "amountCents":100,"discountCents":0,"weightKg":null,"pricePerKgCents":null,"taxCode":"A","flags":[],
+        "evidence":{"text":"PAN ENSAYO 1,00 A","reread":null,"normalized":"PAN ENSAYO 1,00 A","recognizedCents":100,
+        "calculatedCents":null,"selectedBy":"read","issues":[]}}],"adjustments":[],"issues":[],
+        "check":{"status":"cuadra","linesTotalCents":100,"differenceCents":0,"unreadable":0,"pending":0},"taxGroups":[],
+        "paymentMethod":null},"suggestions":{},"duplicate":null,"possibleDuplicate":null,
+        "sourceFingerprint":"5d53146463cef2fd82dcca878d92569cab2dd1a39d7ced20c4c7d7cd122735ec",
+        "importId":"00000000-0000-4000-8000-000000000001"}}
+        """;
+
     [Fact]
-    public async Task Lee_el_texto_del_contrato_de_tickets_con_la_misma_respuesta_que_Express()
+    public async Task Lee_el_texto_con_la_respuesta_exacta_de_Express_salvo_las_sugerencias()
     {
-        using var contract = CorpusJson.Load("http-tickets.json");
-        var scenario = contract.RootElement.GetProperty("scenarios")[0];
-        var step = scenario.GetProperty("steps")[0];
-        Assert.Equal("/api/despensa/tickets/leer", step.GetProperty("request").GetProperty("path").GetString());
         var (database, api) = await Start(new FakeReader(null), "2026-11-01", "00000000-0000-4000-8000-000000000001");
         await using var _db = database;
         await using var _api = api;
-        using var response = await api.Send("POST", "/api/despensa/tickets/leer", step.GetProperty("request").GetProperty("body").GetRawText());
+        using var response = await api.Send("POST", ReadPath,
+            """{"texto":"LIDL\nEUR\nPAN ENSAYO 1,00 A\nTOTAL 1,00\nFECHA: 31/10/26","hoy":"2026-11-01"}""");
         Assert.Equal(200, (int)response.StatusCode);
+        using var expected = JsonDocument.Parse(ExpressTextBody);
         using var actual = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        Assert.True(JsonElement.DeepEquals(step.GetProperty("expected").GetProperty("body"), actual.RootElement), actual.RootElement.GetRawText());
+        Assert.True(JsonElement.DeepEquals(expected.RootElement, actual.RootElement), actual.RootElement.GetRawText());
         Assert.Equal("no-store", TestApi.Header(response, "cache-control"));
     }
 
     [Fact]
-    public async Task Lee_un_ticket_sin_guardar_nada_y_propone_productos_nuevos_con_nombres_legibles()
+    public async Task Lee_un_ticket_con_el_lector_falso_y_no_guarda_nada()
     {
         var reader = new FakeReader(LidlOcr());
         var (database, api) = await Start(reader);
         await using var _db = database;
         await using var _api = api;
-        var draft = await api.Data("POST", "/api/despensa/tickets/leer", new { imagenes = new[] { Base64(LidlPng) }, hoy = "2026-10-25" });
+        var draft = await api.Data("POST", ReadPath, new { imagenes = new[] { Base64(LidlPng) }, hoy = "2026-10-25" });
         var ticket = draft.GetProperty("ticket");
         Assert.Equal(("lidl", "2026-10-24", "18:05", 5251L), (ticket.GetProperty("store").GetString(), ticket.GetProperty("date").GetString(),
             ticket.GetProperty("time").GetString(), ticket.GetProperty("totalCents").GetInt64()));
+        Assert.Contains(ticket.GetProperty("lines").EnumerateArray(), line => line.GetProperty("rawName").GetString() == "LECHE SEMIDESNATADA");
         // La suma coincide; las tres lecturas con cifras de más quedan por confirmar.
         var check = ticket.GetProperty("check");
         Assert.Equal(("pendiente", 0L, 3), (check.GetProperty("status").GetString(), check.GetProperty("differenceCents").GetInt64(), check.GetProperty("pending").GetInt32()));
+        // La forma de siempre, sin nada de la Despensa: ni sugerencias ni duplicados.
+        Assert.Empty(draft.GetProperty("suggestions").EnumerateObject());
         Assert.Equal(JsonValueKind.Null, draft.GetProperty("duplicate").ValueKind);
-        Assert.Equal("{\"kind\":\"new\",\"name\":\"Leche semidesnatada\",\"frequency\":\"semanal\"}",
-            draft.GetProperty("suggestions").GetProperty("LECHE SEMIDESNATADA").GetRawText());
-        Assert.Equal("mensual", draft.GetProperty("suggestions").GetProperty("PAPEL HIGIENICO 12R").GetProperty("frequency").GetString());
+        Assert.Equal(JsonValueKind.Null, draft.GetProperty("possibleDuplicate").ValueKind);
         // La huella del origen son los bytes de la imagen; el lector recibe esos mismos bytes y ninguna franja.
         var (images, segments) = Assert.Single(reader.Calls);
         Assert.Equal(LidlPng, Assert.Single(images));
         Assert.Null(segments);
         Assert.Equal(new Sha256Hasher().Sha256Hex(TicketIdentity.ImagesSource([LidlPng])), draft.GetProperty("sourceFingerprint").GetString());
         Assert.Matches("^[0-9a-f-]{36}$", draft.GetProperty("importId").GetString());
-        // No guarda nada.
-        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM pantry_tickets"));
-        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM pantry_items"));
+        // No guarda nada: ni la compra ni el gasto.
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchases"));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM movements"));
     }
 
     [Fact]
-    public async Task Compras_admite_foto_sin_productos_solo_con_sesion_y_no_publica_la_lectura()
+    public async Task Leer_dos_veces_el_mismo_texto_da_la_misma_huella_de_origen_y_otro_importId()
+    {
+        const string Text = "LIDL\nEUR\nPAN ENSAYO 1,00 A\nTOTAL 1,00\nFECHA: 31/10/26";
+        var (database, api) = await Start(new FakeReader(null));
+        await using var _db = database;
+        await using var _api = api;
+        var first = await api.Data("POST", ReadPath, new { texto = Text, hoy = "2026-11-01" });
+        // El mismo texto con otros saltos al final: el mismo origen, para que ConfirmPurchase reconozca la compra repetida.
+        var second = await api.Data("POST", ReadPath, new { texto = Text + "\n\n", hoy = "2026-11-01" });
+        var expected = new Sha256Hasher().Sha256Hex([new FingerprintPart(TicketIdentity.PastedTextSource(Text), null)]);
+        Assert.Equal(expected, first.GetProperty("sourceFingerprint").GetString());
+        Assert.Equal(expected, second.GetProperty("sourceFingerprint").GetString());
+        Assert.NotEqual(first.GetProperty("importId").GetString(), second.GetProperty("importId").GetString());
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchases"));
+    }
+
+    [Fact]
+    public async Task Compras_admite_foto_sin_productos_solo_con_sesion_y_no_guarda_la_lectura()
     {
         var reader = new FakeReader([TicketParser.LinesFromText("LIDL\n24/10/2026 18:05")]);
         var (database, api) = await Start(reader);
         await using var _db = database;
         await using var _api = api;
-        const string path = "/api/compras/leer";
         var body = new { imagenes = new[] { Base64(LidlPng) } };
-        Assert.Equal(401, (await api.Call("POST", path, body)).Status);
+        Assert.Equal(401, (await api.Call("POST", ReadPath, body, guest: true)).Status);
         Assert.Empty(reader.Calls);
-        await api.SignIn();
-        var draft = await api.Data("POST", path, body);
+        var draft = await api.Data("POST", ReadPath, body);
         var ticket = draft.GetProperty("ticket");
         Assert.Empty(ticket.GetProperty("lines").EnumerateArray());
         Assert.Equal(JsonValueKind.Null, ticket.GetProperty("totalCents").ValueKind);
@@ -137,7 +168,7 @@ public sealed class TicketReadHttpTests
         Assert.Equal("2026-10-24", ticket.GetProperty("date").GetString());
         Assert.Empty(draft.GetProperty("suggestions").EnumerateObject());
         Assert.Equal(64, draft.GetProperty("sourceFingerprint").GetString()!.Length);
-        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM pantry_tickets"));
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM purchases"));
         Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM movements"));
     }
 
@@ -147,19 +178,18 @@ public sealed class TicketReadHttpTests
         var (database, api) = await Start(new FakeReader(LidlOcr()));
         await using var _db = database;
         await using var _api = api;
-        const string Path = "/api/despensa/tickets/leer";
-        await api.Fails("POST", Path, null, 400, "VALIDATION", "Falta el cuerpo de la petición en JSON.");
-        await api.Fails("POST", Path, new { }, 400, "VALIDATION", "Elige al menos una imagen del ticket.");
-        await api.Fails("POST", Path, new { imagenes = Array.Empty<string>() }, 400, "VALIDATION", "Elige al menos una imagen del ticket.");
-        await api.Fails("POST", Path, new { imagenes = new[] { Base64("hola"u8.ToArray()) } }, 400, "VALIDATION", "La imagen 1 no es una imagen PNG o JPEG.");
-        await api.Fails("POST", Path, new { imagenes = new object[] { Base64(LidlPng), 5 } }, 400, "VALIDATION", "La imagen 2 no es válida.");
-        await api.Fails("POST", Path, new { imagenes = Enumerable.Repeat(Base64(LidlPng), 7) }, 400, "VALIDATION",
+        await api.Fails("POST", ReadPath, null, 400, "VALIDATION", "Falta el cuerpo de la petición en JSON.");
+        await api.Fails("POST", ReadPath, new { }, 400, "VALIDATION", "Elige al menos una imagen del ticket.");
+        await api.Fails("POST", ReadPath, new { imagenes = Array.Empty<string>() }, 400, "VALIDATION", "Elige al menos una imagen del ticket.");
+        await api.Fails("POST", ReadPath, new { imagenes = new[] { Base64("hola"u8.ToArray()) } }, 400, "VALIDATION", "La imagen 1 no es una imagen PNG o JPEG.");
+        await api.Fails("POST", ReadPath, new { imagenes = new object[] { Base64(LidlPng), 5 } }, 400, "VALIDATION", "La imagen 2 no es válida.");
+        await api.Fails("POST", ReadPath, new { imagenes = Enumerable.Repeat(Base64(LidlPng), 7) }, 400, "VALIDATION",
             "Se pueden leer como máximo 6 imágenes o franjas de un mismo ticket.");
-        await api.Fails("POST", Path, new { texto = "   " }, 400, "VALIDATION", "Pega el texto del ticket.");
-        await api.Fails("POST", Path, new { texto = new string('x', 20_001) }, 400, "VALIDATION", "El texto del ticket es demasiado largo.");
-        await api.Fails("POST", Path, new { texto = "Hola\nAdiós" }, 400, "VALIDATION",
-            "No se ha encontrado ningún producto en el ticket. Prueba con una captura más nítida o pega el texto.");
-        var pasted = await api.Data("POST", Path, new { texto = "MERCADONA, S.A.\n28/10/2026 19:24\n1 PAN BARRA   0,60\nTOTAL   0,60", hoy = "2026-10-28" });
+        await api.Fails("POST", ReadPath, new { texto = "   " }, 400, "VALIDATION", "Pega el texto del ticket.");
+        await api.Fails("POST", ReadPath, new { texto = new string('x', 20_001) }, 400, "VALIDATION", "El texto del ticket es demasiado largo.");
+        // Sin productos no es un error en Compras: una cabecera sola permite completar el pago.
+        Assert.Empty((await api.Data("POST", ReadPath, new { texto = "Hola\nAdiós" })).GetProperty("ticket").GetProperty("lines").EnumerateArray());
+        var pasted = await api.Data("POST", ReadPath, new { texto = "MERCADONA, S.A.\n28/10/2026 19:24\n1 PAN BARRA   0,60\nTOTAL   0,60", hoy = "2026-10-28" });
         Assert.Equal(("otra", "Mercadona", 60L), (pasted.GetProperty("ticket").GetProperty("store").GetString(),
             pasted.GetProperty("ticket").GetProperty("storeName").GetString(), pasted.GetProperty("ticket").GetProperty("totalCents").GetInt64()));
 
@@ -167,7 +197,7 @@ public sealed class TicketReadHttpTests
         var (brokenDatabase, broken) = await Start(new FakeReader(null, fails: true));
         await using var _brokenDb = brokenDatabase;
         await using var _broken = broken;
-        await broken.Fails("POST", Path, new { imagenes = new[] { Base64(LidlPng) } }, 400, "VALIDATION", Blurry);
+        await broken.Fails("POST", ReadPath, new { imagenes = new[] { Base64(LidlPng) } }, 400, "VALIDATION", Blurry);
     }
 
     [Fact]
@@ -177,21 +207,20 @@ public sealed class TicketReadHttpTests
         var (database, api) = await Start(reader);
         await using var _db = database;
         await using var _api = api;
-        const string Path = "/api/despensa/tickets/leer";
-        await api.Fails("POST", Path, new { imagenes = new[] { Base64(Png(9000, 10)) } }, 400, "VALIDATION", "La imagen 1 es demasiado grande para leerla.");
-        await api.Fails("POST", Path, new { imagenes = new[] { Base64(Png(10, 40_001)) } }, 400, "VALIDATION", "La imagen 1 es demasiado grande para leerla.");
-        await api.Fails("POST", Path, new { imagenes = new[] { Base64(LidlPng), Base64(Png(7000, 7000)) } }, 400, "VALIDATION",
+        await api.Fails("POST", ReadPath, new { imagenes = new[] { Base64(Png(9000, 10)) } }, 400, "VALIDATION", "La imagen 1 es demasiado grande para leerla.");
+        await api.Fails("POST", ReadPath, new { imagenes = new[] { Base64(Png(10, 40_001)) } }, 400, "VALIDATION", "La imagen 1 es demasiado grande para leerla.");
+        await api.Fails("POST", ReadPath, new { imagenes = new[] { Base64(LidlPng), Base64(Png(7000, 7000)) } }, 400, "VALIDATION",
             "La imagen 2 es demasiado grande para leerla.");
-        await api.Fails("POST", Path, new { imagenes = new[] { Base64(Png(100, 100, 8 * 1024 * 1024 + 1)) } }, 400, "VALIDATION",
+        await api.Fails("POST", ReadPath, new { imagenes = new[] { Base64(Png(100, 100, 8 * 1024 * 1024 + 1)) } }, 400, "VALIDATION",
             "La imagen 1 es demasiado grande (máximo 8 MB).");
         var big = Base64(Png(100, 100, 7 * 1024 * 1024));
-        await api.Fails("POST", Path, new { imagenes = new[] { big, big, big } }, 400, "VALIDATION",
+        await api.Fails("POST", ReadPath, new { imagenes = new[] { big, big, big } }, 400, "VALIDATION",
             "Las imágenes superan 20 MB. Recorta los márgenes o el contenido publicitario.");
         Assert.Empty(reader.Calls);
 
         // Un JPEG y una data URL (el prefijo no cuenta), con un carácter suelto que el decodificador de Node se salta.
         var jpeg = Jpeg(640, 480);
-        await api.Data("POST", Path, new { imagenes = new[] { "data:image/png;base64," + Base64(LidlPng), Base64(jpeg).Insert(4, "*") } });
+        await api.Data("POST", ReadPath, new { imagenes = new[] { "data:image/png;base64," + Base64(LidlPng), Base64(jpeg).Insert(4, "*") } });
         var (images, _) = Assert.Single(reader.Calls);
         Assert.Equal(LidlPng, images[0]);
         Assert.Equal(jpeg, images[1]);
@@ -204,91 +233,31 @@ public sealed class TicketReadHttpTests
         var (database, api) = await Start(reader);
         await using var _db = database;
         await using var _api = api;
-        const string Path = "/api/despensa/tickets/leer";
         object Franja(byte[] image, int imageIndex, int segmentIndex, int offsetY, int fullHeight) =>
             new { image = Base64(image), imageIndex, segmentIndex, offsetY, fullHeight };
         var top = Png(100, 60);
         var bottom = Png(100, 40);
 
-        await api.Data("POST", Path, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(bottom, 0, 1, 60, 100), Franja(Png(80, 50), 1, 0, 0, 50) } });
+        await api.Data("POST", ReadPath, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(bottom, 0, 1, 60, 100), Franja(Png(80, 50), 1, 0, 0, 50) } });
         var (images, segments) = Assert.Single(reader.Calls);
         Assert.Equal(3, images.Count);
         Assert.Equal(new[] { new TicketSegmentInput(0, 0, 0, 100), new TicketSegmentInput(0, 1, 60, 100), new TicketSegmentInput(1, 0, 0, 50) }, segments);
 
         const string Unordered = "Las franjas deben estar ordenadas y pertenecer a la misma imagen.";
-        await api.Fails("POST", Path, new { franjas = new[] { Franja(bottom, 0, 1, 60, 100) } }, 400, "VALIDATION", Unordered);
-        await api.Fails("POST", Path, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(Png(90, 40), 0, 1, 60, 100) } }, 400, "VALIDATION", Unordered);
+        await api.Fails("POST", ReadPath, new { franjas = new[] { Franja(bottom, 0, 1, 60, 100) } }, 400, "VALIDATION", Unordered);
+        await api.Fails("POST", ReadPath, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(Png(90, 40), 0, 1, 60, 100) } }, 400, "VALIDATION", Unordered);
         // Como en Express, el desplazamiento tiene que crecer (pueden solaparse) y la franja caber en la imagen entera.
-        await api.Fails("POST", Path, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(bottom, 0, 1, 0, 100) } }, 400, "VALIDATION", Unordered);
-        await api.Fails("POST", Path, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(bottom, 0, 1, 70, 100) } }, 400, "VALIDATION", Unordered);
-        await api.Data("POST", Path, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(bottom, 0, 1, 50, 100) } });
-        await api.Fails("POST", Path, new { franjas = new[] { Franja(Png(100, 4097), 0, 0, 0, 5000) } }, 400, "VALIDATION", Unordered);
-        await api.Fails("POST", Path, new { franjas = new[] { Franja(top, 6, 0, 0, 100) } }, 400, "VALIDATION", "Las coordenadas de las franjas no son válidas.");
-        await api.Fails("POST", Path, new { franjas = new[] { new { image = Base64(top), imageIndex = 0, segmentIndex = 0, offsetY = 0, fullHeight = 1.5 } } },
+        await api.Fails("POST", ReadPath, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(bottom, 0, 1, 0, 100) } }, 400, "VALIDATION", Unordered);
+        await api.Fails("POST", ReadPath, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(bottom, 0, 1, 70, 100) } }, 400, "VALIDATION", Unordered);
+        await api.Data("POST", ReadPath, new { franjas = new[] { Franja(top, 0, 0, 0, 100), Franja(bottom, 0, 1, 50, 100) } });
+        await api.Fails("POST", ReadPath, new { franjas = new[] { Franja(Png(100, 4097), 0, 0, 0, 5000) } }, 400, "VALIDATION", Unordered);
+        await api.Fails("POST", ReadPath, new { franjas = new[] { Franja(top, 6, 0, 0, 100) } }, 400, "VALIDATION", "Las coordenadas de las franjas no son válidas.");
+        await api.Fails("POST", ReadPath, new { franjas = new[] { new { image = Base64(top), imageIndex = 0, segmentIndex = 0, offsetY = 0, fullHeight = 1.5 } } },
             400, "VALIDATION", "Las coordenadas de las franjas no son válidas.");
-        await api.Fails("POST", Path, new { franjas = new object[] { new { imageIndex = 0 } } }, 400, "VALIDATION", "La imagen 1 no es válida.");
-        await api.Fails("POST", Path, new { franjas = Enumerable.Repeat(Franja(top, 0, 0, 0, 100), 25) }, 400, "VALIDATION",
+        await api.Fails("POST", ReadPath, new { franjas = new object[] { new { imageIndex = 0 } } }, 400, "VALIDATION", "La imagen 1 no es válida.");
+        await api.Fails("POST", ReadPath, new { franjas = Enumerable.Repeat(Franja(top, 0, 0, 0, 100), 25) }, 400, "VALIDATION",
             "Se pueden leer como máximo 24 imágenes o franjas de un mismo ticket.");
         Assert.Equal(2, reader.Calls.Count);
-    }
-
-    private const string Pan = "LIDL\nEUR\nPAN ENSAYO 1,00 A\nTOTAL 1,00\nFECHA: 31/10/26";
-
-    private static async Task SeedTicket(TestDatabase database, string id, string fingerprint, string? sourceFingerprint, string rawName, string? time = null) =>
-        await SeedTicketLines(database, id, fingerprint, sourceFingerprint, time, (rawName, 100));
-
-    private static async Task SeedTicketLines(TestDatabase database, string id, string fingerprint, string? sourceFingerprint, string? time,
-        params (string RawName, long AmountCents)[] lines)
-    {
-        await database.Execute(
-            "INSERT INTO pantry_tickets (id, store, store_name, purchase_date, purchase_time, total_cents, fingerprint, created_at, source_fingerprint) " +
-            "VALUES (?, 'lidl', 'Lidl', '2026-10-31', ?, 100, ?, ?, ?)", id, time, fingerprint, Now, sourceFingerprint);
-        for (var i = 0; i < lines.Length; i++)
-            await database.Execute(
-                "INSERT INTO pantry_ticket_lines (id, ticket_id, position, raw_name, name_key, quantity, amount_cents, tax_code) VALUES (?, ?, ?, ?, ?, 1, ?, 'A')",
-                $"{id}-{i}", id, i, lines[i].RawName, lines[i].RawName, lines[i].AmountCents);
-    }
-
-    [Fact]
-    public async Task Reconoce_el_mismo_origen_el_mismo_contenido_con_una_huella_antigua_y_el_posible_duplicado()
-    {
-        var (database, api) = await Start(new FakeReader(null));
-        await using var _db = database;
-        await using var _api = api;
-        const string Path = "/api/despensa/tickets/leer";
-        var first = await api.Data("POST", Path, new { texto = Pan, hoy = "2026-11-01" });
-        Assert.Equal(JsonValueKind.Null, first.GetProperty("duplicate").ValueKind);
-        Assert.Equal(JsonValueKind.Null, first.GetProperty("possibleDuplicate").ValueKind);
-
-        // El mismo texto (con otros espacios) ya guardado desde otra lectura: el resumen del guardado.
-        await SeedTicket(database, "t-1", "huella-1", first.GetProperty("sourceFingerprint").GetString(), "LECHE");
-        var same = await api.Data("POST", Path, new { texto = Pan + "\n\n", hoy = "2026-11-01" });
-        Assert.Equal(
-            $"{{\"id\":\"t-1\",\"store\":\"lidl\",\"storeName\":\"Lidl\",\"address\":\"\",\"date\":\"2026-10-31\",\"time\":null,\"totalCents\":100,\"linesCount\":1,\"productsCount\":0,\"createdAt\":\"{Now}\"}}",
-            same.GetProperty("duplicate").GetRawText());
-        Assert.Equal(JsonValueKind.Null, same.GetProperty("possibleDuplicate").ValueKind);
-
-        // Otro texto con el mismo contenido que un ticket guardado con una huella antigua: el ticket entero, con sus líneas.
-        await database.Execute("DELETE FROM pantry_tickets");
-        await SeedTicket(database, "t-2", "huella-antigua", null, "PAN ENSAYO");
-        var content = await api.Data("POST", Path, new { texto = Pan.Replace("LIDL\nEUR", "LIDL\nCALLE INVENTADA 1\nEUR"), hoy = "2026-11-01" });
-        var duplicate = content.GetProperty("duplicate");
-        Assert.Equal("t-2", duplicate.GetProperty("id").GetString());
-        var line = Assert.Single(duplicate.GetProperty("lines").EnumerateArray());
-        Assert.Equal("{\"id\":\"t-2-0\",\"position\":0,\"rawName\":\"PAN ENSAYO\",\"quantity\":1,\"unitPriceCents\":null,\"amountCents\":100,\"discountCents\":0,\"weightKg\":null,\"pricePerKgCents\":null,\"taxCode\":\"A\",\"itemId\":null,\"occasional\":false,\"reviewStatus\":\"verified\",\"confirmed\":false}",
-            line.GetRawText());
-        Assert.Equal("[]", duplicate.GetProperty("adjustments").GetRawText());
-
-        // Otra compra en la misma tienda, el mismo día y por lo mismo, sin hora: puede ser el mismo ticket.
-        await database.Execute("DELETE FROM pantry_tickets");
-        await SeedTicket(database, "t-3", "huella-3", null, "LECHE");
-        var possible = await api.Data("POST", Path, new { texto = Pan, hoy = "2026-11-01" });
-        Assert.Equal(JsonValueKind.Null, possible.GetProperty("duplicate").ValueKind);
-        Assert.Equal("t-3", possible.GetProperty("possibleDuplicate").GetProperty("id").GetString());
-        // A otra hora ya no lo es.
-        await database.Execute("UPDATE pantry_tickets SET purchase_time = '09:00'");
-        var other = await api.Data("POST", Path, new { texto = Pan + "\nHORA: 12:34:00", hoy = "2026-11-01" });
-        Assert.Equal(JsonValueKind.Null, other.GetProperty("possibleDuplicate").ValueKind);
     }
 }
 

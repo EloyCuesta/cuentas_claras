@@ -22,32 +22,33 @@ const corpus = JSON.parse(readFileSync(new URL('../fixtures/migration/rules-tick
   cases: TicketRuleCase[]
 }
 
-/** Las huellas golden de los tickets guardados (las fijaba «las huellas no cambian…» de Express). */
+/** Las huellas golden del origen de una lectura (las fijaba «las huellas no cambian…» de Express): Compras las guarda. */
 const GOLDEN: Record<string, string> = {
   'huella-golden-texto': 'a8737b2f4204b7b1b9c9b81440ae55228438a252a379693401a3cdfdc19a71e4',
   'huella-golden-imagenes': '74707bc9bd62595e3ac455802d512b5aa806bf0bc49a863157e635ad2b397a5e',
-  'huella-golden-ticket': '4ee26779153a9a0ba92b3af35f8f543155cfe656884bd3d4d5693140d5baeb30',
 }
 
 describe('reglas de tickets portables (TIC-01)', () => {
   it('identifica el corpus y no pierde casos ni operaciones', () => {
     expect(corpus.format).toBe('cuentas-claras-ticket-rules-v1')
     expect(corpus.provenance).toContain('Sin datos de la instalación')
-    expect(corpus.cases).toHaveLength(545)
+    // 545 hasta que se retiró la Despensa: sus 261 casos (emparejar, guardar, la huella del ticket guardado…) se fueron con ella,
+    // y las minúsculas de cada carácter (toLocaleLowerCaseEach) sustituyen a prettyNameEach.
+    expect(corpus.cases).toHaveLength(285)
     expect(new Set(corpus.cases.map((test) => test.id)).size).toBe(corpus.cases.length)
     expect(corpus.operations).toEqual(TICKET_OPERATIONS)
     expect([...new Set(corpus.cases.map((test) => test.operation))].sort()).toEqual(TICKET_OPERATIONS)
   })
 
-  it('contiene las tres huellas golden de los tickets guardados', () => {
+  it('contiene las dos huellas golden del origen de una lectura', () => {
     for (const [id, sha256] of Object.entries(GOLDEN)) {
       expect(corpus.cases.find((test) => test.id === id)?.expected).toMatchObject({ sha256 })
     }
   })
 
-  it('conserva fijos los 51 casos del dominio de tickets de Express, que comprueba C#', () => {
+  it('conserva fijos los 6 casos de la huella del origen, del dominio de tickets de Express, que comprueba C#', () => {
     const fixed = corpus.cases.filter((test) => FIXED_TICKET_OPERATIONS.includes(test.operation))
-    expect(fixed).toHaveLength(51)
+    expect(fixed).toHaveLength(6)
     expect([...new Set(fixed.map((test) => test.operation))].sort()).toEqual(FIXED_TICKET_OPERATIONS)
   })
 

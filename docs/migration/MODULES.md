@@ -2,6 +2,8 @@
 
 Referencia actual: main, que desde el 4 de noviembre de 2026 contiene refactor/arquitectura-hexagonal (BASE-01 partió de `7eebed2`) y la fase MYSQL. El documento inicial de `9d1df17` describía `91832a5`; las fuentes siguientes corresponden a main. Las rutas de esta página existían en Express y hoy las atiende .NET (todas las tareas están `verificado` en [STATUS.md](STATUS.md); Express se quitó en RET-04). Las menciones a Express y a «hoy» de las tablas son del punto de partida. Toda ruta lleva el prefijo `/api`. Los cuerpos y respuestas exactos se caracterizan desde tipos, validadores, rutas y consumidores en `BASE-01`; estas tablas no sustituyen esa comprobación.
 
+> **La Despensa se retiró el 16 de diciembre de 2026** ([decisiones](../decisiones.md)). Las secciones «Pantry» y «Tickets» de abajo son historia: Pantry y sus rutas ya no existen, y de Tickets queda la lectura de Compras ([el módulo](../../backend/src/CuentasClaras.Application/Tickets/AGENTS.md)).
+
 El [índice de la API actual](../api.md) contiene 39 pares método/ruta de aplicación (health 1, auth 3, finance 12, pantry 16 y tickets 7), más `POST /api/test/reset`, exclusivo de pruebas. Las descripciones detalladas siguen en los AGENTS de cada módulo; aquí se asignan a las entregas de migración.
 
 Cada ID corresponde a una unidad de trabajo en [STATUS.md](STATUS.md). Completar una funcionalidad exige sus reglas, caso de uso, adaptadores, consumidor afectado y comprobaciones, no solo una nueva carpeta.
@@ -48,7 +50,7 @@ Validación: pruebas del repositorio, pruebas `shared/finance/*.test.ts` y los r
 
 ## Pantry: despensa
 
-Fuentes: repositorio, rutas, [reglas y tipos](../../shared/pantry), [API React](../../src/features/pantry/api.ts), [proveedor de estado](../../src/features/pantry/PantryProvider.tsx) y [componentes](../../src/features/pantry/components).
+Fuentes: repositorio, rutas, reglas y tipos, API React, proveedor de estado y componentes.
 
 | ID | Funcionalidad y contratos actuales | Reglas y condición de aceptación |
 | --- | --- | --- |
@@ -56,13 +58,13 @@ Fuentes: repositorio, rutas, [reglas y tipos](../../shared/pantry), [API React](
 | PAN-02 | Ajustar: `POST /api/despensa/productos/:id/ajustar`; comprar/deshacer: `POST /api/despensa/comprado` y `POST /api/despensa/comprado/deshacer` | Ajuste relativo sobre cantidad vigente y sin negativos. Comprar completa cantidades hasta objetivo o añade evento según tracking. Deshacer usa cambios/versiones devueltos; ante cambio posterior no revierte parcialmente. Dos clientes no pierden incrementos |
 | PAN-03 | Revisar: `POST /api/despensa/productos/:id/revision`, `DELETE /api/despensa/revisiones/:id`; configuración: `GET/PUT /api/despensa/presupuesto`, `PUT /api/despensa/repaso`; lectura: `GET /api/despensa/actividad?hoy=AAAA-MM-DD` | Mantener queda/poco/se_acabo/comprado, ritmo por mediana y cantidad, estimación mensual, lista por persona y repaso semanal. Portar consulta de actividad mediante puerto de lectura, sin hacer depender Pantry del dominio Tickets. Repaso guarda cada respuesta y fecha compartida; no crea movimientos financieros |
 
-Cambios explícitos de contrato: desde `PAN-01`, la edición de productos lleva `expectedVersion` (`PantryItemUpdate` en `shared/pantry/types.ts`), en Express y en .NET; sin ella, 400, y con una versión que ya no es la del servidor, 409 sin escribir. El POST de creación no necesita una versión anterior. La web guarda la versión del producto que el usuario vio al abrir el formulario y presenta el conflicto con «Volver a cargar el producto» (`docs/decisiones.md`).
+Cambios explícitos de contrato: desde `PAN-01`, la edición de productos lleva `expectedVersion` (`PantryItemUpdate` en shared/pantry/types.ts), en Express y en .NET; sin ella, 400, y con una versión que ya no es la del servidor, 409 sin escribir. El POST de creación no necesita una versión anterior. La web guarda la versión del producto que el usuario vio al abrir el formulario y presenta el conflicto con «Volver a cargar el producto» (`docs/decisiones.md`).
 
 Las unidades con fracciones admiten hasta tres decimales según validadores; el resto exige unidades enteras. No conviertas automáticamente litros, mililitros, kilos o gramos al migrar un registro. Los ajustes se calculan en el servidor sobre la cantidad actual. Preserva el significado de `tracking` y las reglas de cambios de modo.
 
 La lista de la compra, compartir/copiar/descargar y WhatsApp son comportamientos del frontend que se mantienen. La migración no debe transformar el enlace de compartir en un envío automático.
 
-Validación: server/modules/pantry/pantry.test.ts, [pantry.test.ts](../../shared/pantry/pantry.test.ts), [pantryRhythm.test.ts](../../shared/pantry/pantryRhythm.test.ts), [pantryReview.test.ts](../../shared/pantry/pantryReview.test.ts) y [e2e/despensa.spec.ts](../../e2e/despensa.spec.ts). Añade integración MySQL con dos conexiones para edición, ajustes y deshacer.
+Validación: server/modules/pantry/pantry.test.ts, pantry.test.ts, pantryRhythm.test.ts, pantryReview.test.ts y e2e/despensa.spec.ts. Añade integración MySQL con dos conexiones para edición, ajustes y deshacer.
 
 ## Tickets: lectura, revisión y efectos de compra
 
@@ -87,7 +89,7 @@ En esta rama el guardado lo coordina SaveTicket con las reglas de ticketPurchase
 - El servidor actual procesa PNG/JPEG y texto; no hay soporte PDF por el mero cambio a .NET. Caracteriza los límites de imágenes/franjas/texto y tamaño de JSON antes de adaptar el host.
 - Las imágenes no se guardan actualmente; se conserva texto/evidencia del ticket confirmado. No incorpores almacenamiento permanente de fotos o servicios OCR externos como efecto secundario de la migración.
 
-Casos y pruebas: [ticketCases.test.ts](../../shared/tickets/ticketCases.test.ts), [ticketSafety.test.ts](../../shared/tickets/ticketSafety.test.ts), [ticketEvidence.test.ts](../../shared/tickets/ticketEvidence.test.ts), [ticketFixtures.test.ts](../../shared/tickets/ticketFixtures.test.ts), guardado, huellas y API, [ticketReviewState.test.ts](../../src/features/tickets/ticketReviewState.test.ts) y [e2e/tickets.spec.ts](../../e2e/tickets.spec.ts).
+Casos y pruebas: [ticketCases.test.ts](../../shared/tickets/ticketCases.test.ts), [ticketSafety.test.ts](../../shared/tickets/ticketSafety.test.ts), [ticketEvidence.test.ts](../../shared/tickets/ticketEvidence.test.ts), [ticketFixtures.test.ts](../../shared/tickets/ticketFixtures.test.ts), guardado, huellas y API, ticketReviewState.test.ts y [e2e/tickets.spec.ts](../../e2e/tickets.spec.ts).
 
 ## Datos, integración y cambio final
 

@@ -43,7 +43,7 @@ Las 4 omitidas son `e2e/capturas-tickets.spec.ts`, dos pruebas por proyecto. Nec
 
 #### Fallos graves (comprobados en el código)
 1. **La app entera se cae al escribir una fecha rara en «Editar datos del ticket».**
-   - `src/features/tickets/TicketReview.tsx:106` llama a `formatDate(review.date)` en cada render.
+   - src/features/tickets/TicketReview.tsx:106 llama a `formatDate(review.date)` en cada render.
    - `formatDate` (`shared/common/dates.ts`) lanza «Fecha no válida» fuera de 1900-2999.
    - `DateInput` (`src/ui/forms.tsx:121`) pasa el valor crudo del `<input type="date">`, así que un año 0002 llega mientras se escribe.
    - No hay ningún error boundary en `src/`, y ningún e2e edita esos campos.
@@ -69,7 +69,7 @@ Las 4 omitidas son `e2e/capturas-tickets.spec.ts`, dos pruebas por proyecto. Nec
   - se repite con una sola imagen, que nunca puede avisar, y en cada «Girar»;
   - no se reutiliza al leer, así que todo se decodifica dos veces;
   - `orderCaptures` puede calcular hasta 30 parejas con 6 capturas.
-- **Una línea que solo pide confirmar su producto** (`src/features/tickets/ticketReviewState.ts`, `needsLineCheck`) cuenta como pendiente, pero:
+- **Una línea que solo pide confirmar su producto** (src/features/tickets/ticketReviewState.ts, `needsLineCheck`) cuenta como pendiente, pero:
   - no tiene tarjeta;
   - no cuenta en «Faltan N»;
   - la lista de productos se pliega y la esconde.
@@ -78,7 +78,7 @@ Las 4 omitidas son `e2e/capturas-tickets.spec.ts`, dos pruebas por proyecto. Nec
   - sus campos están dentro de un `<details>` cerrado;
   - el foco no va al campo, contra `docs/frontend.md`;
   - una tienda vacía se ve como «Tienda».
-- **El recorte de una línea dudosa** (`src/features/tickets/TicketLineCheck.tsx`):
+- **El recorte de una línea dudosa** (src/features/tickets/TicketLineCheck.tsx):
   - ocupa todo el ancho, así que en un Pixel 7 la letra queda en unos 9 px (estimado);
   - «Ampliar» es un `link-btn` de unos 20 px.
 - **Al resolver una línea**:
@@ -159,7 +159,7 @@ El push no las toca. Por impacto:
 
 1. **Cada guardado de finanzas espera a releerlo todo.** Espera el PUT, luego GET `/data` (todos los movimientos de siempre) y GET `/meta`, y solo entonces cierra el diálogo, sin decir que está guardando: `src/features/finance/FinanceProvider.tsx`, `src/features/finance/confirmedWrite.ts` y `src/features/finance/components/MovementDialog.tsx`.
 2. **Elegir categoría es lento**: un select vacío con unas 24 opciones. Solo se sugiere si el concepto coincide exacto (`shared/finance/suggestions.ts`).
-3. **En la Despensa, los productos (donde están + y −) quedan debajo de seis bloques**: acciones, repaso, personas, «Para revisar», «Últimas compras» y resumen. No hay buscador, y las secciones vacías se ven (`src/features/pantry/DespensaPage.tsx`).
+3. **En la Despensa, los productos (donde están + y −) quedan debajo de seis bloques**: acciones, repaso, personas, «Para revisar», «Últimas compras» y resumen. No hay buscador, y las secciones vacías se ven (src/features/pantry/DespensaPage.tsx).
 4. **La Despensa se recarga desde cero en cada visita**: 5 GET y «Cargando la despensa…», porque usePantry() (src/features/pantry/usePantry.ts, que ya no existe: UX-02) vivía dentro de la página.
 5. **+, −, «Queda», «Se acabó», «Lo he comprado» y el repaso semanal esperan al servidor** (`busyIds`).
 6. **La barra inferior del móvil tiene 6 pestañas con letra de 11 px**, y «Presupuestos» y «Recurrentes» se parten.
@@ -370,7 +370,7 @@ Haz una por sesión, en este orden. Para la aceptación, cada tarea pasa además
   - se concilia con la respuesta;
   - si falla, se revierte y se avisa;
   - «Deshacer» sigue comprobando la versión (409).
-- **Documentación**: la regla `busyIds` y el estado en `src/features/pantry/AGENTS.md`.
+- **Documentación**: la regla `busyIds` y el estado en src/features/pantry/AGENTS.md.
 - **Aceptación**:
   - pulsar + tres veces seguidas suma tres;
   - dos pestañas a la vez no se pisan;
@@ -579,7 +579,7 @@ Plantilla:
       - bloques dentro del archivo y filtros 0-4.
 
       Cualquier otra cosa da null.
-  - **Archivos principales**: los cuatro de arriba, `src/features/tickets/TicketReview.tsx` y `tests/generateTicketRules.ts`. Los tests: `shared/tickets/ticketSafety.test.ts` (4e y 4f), server/modules/tickets/adapters/tesseract/pngImage.test.ts, `src/features/tickets/ticketImages.test.ts`, `e2e/tickets.spec.ts` y `e2e/app.spec.ts`.
+  - **Archivos principales**: los cuatro de arriba, src/features/tickets/TicketReview.tsx y `tests/generateTicketRules.ts`. Los tests: `shared/tickets/ticketSafety.test.ts` (4e y 4f), server/modules/tickets/adapters/tesseract/pngImage.test.ts, `src/features/tickets/ticketImages.test.ts`, `e2e/tickets.spec.ts` y `e2e/app.spec.ts`.
   - **Textos**: ninguno de los de antes cambia. Nuevos, solo cuando algo falla al pintar una ventana: «Algo ha fallado al mostrar esta ventana. Ciérrala y vuelve a intentarlo: lo que ya estaba guardado no se ha perdido.» (`role="alert"`) y el botón «Cerrar esta ventana». No se hicieron capturas porque ninguna pantalla cambia en su estado normal.
   - **Pruebas que antes fallaban** (ejecutadas contra el código de partida):
     - 4e y 4f: «LECHE ENTERA 1L» salía limpia con 1,43 aunque el texto decía «149»;
@@ -731,7 +731,7 @@ Plantilla:
     - `src/features/finance/confirmedWrite.ts`: tras confirmar la escritura, el cambio entra en pantalla y la acción termina; la relectura va en segundo plano. Si falla la escritura, el diálogo sigue abierto como antes (FIN-02); si falla la relectura, el mismo aviso `warning`.
     - `src/features/finance/FinanceProvider.tsx`: lo que cambia en pantalla sin releer (movimiento, categoría y recurrente guardados; lo borrado, con los movimientos de una categoría borrada pasados a la elegida y los pendientes de un recurrente borrado; la fecha de la última copia). Un contador impide que una relectura empezada antes pise una escritura más nueva. Restaurar una copia sigue esperando a releer.
     - «Guardar gasto» (y el resto) y «Marcar como pagado»: `aria-busy` y un círculo que gira mientras guardan, con el mismo nombre accesible.
-    - src/features/pantry/usePantry.ts (desde UX-02, `src/features/pantry/PantryProvider.tsx`): guardar un ticket usa los `items` que devuelve el servidor; los tickets y la actividad se releen en segundo plano.
+    - src/features/pantry/usePantry.ts (desde UX-02, src/features/pantry/PantryProvider.tsx): guardar un ticket usa los `items` que devuelve el servidor; los tickets y la actividad se releen en segundo plano.
   - **Textos, roles y `data-testid`**: ninguno cambia; se añade `aria-busy` a los botones de guardar.
   - **Números** (escritorio, `e2e/medidas-interfaz.spec.ts`, que ahora mide también guardar con GET /api/data retrasado 1,5 s):
 
@@ -753,12 +753,12 @@ Plantilla:
   - **Alcance**: la Despensa instantánea.
   - **Hallazgos**: se confirman. `usePantry()` vivía dentro de la página: cada visita eran 5 GET y «Cargando la despensa…». + , −, «Queda», «Se acabó», «Lo he comprado» y el repaso esperaban al servidor (`busyIds`).
   - **Qué cambia**:
-    - `src/features/pantry/PantryProvider.tsx` y `src/features/pantry/pantryContext.ts` (el patrón contexto + proveedor) sustituyen a usePantry.ts. Los montan `src/App.tsx` y `src/GuestApp.tsx`, sin depender de FinanceProvider. Se carga la primera vez que se abre la Despensa; al volver, lo de antes se ve al momento y DespensaPage lo relee en segundo plano (también al volver a la pestaña).
+    - src/features/pantry/PantryProvider.tsx y src/features/pantry/pantryContext.ts (el patrón contexto + proveedor) sustituyen a usePantry.ts. Los montan `src/App.tsx` y `src/GuestApp.tsx`, sin depender de FinanceProvider. Se carga la primera vez que se abre la Despensa; al volver, lo de antes se ve al momento y DespensaPage lo relee en segundo plano (también al volver a la pestaña).
     - + y −, «Queda», «Queda poco», «Se acabó» y «Lo he comprado» (también en el repaso de la semana) se ven al momento. Cada producto tiene una cola: sus cambios van al servidor de uno en uno. + y − siguen mandando el paso y el servidor suma sobre su valor; mientras tanto se enseña lo último del servidor más lo pendiente. Si falla, se deshace y se avisa. «Deshacer» de una compra sigue comprobando la versión (409).
     - Fuera `busyIds` (DespensaPage, PantryRow y ReviewBlock) y el bloqueo del repaso salvo al terminarlo.
   - **Textos, roles y `data-testid`**: ninguno cambia. PantryRow y la tarjeta del repaso ya no ponen `aria-busy` ni desactivan los botones mientras espera el servidor.
   - **Números**: volver a la Despensa sigue haciendo 5 peticiones, pero ya en segundo plano: con la relectura retrasada 1,5 s, el producto se ve en menos de 500 ms y no aparece «Cargando la despensa…» (antes, la página se vaciaba hasta que llegaban las 5). Tres + seguidos con el servidor tardando 400 ms se ven en menos de 300 ms y suman tres en el servidor.
-  - **Pruebas nuevas** (`e2e/despensa.spec.ts`): «+ tres veces seguidas suma tres al momento, y un + que falla se deshace y avisa» y «con el código, volver a la Despensa la enseña al momento, sin «Cargando la despensa…»». Dos pestañas a la vez: la de siempre, «dos móviles pulsan + a la vez…», sigue pasando.
+  - **Pruebas nuevas** (e2e/despensa.spec.ts): «+ tres veces seguidas suma tres al momento, y un + que falla se deshace y avisa» y «con el código, volver a la Despensa la enseña al momento, sin «Cargando la despensa…»». Dos pestañas a la vez: la de siempre, «dos móviles pulsan + a la vez…», sigue pasando.
   - **Comandos** (MySQL 8.4.13 de ensayo, Chrome 158):
     - `npm run check`: tipos correctos; oxlint con 1 aviso (el de antes); Vitest 1631/1631;
     - `npm run test:e2e`: 78 pasan y 6 se omiten;
@@ -875,10 +875,10 @@ Plantilla:
     - La persona elegida se perdía al recargar.
     - Borrar una persona y quitar el presupuesto no pedían confirmación.
   - **Qué cambia**:
-    - **`src/features/pantry/DespensaPage.tsx`**:
-      - el orden es acciones y repaso; la persona; «Para revisar» con 3 y «Ver las n» (`src/features/pantry/components/ReviewBlock.tsx`); el buscador y los productos; y, plegado al final, «Últimas compras, resumen y presupuesto»;
+    - **src/features/pantry/DespensaPage.tsx**:
+      - el orden es acciones y repaso; la persona; «Para revisar» con 3 y «Ver las n» (src/features/pantry/components/ReviewBlock.tsx); el buscador y los productos; y, plegado al final, «Últimas compras, resumen y presupuesto»;
       - los bloques de frecuencia sin productos no salen;
-      - el buscador encuentra por cualquier parte del nombre y sin tildes (`matchesName`, en `shared/pantry/pantry.ts`, con sus tests). Sin resultados, dice «Ningún producto se llama «…».»;
+      - el buscador encuentra por cualquier parte del nombre y sin tildes (`matchesName`, en shared/pantry/pantry.ts, con sus tests). Sin resultados, dice «Ningún producto se llama «…».»;
       - la persona elegida se guarda en `localStorage`; si ya no existe, vuelve a «Todo»;
       - en el móvil, «Personas» es solo el icono, junto a las pestañas (el nombre sigue para los lectores de pantalla), y el buscador usa el mismo campo con lupa que Movimientos. Así el primer + entra en la primera pantalla.
     - **Confirmaciones** con `ConfirmDialog`, como al borrar un producto:
@@ -902,7 +902,7 @@ Plantilla:
       - el precio al crear un producto;
       - el resumen en «crea una persona y un producto…»;
       - «Últimas compras», con `recentTickets()` en `e2e/tickets.spec.ts`.
-    - Todo está en `src/features/pantry/AGENTS.md`, `src/features/finance/AGENTS.md`, `e2e/AGENTS.md` y el README.
+    - Todo está en src/features/pantry/AGENTS.md, `src/features/finance/AGENTS.md`, `e2e/AGENTS.md` y el README.
   - **Números** (`e2e/medidas-interfaz.spec.ts`, la misma despensa de ejemplo):
 
     | | UX-00 móvil | UX-05 móvil | UX-00 escritorio | UX-05 escritorio |
@@ -912,9 +912,9 @@ Plantilla:
     | + de cualquier producto con el buscador | — | 2 toques y 1 campo escrito, sin desplazarse | — | igual |
     | Objetivos de menos de 44 px en la Despensa | 8 | 0 | 10 | 10 (con ratón no cambian) |
   - **Pruebas nuevas**:
-    - `e2e/despensa.spec.ts`: «el buscador lleva a + y − de cualquier producto, los bloques vacíos no se ven y la persona elegida se recuerda» y «borrar una persona y quitar el presupuesto se confirman antes»;
+    - e2e/despensa.spec.ts: «el buscador lleva a + y − de cualquier producto, los bloques vacíos no se ven y la persona elegida se recuerda» y «borrar una persona y quitar el presupuesto se confirman antes»;
     - `e2e/app.spec.ts`: ««Deshacer» tras marcar un pago lo deja pendiente como estaba»;
-    - `shared/pantry/pantry.test.ts`: 2 tests de `matchesName`.
+    - shared/pantry/pantry.test.ts: 2 tests de `matchesName`.
   - **Comandos** (MySQL 8.4.13 de ensayo, Chrome 158):
     - `npm run check`: tipos correctos; oxlint con 1 aviso (el de antes); Vitest 1637/1637;
     - `npm run test:e2e`: 88 pasan y 6 se omiten;
@@ -1133,7 +1133,7 @@ Plantilla:
   - **Siguiente**: RET-03.
 - **RET-03 · 15 de diciembre de 2026 · base `8d4c92e`**, en la rama claude/cuentas-claras-siguiente-tarea-be03bf:
   - **Alcance**: solo documentación y su prueba. No cambia código, API, interfaz ni datos.
-  - **Un AGENTS.md por módulo de .NET**, con su CLAUDE.md, junto a sus casos de uso: `backend/src/CuentasClaras.Application/Auth/AGENTS.md`, `backend/src/CuentasClaras.Application/Finance/AGENTS.md`, `backend/src/CuentasClaras.Application/Health/AGENTS.md`, `backend/src/CuentasClaras.Application/Pantry/AGENTS.md` y `backend/src/CuentasClaras.Application/Tickets/AGENTS.md`. Siguen la plantilla de los módulos, con «API pública» (las carpetas del módulo en cada proyecto) en lugar de «API pública (index.ts)». Traen de los de Express lo que vale para .NET (rutas, errores, reglas, datos, trampas) y de `backend/AGENTS.md` la tabla de rutas y las pruebas de cada módulo, comprobado contra el código C#: los límites de TicketReadRequest, las rutas de ApiRouter, CreateWithDatabase y la unidad de trabajo.
+  - **Un AGENTS.md por módulo de .NET**, con su CLAUDE.md, junto a sus casos de uso: `backend/src/CuentasClaras.Application/Auth/AGENTS.md`, `backend/src/CuentasClaras.Application/Finance/AGENTS.md`, `backend/src/CuentasClaras.Application/Health/AGENTS.md`, backend/src/CuentasClaras.Application/Pantry/AGENTS.md y `backend/src/CuentasClaras.Application/Tickets/AGENTS.md`. Siguen la plantilla de los módulos, con «API pública» (las carpetas del módulo en cada proyecto) en lugar de «API pública (index.ts)». Traen de los de Express lo que vale para .NET (rutas, errores, reglas, datos, trampas) y de `backend/AGENTS.md` la tabla de rutas y las pruebas de cada módulo, comprobado contra el código C#: los límites de TicketReadRequest, las rutas de ApiRouter, CreateWithDatabase y la unidad de trabajo.
   - **`backend/AGENTS.md`** se queda con el host (128 → 95 líneas): composición, transporte, MySQL, lo común y un índice de los módulos.
   - **`docs/arquitectura.md`** describe .NET: la vista general, una petición de principio a fin (AdjustItem), cómo se hablan los módulos (IPantryCatalog e IPantryPurchaseHistory), las transacciones, la composición, recetas y las reglas del código TypeScript. Las capas y los límites con sus razones siguen solo en `docs/migration/ARCHITECTURE.md`. Lo de Express queda en una sección «Express, hasta RET-04», porque `tests/architecture.test.ts` aún vigila sus reglas.
   - **`tests/docs.test.ts`**: los módulos de .NET son zonas (su AGENTS.md y su CLAUDE.md, la plantilla y las 200 líneas), la tabla «Si vas a tocar… lee…» los nombra, y una prueba nueva exige que cada clase pública de `backend/src/CuentasClaras.Application/<Módulo>/` (36 hoy) aparezca en la tabla «Casos de uso y rutas» de su módulo.

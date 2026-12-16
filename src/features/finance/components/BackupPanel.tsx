@@ -155,7 +155,6 @@ export function BackupPanel() {
           {restoreLosesPurchases(data.movements, pending.data.movements) && (
             <p className="notice notice--warning">
               La copia no incluye todos los vínculos o artículos actuales de los tickets. Se perderán los que falten.
-              La Despensa compartida seguirá igual.
             </p>
           )}
           <p>

@@ -5,7 +5,7 @@ import { categoryOptions, categoryPath, indexCategories, topLevelId } from '#sha
 import { monthPeriod } from '#shared/finance/period.ts'
 import { budgetLines } from '#shared/finance/summary.ts'
 import { detailNetCents, draftToDetail, lineToForm, readDetailForm } from '#shared/finance/purchaseDetail.ts'
-import type { TicketDraft } from '#shared/tickets/ticketMatch.ts'
+import type { TicketDraft } from '#shared/tickets/types.ts'
 import { TicketScanDialog } from '../../tickets/index.ts'
 import { Dialog, DialogError } from '../../../ui/Dialog.tsx'
 import { AmountInput, DateInput, Field } from '../../../ui/forms.tsx'
@@ -22,7 +22,7 @@ interface Props {
   onSaved: (result: PurchaseResult) => void
 }
 
-/** El escáner solo recibe la lectura privada. La confirmación nunca llama a Guardar ticket de Despensa. */
+/** El escáner solo recibe la lectura privada; la compra se registra al confirmar. */
 export function PurchaseDialog(props: Props) {
   return <TicketScanDialog actions={purchaseReader} onClose={props.onClose}
     renderPurchase={(draft, images, restart) =>

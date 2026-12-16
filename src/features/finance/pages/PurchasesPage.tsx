@@ -72,7 +72,6 @@ export function PurchasesPage({ month, years, onMonthChange, categoryId, onCateg
       </section>
       <div className="page-header">
         <h2 className="section-title">Historial de compras</h2>
-        <a href="#despensa">Despensa compartida</a>
       </div>
       {history.length ? <MovementList movements={history} today={today} categories={map}
         rules={new Map(data.recurring.map(r => [r.id, r]))} onEdit={onEdit} onPay={onEdit} onDetail={onDetail} />

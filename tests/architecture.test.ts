@@ -153,8 +153,8 @@ const WEB_RULES: Rule[] = [
     if (!own || imp.target === null) return null
     const other = featureOf(imp.target)
     if (other && other !== own) {
-      if ((own === 'pantry' || own === 'tickets') && other === 'finance') {
-        return 'la Despensa y el escáner compartido deben funcionar sin cargar las cuentas del administrador'
+      if (own === 'tickets' && other === 'finance') {
+        return 'el escáner no carga las cuentas: Finance le da la lectura (TicketReader) y no al revés'
       }
       return imp.target === `src/features/${other}/index.ts` ? null : `de otra feature solo se importa su index.ts (src/features/${other}/index.ts)`
     }
@@ -232,7 +232,7 @@ describe('arquitectura', () => {
     expect(ocrFiles).toContain('ocr/index.ts')
     expect(ocrFiles).toContain('ocr/ocrWorker.ts')
     const features = [...new Set(webFiles.map(featureOf).filter(Boolean))].sort()
-    expect(features).toEqual(['auth', 'finance', 'pantry', 'tickets'])
+    expect(features).toEqual(['auth', 'finance', 'tickets'])
     for (const feature of features) expect(webFiles, `falta src/features/${feature}/index.ts`).toContain(`src/features/${feature}/index.ts`)
   })
 

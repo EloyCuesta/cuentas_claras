@@ -2,7 +2,7 @@
   "name": "cuentas-claras",
   "private": true,
   "version": "1.0.0",
-  "description": "Ingresos, gastos y próximos pagos, y la despensa de casa (React + TypeScript + ASP.NET Core + MySQL).",
+  "description": "Ingresos, gastos y próximos pagos, y los tickets de la compra (React + TypeScript + ASP.NET Core + MySQL).",
   "type": "module",
   "imports": {
     "#shared/*": "./shared/*"

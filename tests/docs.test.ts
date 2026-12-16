@@ -176,8 +176,8 @@ function taskProblems(tasks: MigrationTask[]): string[] {
 
 describe('documentación para agentes', () => {
   it('cada zona, módulo y feature tiene su AGENTS.md y, al lado, un CLAUDE.md con @AGENTS.md', () => {
-    expect(FEATURES).toEqual(['auth', 'finance', 'pantry', 'tickets'])
-    expect(DOTNET_MODULES).toEqual(['Auth', 'Finance', 'Health', 'Pantry', 'Tickets'])
+    expect(FEATURES).toEqual(['auth', 'finance', 'tickets'])
+    expect(DOTNET_MODULES).toEqual(['Auth', 'Finance', 'Health', 'Tickets'])
     const problems: string[] = []
     for (const zone of ZONES) {
       if (!exists(`${zone}AGENTS.md`)) problems.push(`falta ${zone}AGENTS.md`)
@@ -258,7 +258,7 @@ describe('documentación para agentes', () => {
     for (const module of DOTNET_MODULES) {
       const folder = dotnetModule(module)
       const table = section(read(`${folder}AGENTS.md`), 'Casos de uso y rutas') ?? ''
-      // Solo los archivos de la carpeta del módulo: los contratos (Contracts/) son de quien los usa.
+      // Solo los archivos de la carpeta del módulo, sin subcarpetas.
       const files = readdirSync(`${ROOT}${folder}`).filter((name) => name.endsWith('.cs'))
       for (const file of files) {
         for (const [, useCase] of read(`${folder}${file}`).matchAll(/^public sealed class (\w+)/gm)) {
@@ -267,7 +267,8 @@ describe('documentación para agentes', () => {
         }
       }
     }
-    expect(found, 'no encuentra los casos de uso de .NET').toBeGreaterThan(30)
+    // Sin la Despensa quedan 20 (Auth 3, Finance 15, Health 1 y Tickets 1): menos de 16 es que no los encuentra.
+    expect(found, 'no encuentra los casos de uso de .NET').toBeGreaterThan(15)
     expect(problems, problems.join('\n')).toEqual([])
   })
 
