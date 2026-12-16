@@ -10,6 +10,9 @@ Una app web para una sola persona: ingresos, gastos y próximos pagos, y la desp
 4. Sus tests.
 5. `npm run check`, para saber de qué estado partes.
 
+## De Despensa a Compras
+Para este cambio sigue el [plan y el prompt de Compras](docs/compras.md). El responsable de directrices mantiene las guías y el integrador de Compras implementa con la sesión principal. Ambos perfiles existen en Claude y Codex. El plan distingue el objetivo de lo que ya se puede usar.
+
 ## Migración a ASP.NET Core y MySQL
 La app usa .NET sobre MySQL. Express, el importador y el esquema SQLite se quitaron en RET-04; la vuelta atrás es la etiqueta git express-final. Para el contexto y la verificación del corte, lee [la entrada de migración](docs/migration/README.md) y [STATUS.md](docs/migration/STATUS.md), y después arquitectura, datos y módulos según la tarea. Elige la primera tarea pendiente con dependencias verificadas y contrasta siempre el diseño con el código de esta rama. Registra resultados reales y validaciones pendientes; no confundas el destino propuesto con una implementación disponible. Las reglas actuales de este archivo siguen vigentes.
 
