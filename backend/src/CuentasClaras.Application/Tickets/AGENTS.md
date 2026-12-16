@@ -75,7 +75,7 @@ Son de `database/mysql/migrations/005-esquema-inicial.sql`: ver `docs/base-de-da
 - Por qué el OCR es local y por compras en lugar de inventario: ver `docs/decisiones.md`.
 
 ## Si cambias este módulo
-- Rutas o mensajes: `docs/api.md`, la web (`src/features/tickets/` y el `api.ts` de `src/features/pantry/`) y `e2e/tickets.spec.ts`.
+- Rutas o mensajes: `docs/api.md`, la web (`src/features/tickets/` y el lector de Compras, `src/features/finance/api.ts`) y `e2e/tickets.spec.ts`.
 - Lo que usa de la despensa: los contratos de Pantry y PantryCatalog, a la vez.
 - La huella: no la cambies; si no queda más remedio, hace falta una migración que recalcule las guardadas.
 - Una regla de lectura que también está en `shared/tickets/`: las dos a la vez, con el corpus (`shared/AGENTS.md`).

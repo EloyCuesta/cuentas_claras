@@ -22,7 +22,7 @@ interface Props {
   onSaved: (result: PurchaseResult) => void
 }
 
-/** El escáner solo recibe la lectura privada. La confirmación nunca llama a Guardar ticket de Despensa. */
+/** El escáner solo recibe la lectura privada; la compra se registra al confirmar. */
 export function PurchaseDialog(props: Props) {
   return <TicketScanDialog actions={purchaseReader} onClose={props.onClose}
     renderPurchase={(draft, images, restart) =>

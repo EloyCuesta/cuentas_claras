@@ -48,7 +48,7 @@ Validación: pruebas del repositorio, pruebas `shared/finance/*.test.ts` y los r
 
 ## Pantry: despensa
 
-Fuentes: repositorio, rutas, [reglas y tipos](../../shared/pantry), [API React](../../src/features/pantry/api.ts), [proveedor de estado](../../src/features/pantry/PantryProvider.tsx) y [componentes](../../src/features/pantry/components).
+Fuentes: repositorio, rutas, [reglas y tipos](../../shared/pantry), API React, proveedor de estado y componentes.
 
 | ID | Funcionalidad y contratos actuales | Reglas y condición de aceptación |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Las unidades con fracciones admiten hasta tres decimales según validadores; el 
 
 La lista de la compra, compartir/copiar/descargar y WhatsApp son comportamientos del frontend que se mantienen. La migración no debe transformar el enlace de compartir en un envío automático.
 
-Validación: server/modules/pantry/pantry.test.ts, [pantry.test.ts](../../shared/pantry/pantry.test.ts), [pantryRhythm.test.ts](../../shared/pantry/pantryRhythm.test.ts), [pantryReview.test.ts](../../shared/pantry/pantryReview.test.ts) y [e2e/despensa.spec.ts](../../e2e/despensa.spec.ts). Añade integración MySQL con dos conexiones para edición, ajustes y deshacer.
+Validación: server/modules/pantry/pantry.test.ts, [pantry.test.ts](../../shared/pantry/pantry.test.ts), [pantryRhythm.test.ts](../../shared/pantry/pantryRhythm.test.ts), [pantryReview.test.ts](../../shared/pantry/pantryReview.test.ts) y e2e/despensa.spec.ts. Añade integración MySQL con dos conexiones para edición, ajustes y deshacer.
 
 ## Tickets: lectura, revisión y efectos de compra
 

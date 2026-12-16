@@ -42,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     )
   }, [attempt, apply])
 
-  // Una petición financiera rechazada (sesión caducada o servidor reiniciado): a la despensa.
+  // Una petición financiera rechazada (sesión caducada o servidor reiniciado): a la pantalla de entrada.
   useEffect(
     () =>
       onUnauthorized(() => {
@@ -59,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const current = ++generation.current
       await authApi.login(code)
       if (current !== generation.current) return
-      // Sin evento hashchange: la vista de invitado (que se desmonta ahora) no lo devuelve a #despensa.
+      // Sin evento hashchange: la pantalla de entrada (que se desmonta ahora) no necesita enterarse.
       history.replaceState(null, '', `#${preferredSummary()}`)
       apply('admin')
     },

@@ -10,11 +10,11 @@ src/
 ├── Root.tsx       con el código, AdminApp (se descarga aparte); sin él, GuestApp
 ├── AdminApp.tsx   FinanceProvider + App (y la migración del navegador), en su propio archivo JS
 ├── App.tsx        la app completa: menú, páginas y diálogos de movimientos
-├── GuestApp.tsx   el invitado: solo la Despensa y «Tengo el código»
+├── GuestApp.tsx   la pantalla de entrada, sin el código: «Tengo el código»
 ├── styles.css     todos los estilos
 ├── api/           el cliente de la API y los mensajes de sus errores
 ├── ui/            componentes y utilidades genéricos
-├── features/      auth · finance · pantry · tickets (cada una con su AGENTS.md)
+├── features/      auth · finance · tickets (cada una con su AGENTS.md)
 └── test/setup.ts  IndexedDB en memoria para Vitest
 ```
 
@@ -30,25 +30,24 @@ src/
 
 Además, solo `src/api/client.ts` y el cliente de cada feature (`api.ts`, o `ApiFinanceRepository.ts` en finanzas) hacen peticiones: los componentes usan hooks o providers. Lo vigila `tests/architecture.test.ts`.
 
-Finance usa Auth para SessionPanel y Tickets para leer compras privadas. Pantry usa Tickets para los diálogos compartidos. Los dos recorridos abren el escáner por `src/features/tickets/index.ts`.
+Finance usa Auth para SessionPanel y Tickets para leer compras privadas: abre el escáner por `src/features/tickets/index.ts`.
 
 ## Estado
 
-- **Sesión** (`src/features/auth/`): AuthProvider pregunta a `/api/auth/me` al abrir y da `role`, `login` y `logout` con `useAuth()`. Cualquier 401 de la API devuelve al modo invitado.
+- **Sesión** (`src/features/auth/`): AuthProvider pregunta a `/api/auth/me` al abrir y da `role`, `login` y `logout` con `useAuth()`. Cualquier 401 de la API devuelve a la pantalla de entrada.
 - **Finanzas** (`src/features/finance/`): FinanceProvider solo se monta con el código. Genera los vencimientos al abrir y al cambiar de día, lee todo, da los datos y las acciones con `useFinance()` y vuelve a leer tras cada escritura (en segundo plano: el cambio entra antes en pantalla, UX-01) y cuando otra pestaña avisa (BroadcastChannel).
-- **Despensa** (`src/features/pantry/`): PantryProvider (montado en App y en GuestApp) y `usePantry()`, el mismo para invitado y administrador. Dura entre secciones; + / − y las revisiones se ven al momento y van al servidor en una cola por producto; al volver a la Despensa o a la pestaña se relee en segundo plano (UX-02).
 - **Avisos**: ToastProvider (`src/ui/`) y `useToast()`, con acción opcional («Deshacer») y tres tonos: `success`, `warning` (algo quedó a medias pero no hay que repetirlo, con los colores de aviso) y `error`.
 - Patrón de los contextos: `xContext.ts` (el contexto y su hook) + `XProvider.tsx` (el componente), como pide `react/only-export-components`.
 
 ## Carga y peso (UX-06)
 
 - **Archivos aparte**, con `lazyComponent` (`src/ui/lazyComponent.tsx`):
-  - AdminApp (las cuentas y App): el invitado no descarga las finanzas;
-  - los diálogos de tickets: `src/features/tickets/index.ts` los exporta ya así, y la Despensa sigue entrando por el `index.ts`;
+  - AdminApp (las cuentas y App): la pantalla de entrada no descarga las finanzas;
+  - los diálogos de tickets: `src/features/tickets/index.ts` los exporta ya así;
   - el formulario de un recurrente, las copias de seguridad y el editor de categorías, dentro de la propia feature finance.
 
   `lazyComponent` hace lo mismo que React.lazy: un `import()` dinámico, y Vite saca un archivo aparte. La diferencia es que no usa `<Suspense>`, porque React retrasa unos 300 ms (FALLBACK_THROTTLE_MS) lo que llega después del «fallback»: con React.lazy, abrir las cuentas pasaba de unos 90 ms a unos 860 ms. Las páginas no se cargan así, porque al cambiar de sección el foco va a su título.
-- **Mientras carga**: `src/ui/Loading.tsx` tiene los esqueletos, con el texto de carga de siempre visible y con `role="status"` («Abriendo Cuentas claras…», «Abriendo tus cuentas…», «Cargando la despensa…», «Cargando las copias de seguridad…», «Cargando las categorías…»), y LoadBoundary, para cuando un archivo no llega.
+- **Mientras carga**: `src/ui/Loading.tsx` tiene los esqueletos, con el texto de carga de siempre visible y con `role="status"` («Abriendo Cuentas claras…», «Abriendo tus cuentas…», «Cargando las copias de seguridad…», «Cargando las categorías…»), y LoadBoundary, para cuando un archivo no llega.
 - **La fuente**: solo el subconjunto latino de Atkinson Hyperlegible Next, declarado en `src/styles.css` (sección 1) y con `preload` en `index.html`. Los dos apuntan al mismo archivo del paquete, y Vite les da el mismo nombre con su huella.
 - **`index.html`**:
   - la descripción, `theme-color` en claro y oscuro;
@@ -56,8 +55,7 @@ Finance usa Auth para SessionPanel y Tickets para leer compras privadas. Pantry 
 
   Sin service worker: la app va por HTTP en casa (`docs/decisiones.md`).
 - **Listas**:
-  - Movimientos filtra con `useDeferredValue`: lo escrito en la búsqueda se ve al momento y la lista llega después;
-  - en la Despensa, cada cálculo depende solo de lo que usa, no de todo el estado.
+  - Movimientos filtra con `useDeferredValue`: lo escrito en la búsqueda se ve al momento y la lista llega después.
 
 ## Cliente de la API
 
@@ -65,15 +63,15 @@ Finance usa Auth para SessionPanel y Tickets para leer compras privadas. Pantry 
 
 ## Navegación
 
-Con el `#` de la URL (`src/ui/useHashRoute.ts`): `#resumen`, `#anual`, `#movimientos`, `#recurrentes`, `#presupuestos`, `#compras`, `#productos`, `#despensa` y `#ajustes`; cualquier otra lleva al resumen. El invitado siempre acaba en `#despensa`. Al cambiar de sección se actualiza el título de la pestaña, se sube arriba y el foco va al título de la página.
+Con el `#` de la URL (`src/ui/useHashRoute.ts`): `#resumen`, `#anual`, `#movimientos`, `#recurrentes`, `#presupuestos`, `#compras`, `#productos` y `#ajustes`; cualquier otra (también `#despensa`, que ya no existe) lleva al resumen. Sin el código, cualquier `#` muestra la pantalla de entrada. Al cambiar de sección se actualiza el título de la pestaña, se sube arriba y el foco va al título de la página.
 
 Al entrar sin ruta o tras el código se recupera Mes o Año. La clave local `cuentas-claras:vista-resumen` solo contiene `resumen` o `anual`. Por defecto se abre Mes. Una ruta explícita tiene prioridad. Al abrir un mes desde el año y volver, el foco regresa a su botón cuando llega la serie, salvo que ya se haya movido. El mes de origen solo vive en memoria.
 
-El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En la barra inferior del móvil hay cinco (Resumen, Movimientos, Recurrentes, Compras y Ajustes), con letra de 12 px y sin partir palabras. «Despensa compartida» abre `#despensa` desde el historial y mantiene resaltada Compras. Productos (`#productos`) se abre con «Compras | Productos», no tiene pestaña propia y también resalta Compras. Presupuestos se abre desde su bloque del Resumen, y mientras está abierta se resalta «Resumen» (`nav__link--within`), como en `#anual` (UX-04).
+El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En la barra inferior del móvil hay cinco (Resumen, Movimientos, Recurrentes, Compras y Ajustes), con letra de 12 px y sin partir palabras. Productos (`#productos`) se abre con «Compras | Productos», no tiene pestaña propia y también resalta Compras. Presupuestos se abre desde su bloque del Resumen, y mientras está abierta se resalta «Resumen» (`nav__link--within`), como en `#anual` (UX-04).
 
 ## Estilos
 
-- Todo está en `src/styles.css`, en secciones numeradas: tokens, base, estructura, componentes, páginas, código de acceso y despensa, tickets y ritmo de compra, repaso de la semana, revisión de un ticket, pantallas táctiles, utilidades y respuesta al pulsar. El orden importa por la cascada: las tres últimas van al final para que prevalezcan (lo pulsado manda sobre el reposo, el hover y lo elegido).
+- Todo está en `src/styles.css`, en secciones numeradas: tokens, base, estructura, componentes, páginas, pantalla de entrada, tickets de la compra, revisión de un ticket, pantallas táctiles, utilidades y respuesta al pulsar. El orden importa por la cascada: las tres últimas van al final para que prevalezcan (lo pulsado manda sobre el reposo, el hover y lo elegido).
 - Con el dedo (`@media (pointer: coarse)`, la sección «Pantallas táctiles»), lo que se toca a menudo mide al menos 44 px: botones pequeños, enlaces con aspecto de botón, «Mes | Año», el nombre de un producto y lo que se pliega. Quedan fuera las 12 columnas del gráfico del año.
 - Los avisos breves salen abajo en el móvil, encima del botón «Añadir» y de la barra; en el escritorio, abajo a la derecha.
 - **Etiqueta colgante**. La clase `.label` dibuja el chaflán detrás de la fila. La cabeza `.label__head` lleva un ojal lleno para lo confirmado, hueco con rayado y corte discontinuo para lo pendiente, rojo si venció y medio lleno si conviven hechos y previsiones. Se acompaña siempre de texto. Las reglas y los nombres llevan chaflán sin ojal. Se mantienen separados los botones de editar y confirmar.
@@ -85,7 +83,7 @@ El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En l
 - **Color «Ticket»**: lo impreso en negro sobre blanco y lo que haces tú en azul de bolígrafo. Papel neutro, hojas planas y blancas, tinta negra y azul para acciones y enlaces. Amarillo subrayador solo para Hoy, rojo para vencimientos atrasados, negativos y errores. La acción no pinta datos: lo pagado y los gastos van en tinta, los ingresos en verde con contorno y lo pendiente en un tono más claro con su rayado. `tests/contraste.test.ts` vigila el contraste de los tokens en claro y en oscuro. La acción principal lleva el corte y un punto claro. Solo flotan acciones móviles, diálogos y avisos. El foco azul queda fuera del recorte.
 - **Respuesta al pulsar «Tinta»**: al pulsar, el fondo de los botones, de la barra y de las etiquetas pulsables se tiñe al instante hacia el color de su texto y el botón se hunde un poco (más en los pequeños y en las pestañas, menos en las filas); al soltar vuelve en 160 ms. Con el ratón, salir del botón sin soltar lo devuelve a reposo. El resto de lo pulsable se oscurece un poco al pulsar. Pasar por encima solo cambia algo con ratón: en el móvil, tras tocar, nada se queda resaltado (todo `:hover` va en `@media (hover: hover) and (pointer: fine)`, lo vigila `tests/hover.test.ts`). Una etiqueta ya elegida (un chip de «Más usadas») se tiñe hacia su propio texto. Mientras guarda, el ojal de la acción principal gira y el botón no cambia de ancho; en los demás, el círculo aparece a los 150 ms. Los diálogos sin foco visible se asientan en 200 ms. Escape, cerrar y cancelar devuelven el control sin temporizadores. Con movimiento reducido solo cambia el estado.
 - Colores, tipografía (Atkinson Hyperlegible, escala ×1,25) y radios son variables de `:root`; los componentes nunca usan un color suelto. El modo oscuro redefine las variables en `@media (prefers-color-scheme: dark)`.
-- Clases `bloque__elemento--modificador` (`pantry-item__name`, `btn--primary`).
+- Clases `bloque__elemento--modificador` (`budget__status--over`, `btn--primary`).
 
 ## Accesibilidad
 

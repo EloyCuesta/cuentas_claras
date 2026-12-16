@@ -101,9 +101,6 @@ test('ticket de 52,51 € con OCR real, de 300 € quedan 47,49 € sin publicar
   await expect(budget).toContainText('Quedan 47,49 €')
   await expect(budget).toContainText('10,00 € pendientes')
   expect((await accounts(page)).movements).toHaveLength(4)
-  for (const resource of ['tickets', 'productos']) {
-    expect((await (await page.request.get('/api/despensa/' + resource)).json()).data).toEqual([])
-  }
 })
 
 test('desde Añadir movimiento vincula el gasto manual, conserva 70 € y distingue otra compra igual', async ({ page }) => {
@@ -167,7 +164,7 @@ test('sin sesión no hay vista previa ni registro y perderla descarta el borrado
   await scan(page, text)
   await page.request.post('/api/auth/logout')
   await confirm(page)
-  await expect(page.getByRole('heading', { name: 'Despensa', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cuentas claras', level: 1 })).toBeVisible()
   for (const path of ['/api/compras/leer', '/api/compras']) {
     expect((await page.request.post(path, { data: { texto: text } })).status()).toBe(401)
   }

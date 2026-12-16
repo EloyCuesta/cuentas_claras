@@ -81,4 +81,4 @@ Los e2e usan estos nombres y atributos; no los cambies sin cambiar el test:
 ## Si cambias esta pantalla
 - Textos o `data-testid` del escáner compartido por los dos recorridos se comprueban en `e2e/tickets.spec.ts` y `e2e/compras.spec.ts`.
 - Lo que se envía al guardar: la validación del servidor (`shared/tickets/ticketValidation.ts`) y `backend/src/CuentasClaras.Application/Tickets/`.
-- Las acciones: `TicketActions` y su implementación en `src/features/pantry/PantryProvider.tsx`.
+- Las acciones: `TicketActions`. Desde que se retiró la Despensa solo se usa la lectura privada de Compras (`purchaseReader`, en `src/features/finance/api.ts`).

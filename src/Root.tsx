@@ -10,7 +10,7 @@ const AdminApp = lazyComponent(
 )
 
 /**
- * Con el código: la aplicación completa (AdminApp). Sin él: solo la despensa.
+ * Con el código: la aplicación completa (AdminApp). Sin él: la pantalla de entrada (GuestApp).
  * FinanceProvider solo se monta como administrador; al cerrar la sesión se
  * desmonta y su estado se descarta.
  */

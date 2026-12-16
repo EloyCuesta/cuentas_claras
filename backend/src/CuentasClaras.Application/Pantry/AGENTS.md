@@ -73,7 +73,7 @@ Son de `database/mysql/migrations/005-esquema-inicial.sql`: ver `docs/base-de-da
 - `backend/tests/CuentasClaras.Tests/PantryPurchaseHttpTests.cs` (MySql): + y − (diez a la vez desde dos conexiones), comprar, deshacer (y un deshacer a la vez que un +) y lo que deja un ticket.
 - `backend/tests/CuentasClaras.Tests/PantryReviewHttpTests.cs` (MySql): revisiones, presupuesto, repaso y la actividad (ventana de 400 días, orden, líneas que no cuentan y el `hoy` que no vale).
 - `backend/tests/CuentasClaras.Tests/PantryRulesCorpusTests.cs`: la validación, las cantidades y el orden de las listas dan exactamente `fixtures/migration/rules-pantry.json`.
-- `fixtures/migration/http-pantry.json`, en HttpContractTests; y en el navegador, `e2e/despensa.spec.ts`.
+- `fixtures/migration/http-pantry.json`, en HttpContractTests. La web y sus e2e (e2e/despensa.spec.ts) se retiraron el 16 de diciembre de 2026.
 
 ## Trampas y decisiones
 - MarkPurchased apunta las compras con AddEvent, en una transacción anidada.
@@ -83,6 +83,6 @@ Son de `database/mysql/migrations/005-esquema-inicial.sql`: ver `docs/base-de-da
 - Un producto creado por la API sin `tracking` se sigue contando (`cantidad`); los que crean los tickets van por compras: ver `docs/decisiones.md`.
 
 ## Si cambias este módulo
-- Rutas o mensajes: `docs/api.md`, la web (`src/features/pantry/`) y `e2e/despensa.spec.ts`.
+- Rutas o mensajes: `docs/api.md`. La web ya no usa este módulo.
 - Los contratos (`Contracts/`): también Tickets, que los usa.
 - Reglas de cantidades, validación u orden: también `shared/pantry/` (la web) y el corpus `fixtures/migration/rules-pantry.json` con `tests/generatePantryRules.ts`.

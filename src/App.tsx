@@ -22,7 +22,6 @@ import { EMPTY_FILTERS, type MovementFilters } from '#shared/finance/filters.ts'
 import type { YearMonth } from '#shared/finance/period.ts'
 import { effectiveDate } from '#shared/finance/summary.ts'
 import type { Movement, MovementType } from '#shared/finance/types.ts'
-import { DespensaPage, PantryProvider } from './features/pantry/index.ts'
 import { yearRange } from './ui/helpers.ts'
 import { navigate, preferredSummary, useHashRoute, type Route } from './ui/useHashRoute.ts'
 
@@ -40,11 +39,11 @@ const NAV: { route: Route; label: string; icon: IconName; desktopOnly?: boolean 
 ]
 
 /**
- * La plantilla anual vive dentro de «Resumen» (se cambia con Mes | Año), y Productos y la Despensa compartida dentro de
- * «Compras» (Productos, con Compras | Productos), sin entrada propia en el menú.
+ * La plantilla anual vive dentro de «Resumen» (se cambia con Mes | Año), y Productos dentro de «Compras» (con
+ * Compras | Productos), sin entrada propia en el menú.
  */
 const navRouteOf = (route: Route): Route =>
-  route === 'despensa' || route === 'productos' ? 'compras' : route === 'anual' ? 'resumen' : route
+  route === 'productos' ? 'compras' : route === 'anual' ? 'resumen' : route
 
 /** En el móvil, la pestaña que se resalta para una sección sin pestaña propia. */
 const mobileNavRouteOf = (route: Route): Route => (route === 'presupuestos' ? 'resumen' : navRouteOf(route))
@@ -91,7 +90,7 @@ export default function App() {
   // Al cambiar de sección: título de la pestaña, scroll arriba y foco en el título (lectores de pantalla).
   useLayoutEffect(() => {
     if (route !== 'resumen' && route !== 'anual') origin.current = null
-    const label = route === 'despensa' ? 'Despensa' : route === 'productos' ? 'Productos' : route === 'anual' ? 'Año' : (NAV.find((item) => item.route === route)?.label ?? 'Resumen')
+    const label = route === 'productos' ? 'Productos' : route === 'anual' ? 'Año' : (NAV.find((item) => item.route === route)?.label ?? 'Resumen')
     document.title = `${label} — Cuentas claras`
     if (firstRender.current) {
       firstRender.current = false
@@ -158,9 +157,6 @@ export default function App() {
     case 'presupuestos':
       page = <BudgetsPage month={month} years={years} onMonthChange={setMonth} />
       break
-    case 'despensa':
-      page = <DespensaPage />
-      break
     case 'ajustes':
       page = <SettingsPage />
       break
@@ -182,74 +178,68 @@ export default function App() {
   }
 
   return (
-    // La despensa guarda su estado aquí: al volver a ella desde otra sección se ve al momento.
-    <PantryProvider>
-      <div className="shell">
-        <a
-          className="skip-link"
-          href="#contenido"
-          onClick={(event) => {
-            event.preventDefault()
-            document.getElementById('contenido')?.focus()
-          }}
-        >
-          Saltar al contenido
+    <div className="shell">
+      <a
+        className="skip-link"
+        href="#contenido"
+        onClick={(event) => {
+          event.preventDefault()
+          document.getElementById('contenido')?.focus()
+        }}
+      >
+        Saltar al contenido
+      </a>
+      <header className="shell__side">
+        <a className="brand" href={`#${summaryRoute}`}>
+          <LogoMark />
+          <span>Cuentas claras</span>
         </a>
-        <header className="shell__side">
-          <a className="brand" href={`#${summaryRoute}`}>
-            <LogoMark />
-            <span>Cuentas claras</span>
-          </a>
-          <button type="button" className="btn btn--primary shell__add" aria-keyshortcuts="n" title="Atajo: n" onClick={() => openNew()}>
-            <Icon name="plus" />
-            Añadir movimiento
-          </button>
-          <button type="button" className="btn shell__add" onClick={() => openNew('ingreso')}>
-            <Icon name="plus" />
-            Añadir ingreso
-          </button>
-          <nav className="nav" aria-label="Secciones">
-            <ul className="nav__list">
-              {NAV.map((item) => (
-                <li key={item.route} className={item.desktopOnly ? 'nav__item--desktop' : undefined}>
-                  <a
-                    className={`nav__link${route !== item.route && mobileNavRouteOf(route) === item.route ? ' nav__link--within' : ''}`}
-                    href={`#${item.route === 'resumen' ? summaryRoute : item.route}`}
-                    aria-current={route === item.route ? 'page' : navRouteOf(route) === item.route ? 'true' : undefined}
-                  >
-                    <Icon name={item.icon} />
-                    <span>{item.label}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <p className="shell__note">
-            Tus datos se guardan en la base de datos de este equipo.{' '}
-            {lastBackupAt ? `Última copia: ${formatDate(todayISO(new Date(lastBackupAt)))}.` : 'Aún no has descargado ninguna copia.'}{' '}
-            <a href="#ajustes">Copias de seguridad</a>
-          </p>
-        </header>
+        <button type="button" className="btn btn--primary shell__add" aria-keyshortcuts="n" title="Atajo: n" onClick={() => openNew()}>
+          <Icon name="plus" />
+          Añadir movimiento
+        </button>
+        <button type="button" className="btn shell__add" onClick={() => openNew('ingreso')}>
+          <Icon name="plus" />
+          Añadir ingreso
+        </button>
+        <nav className="nav" aria-label="Secciones">
+          <ul className="nav__list">
+            {NAV.map((item) => (
+              <li key={item.route} className={item.desktopOnly ? 'nav__item--desktop' : undefined}>
+                <a
+                  className={`nav__link${route !== item.route && mobileNavRouteOf(route) === item.route ? ' nav__link--within' : ''}`}
+                  href={`#${item.route === 'resumen' ? summaryRoute : item.route}`}
+                  aria-current={route === item.route ? 'page' : navRouteOf(route) === item.route ? 'true' : undefined}
+                >
+                  <Icon name={item.icon} />
+                  <span>{item.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <p className="shell__note">
+          Tus datos se guardan en la base de datos de este equipo.{' '}
+          {lastBackupAt ? `Última copia: ${formatDate(todayISO(new Date(lastBackupAt)))}.` : 'Aún no has descargado ninguna copia.'}{' '}
+          <a href="#ajustes">Copias de seguridad</a>
+        </p>
+      </header>
 
-        <main id="contenido" className="shell__main" tabIndex={-1}>
-          {page}
-        </main>
+      <main id="contenido" className="shell__main" tabIndex={-1}>
+        {page}
+      </main>
 
-        {/* En la despensa el botón flotante taparía los botones + y − de los productos. */}
-        {route !== 'despensa' && (
-          <button type="button" className="fab" onClick={() => openNew()}>
-            <Icon name="plus" size={22} />
-            Añadir<span className="sr-only"> movimiento</span>
-          </button>
-        )}
+      <button type="button" className="fab" onClick={() => openNew()}>
+        <Icon name="plus" size={22} />
+        Añadir<span className="sr-only"> movimiento</span>
+      </button>
 
-        {editor?.kind === 'movement' && (
-          <MovementDialog movement={editor.movement} initialType={editor.type} onScan={scan} onClose={() => setEditor(null)} />
-        )}
-        {editor?.kind === 'purchase' && <PurchaseDialog onClose={() => setEditor(null)} onSaved={confirmed} />}
-        {editor?.kind === 'purchase-detail' && <PurchaseDetailDialog movement={editor.movement} onClose={() => setEditor(null)} />}
-        {editor?.kind === 'payment' && <PaymentDialog movement={editor.movement} onClose={() => setEditor(null)} />}
-      </div>
-    </PantryProvider>
+      {editor?.kind === 'movement' && (
+        <MovementDialog movement={editor.movement} initialType={editor.type} onScan={scan} onClose={() => setEditor(null)} />
+      )}
+      {editor?.kind === 'purchase' && <PurchaseDialog onClose={() => setEditor(null)} onSaved={confirmed} />}
+      {editor?.kind === 'purchase-detail' && <PurchaseDetailDialog movement={editor.movement} onClose={() => setEditor(null)} />}
+      {editor?.kind === 'payment' && <PaymentDialog movement={editor.movement} onClose={() => setEditor(null)} />}
+    </div>
   )
 }

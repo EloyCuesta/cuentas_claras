@@ -49,7 +49,7 @@ export function LoginDialog({ onClose }: { onClose: () => void }) {
     <Dialog title="Código de acceso" onClose={close} size="alert">
       <form className="dialog__form" onSubmit={(event) => void submit(event)} noValidate>
         <div className="dialog__body">
-          <p>Con el código verás también las cuentas: resumen, movimientos, recurrentes, presupuestos y ajustes.</p>
+          <p>Con el código verás tus cuentas: resumen, movimientos, recurrentes, compras, presupuestos y ajustes.</p>
           <Field id="login-code" label="Código" error={fieldError}>
             {(control) => (
               <input

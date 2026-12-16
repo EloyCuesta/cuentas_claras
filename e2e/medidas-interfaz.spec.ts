@@ -10,16 +10,15 @@ import { expect, test } from './test.ts'
  * CUENTAS_MEDIDAS_DIR, la carpeta fuera de git donde se guardan las capturas y
  * las medidas (por ejemplo, .medidas-interfaz/, que está en .gitignore).
  *
- * Con la base de pruebas, la copia `ejemplo/copia-de-ejemplo.json` y unos
- * productos inventados, en el proyecto que toque (escritorio o móvil):
+ * Con la base de pruebas y la copia `ejemplo/copia-de-ejemplo.json`, en el
+ * proyecto que toque (escritorio o móvil):
  * - capturas de cada pantalla y de los diálogos de añadir movimiento, pagar,
- *   producto y ticket, en claro y en oscuro;
+ *   escanear un ticket y confirmar la compra, en claro y en oscuro;
  * - los toques de cada tarea (un toque es pulsar algo; elegir en una lista
  *   cuenta 2, abrirla y elegir; escribir en un campo que no tenía el foco
  *   cuenta 1 por tocarlo, y lo escrito va aparte);
- * - el JS y el CSS que descarga la web al abrirse, como invitado y con el código;
- * - las peticiones a /api y el tiempo al abrir, al guardar un movimiento y al
- *   volver a la Despensa;
+ * - el JS y el CSS que descarga la web al abrirse, en la pantalla de entrada y con el código;
+ * - las peticiones a /api y el tiempo al abrir y al guardar un movimiento;
  * - los objetivos táctiles de menos de 44 px de cada pantalla (en un diálogo, solo los suyos);
  * - en el móvil, la barra inferior: pestañas, letra y las que se parten.
  *
@@ -42,7 +41,7 @@ const NOW = new Date('2026-10-28T12:00:00+01:00')
 interface Task { taps: number; typed: number }
 const SCREENS = [
   ['resumen', 'Resumen'], ['anual', 'Año'], ['movimientos', 'Movimientos'], ['recurrentes', 'Recurrentes'],
-  ['presupuestos', 'Presupuestos'], ['despensa', 'Despensa'], ['ajustes', 'Ajustes'],
+  ['presupuestos', 'Presupuestos'], ['compras', 'Compras'], ['ajustes', 'Ajustes'],
 ] as const
 
 /** Cuenta lo que hace una persona: toques y campos escritos. */
@@ -142,20 +141,6 @@ async function initialAssets(page: Page, path: string, ready: Locator) {
   return sizes
 }
 
-async function seedPantry(page: Page) {
-  const api = page.request
-  const person = await (await api.post('/api/despensa/personas', { data: { name: 'Persona A' } })).json() as { data: { id: string } }
-  const items: [string, string | null, string, number, number, string][] = [
-    ['Leche semidesnatada', null, 'ud', 2, 6, 'semanal'], ['Pan de barra', null, 'ud', 0, 1, 'semanal'],
-    ['Arroz', null, 'kg', 1, 2, 'mensual'], ['Café molido', person.data.id, 'ud', 1, 2, 'mensual'],
-    ['Detergente', null, 'ud', 1, 1, 'ocasional'], ['Yogur natural', person.data.id, 'ud', 4, 8, 'semanal'],
-  ]
-  for (const [name, ownerId, unit, quantity, target, frequency] of items) {
-    const response = await api.post('/api/despensa/productos', { data: { name, ownerId, unit, quantity, target, frequency, priceCents: 120, notes: '' } })
-    expect(response.ok()).toBe(true)
-  }
-}
-
 test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos pequeños', async ({ page, request }, info) => {
   test.setTimeout(300_000)
   const step = (name: string) => console.log(`[medidas ${info.project.name}] ${name}`)
@@ -166,9 +151,9 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
   const touch = async () => (cdp ??= await page.context().newCDPSession(page))
   const report: Record<string, unknown> = { proyecto: info.project.name, pantalla: page.viewportSize() }
 
-  step('invitado')
-  // Peso al abrir como invitado (sin sesión), antes de iniciarla.
-  report.invitado = await initialAssets(page, '/', page.getByRole('heading', { name: 'Despensa', level: 1 }))
+  step('entrada')
+  // Peso al abrir la pantalla de entrada (sin sesión), antes de iniciarla.
+  report.invitado = await initialAssets(page, '/', page.getByRole('heading', { name: 'Cuentas claras', level: 1 }))
   // El acceso (desde UX-08): «Tengo el código» abre «Código de acceso», en claro y en oscuro.
   for (const [scheme, theme] of [['light', 'claro'], ['dark', 'oscuro']] as const) {
     await page.emulateMedia({ colorScheme: scheme })
@@ -189,7 +174,6 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
   await page.locator('[data-testid=restore-input]').setInputFiles('ejemplo/copia-de-ejemplo.json')
   await page.getByRole('dialog', { name: 'Restaurar copia' }).getByRole('button', { name: 'Sustituir mis datos' }).click()
   await expect(page.getByText('Copia restaurada')).toBeVisible()
-  await seedPantry(page)
 
   // Peso y peticiones al abrir con el código.
   const heading = page.getByRole('heading', { level: 1 })
@@ -221,7 +205,7 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
         smallList[route] = found
       }
     }
-    // Los diálogos: añadir movimiento, pagar, producto y ticket.
+    // Los diálogos: añadir movimiento, pagar, escanear un ticket y confirmar la compra.
     await page.goto('/#resumen')
     await page.getByRole('button', { name: phone ? 'Añadir movimiento' : 'Añadir movimiento' }).first().click()
     await settle()
@@ -235,38 +219,23 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
       await page.screenshot({ path: join(dir, '9-dialogo-pago.png') })
       await page.keyboard.press('Escape')
     }
-    await page.goto('/#despensa')
-    await page.getByRole('button', { name: 'Nuevo producto' }).click()
-    await settle()
-    await page.screenshot({ path: join(dir, '10-dialogo-producto.png') })
-    if (theme === 'claro') smallList['dialogo-producto'] = await smallTargets(page)
-    await page.keyboard.press('Escape')
+    await page.goto('/#compras')
     await page.getByRole('button', { name: 'Escanear ticket' }).click()
     await settle()
     await page.screenshot({ path: join(dir, '11-dialogo-ticket.png') })
-    // Desde UX-08, también la revisión de un ticket pegado (sin guardarlo: lo guarda la medida de toques).
+    // La compra de un ticket pegado, sin confirmarla: la confirma la medida de toques.
     {
       const scan = page.getByRole('dialog', { name: 'Escanear un ticket' })
       await scan.getByRole('button', { name: 'O pega el texto del ticket' }).click()
       await scan.getByLabel('Texto del ticket').fill(['LIDL SUPERMERCADOS S.A.U.', 'EUR', 'PATATA NUEVA 5 KG   4,95X   2   92,90 A',
         'HUEVOS MEDIANOS M   2,84X   2   5,68 A', 'TOTAL 15,58', 'Lidl Pay 15,58', 'FECHA: 28/10/26', 'HORA: 19:24:38'].join('\n'))
       await scan.getByRole('button', { name: 'Leer el texto' }).click()
-      await expect(page.getByRole('dialog', { name: 'Revisar el ticket' })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: 'Confirmar compra' })).toBeVisible()
       await settle()
-      await page.screenshot({ path: join(dir, '13-dialogo-revision.png') })
+      await page.screenshot({ path: join(dir, '13-dialogo-compra.png') })
     }
     await page.keyboard.press('Escape')
-    // Los demás diálogos del inventario de UX-08: personas, lista de la compra y recurrente.
-    await page.getByRole('button', { name: 'Personas' }).click()
-    await expect(page.getByRole('dialog', { name: 'Personas de casa' })).toBeVisible()
-    await settle()
-    await page.screenshot({ path: join(dir, '14-dialogo-personas.png') })
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Lista de la compra' }).click()
-    await expect(page.getByRole('dialog', { name: 'Lista de la compra' })).toBeVisible()
-    await settle()
-    await page.screenshot({ path: join(dir, '15-dialogo-lista.png') })
-    await page.keyboard.press('Escape')
+    // El último diálogo del inventario de UX-08: recurrente.
     await page.goto('/#recurrentes')
     await page.getByRole('button', { name: 'Nuevo recurrente' }).click()
     await expect(page.getByRole('dialog', { name: 'Nuevo recurrente' })).toBeVisible()
@@ -365,38 +334,8 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
     }
   }
   {
-    await page.goto('/#despensa')
-    const c = counter()
-    await c.tap(page.getByRole('button', { name: 'Nuevo producto' }))
-    const dialog = page.getByRole('dialog', { name: 'Nuevo producto' })
-    await c.type(dialog.getByLabel('Nombre'), 'Galletas')
-    await c.tap(dialog.getByRole('button', { name: 'Guardar producto' }))
-    await expect(dialog).toBeHidden()
-    tasks['añadir un producto'] = c.task
-  }
-  {
-    // + y −: dónde está el primer + al abrir la Despensa (cuánto hay que desplazarse para llegar a él).
-    await page.goto('/#despensa')
-    const plus = page.getByRole('button', { name: /^Añadir .* a / }).first()
-    await expect(plus).toBeAttached()
-    const box = await plus.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
-    report.primerMasDesdeArriba = Math.round(box)
-    report.primerMasEnLaPrimeraPantalla = box < page.viewportSize()!.height
-    tasks['+ / −'] = { taps: 1 + (box < page.viewportSize()!.height ? 0 : 1), typed: 0 }
-  }
-  {
-    // + de un producto cualquiera con el buscador (desde UX-05): tocar el buscador, escribir y pulsar +.
-    const search = page.getByLabel('Buscar producto')
-    if (await search.count()) {
-      const c = counter()
-      await c.type(search, 'detergente')
-      await c.tap(page.getByRole('button', { name: /^Añadir .* a Detergente$/ }))
-      tasks['+ con el buscador'] = c.task
-      await search.fill('')
-    }
-  }
-  {
-    // Escanear un ticket (pegando el texto): toques hasta guardarlo, con una línea dudosa.
+    // Confirmar una compra pegando el texto del ticket: toques hasta registrarla.
+    await page.goto('/#compras')
     const c = counter()
     await c.tap(page.getByRole('button', { name: 'Escanear ticket' }))
     const scan = page.getByRole('dialog', { name: 'Escanear un ticket' })
@@ -404,25 +343,27 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
     await c.type(scan.getByLabel('Texto del ticket'), ['LIDL SUPERMERCADOS S.A.U.', 'EUR', 'PATATA NUEVA 5 KG   4,95X   2   92,90 A',
       'HUEVOS MEDIANOS M   2,84X   2   5,68 A', 'TOTAL 15,58', 'Lidl Pay 15,58', 'FECHA: 28/10/26', 'HORA: 19:24:38'].join('\n'))
     await c.tap(scan.getByRole('button', { name: 'Leer el texto' }))
-    const review = page.getByRole('dialog', { name: 'Revisar el ticket' })
-    await c.tap(review.getByRole('group', { name: 'Comprobar PATATA NUEVA 5 KG' }).getByRole('button', { name: 'Usar 9,90 €', exact: true }))
-    await c.tap(review.getByRole('button', { name: 'Guardar ticket' }))
-    await expect(review).toBeHidden()
-    tasks['escanear un ticket (texto pegado, una duda)'] = c.task
+    const buy = page.getByRole('dialog', { name: 'Confirmar compra' })
+    const check = buy.getByRole('checkbox', { name: /He comprobado/ })
+    if (await check.isVisible()) await c.tap(check)
+    await c.tap(buy.getByRole('button', { name: 'Confirmar compra' }))
+    await expect(buy).toBeHidden()
+    tasks['confirmar una compra (texto pegado)'] = c.task
   }
   {
-    // Desde UX-08: el ticket recién guardado, abierto desde «Últimas compras» (plegado al final), en claro y en oscuro.
-    const recent = page.getByRole('region', { name: 'Últimas compras' })
-    if (!(await recent.isVisible())) await page.getByText(/^(Últimas compras, resumen|Resumen) y presupuesto$/).click()
-    for (const [scheme, theme] of [['light', 'claro'], ['dark', 'oscuro']] as const) {
-      await page.emulateMedia({ colorScheme: scheme })
-      await recent.getByRole('button').first().click()
-      await expect(page.getByRole('dialog', { name: / · / })).toBeVisible()
-      await settle()
-      await page.screenshot({ path: join(DIR!, `${info.project.name}-${theme}`, '17-dialogo-detalle-ticket.png') })
-      await page.keyboard.press('Escape')
+    // La compra recién registrada, abierta desde su historial («Ver artículos»), en claro y en oscuro.
+    const open = page.getByRole('button', { name: /Ver artículos/ }).first()
+    if (await open.count()) {
+      for (const [scheme, theme] of [['light', 'claro'], ['dark', 'oscuro']] as const) {
+        await page.emulateMedia({ colorScheme: scheme })
+        await open.click()
+        await expect(page.getByRole('dialog', { name: 'Detalle de la compra' })).toBeVisible()
+        await settle()
+        await page.screenshot({ path: join(DIR!, `${info.project.name}-${theme}`, '17-dialogo-detalle-compra.png') })
+        await page.keyboard.press('Escape')
+      }
+      await page.emulateMedia({ colorScheme: 'light' })
     }
-    await page.emulateMedia({ colorScheme: 'light' })
   }
   {
     // Ver el mes: al abrir ya se ve el Resumen del mes.
@@ -431,18 +372,6 @@ test('medidas de la interfaz: capturas, toques, peticiones, peso y objetivos peq
     tasks['ver el mes'] = { taps: 0, typed: 0 }
   }
   report.toques = tasks
-
-  // Volver a la Despensa desde otra sección.
-  await page.goto('/#resumen')
-  await expect(page.getByRole('heading', { name: 'Octubre de 2026', level: 1 })).toBeVisible()
-  let sawLoading = false
-  report.volverADespensa = await measure(page, async () => {
-    await page.getByRole('link', { name: 'Compras' }).click()
-    await page.getByRole('link', { name: 'Despensa compartida' }).click()
-    sawLoading = await page.getByText('Cargando la despensa…').isVisible().catch(() => false)
-    await expect(page.getByRole('button', { name: /^Editar Leche semidesnatada/ })).toBeVisible()
-  })
-  report.volverADespensaCargando = sawLoading
 
   writeFileSync(join(DIR!, `${info.project.name}-medidas.json`), `${JSON.stringify(report, null, 2)}\n`)
   console.log(JSON.stringify({ ...report, objetivosPequenosDetalle: undefined }, null, 2))

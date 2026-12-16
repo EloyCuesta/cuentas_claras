@@ -176,7 +176,7 @@ function taskProblems(tasks: MigrationTask[]): string[] {
 
 describe('documentación para agentes', () => {
   it('cada zona, módulo y feature tiene su AGENTS.md y, al lado, un CLAUDE.md con @AGENTS.md', () => {
-    expect(FEATURES).toEqual(['auth', 'finance', 'pantry', 'tickets'])
+    expect(FEATURES).toEqual(['auth', 'finance', 'tickets'])
     expect(DOTNET_MODULES).toEqual(['Auth', 'Finance', 'Health', 'Pantry', 'Tickets'])
     const problems: string[] = []
     for (const zone of ZONES) {

@@ -93,7 +93,7 @@ Vite ya permite seleccionar el servidor con `CUENTAS_API_URL`, y con `--mode dot
 
 ## React y retirada del backend anterior
 
-Reutiliza `src/api/client.ts`, `src/features/finance/ApiFinanceRepository.ts` y `src/features/pantry/api.ts`. Adapta cada consumidor cuando cambie su contrato. No reescribas todas las pantallas para cambiar el motor de datos.
+Reutiliza `src/api/client.ts`, `src/features/finance/ApiFinanceRepository.ts` y src/features/pantry/api.ts. Adapta cada consumidor cuando cambie su contrato. No reescribas todas las pantallas para cambiar el motor de datos.
 
 La migración de IndexedDB al servidor y `POST /api/import` siguen presentes en esta rama. Conserva el recorrido y sus pruebas mientras no se apruebe su retirada, pendiente en [las decisiones actuales](../decisiones.md).
 

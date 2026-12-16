@@ -52,7 +52,7 @@ Ninguna tabla: sesiones e intentos viven en memoria.
 ## Pruebas
 - `backend/tests/CuentasClaras.Tests/AuthTests.cs`: la política, los casos de uso y los adaptadores, con reloj falso (sin esperar minutos), reglas Unicode del código e intentos a la vez.
 - `backend/tests/CuentasClaras.Tests/HttpTests.cs`: Kestrel real sin base de datos, los 22 pasos de `fixtures/migration/http-auth.json` sin tocar sus expectativas, el arranque rechazado sin código en un proceso real, la caducidad, la renovación, el límite por IP y el proxy de confianza.
-- En el navegador: `e2e/dotnet/auth.spec.ts` (la página aislada de acceso) y `e2e/despensa.spec.ts` (entrar, cerrar sesión, sesión caducada).
+- En el navegador: `e2e/dotnet/auth.spec.ts` (la página aislada de acceso) y `e2e/acceso.spec.ts` (la pantalla de entrada, entrar, cerrar sesión, sesión caducada).
 
 ## Trampas y decisiones
 - Login mira el bloqueo antes que el código: con el bloqueo activo, el código correcto también da 429.

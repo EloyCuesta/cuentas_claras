@@ -31,7 +31,7 @@ ocr/           el OCR de los tickets: lo lanza .NET como proceso Node (ocr/AGENT
 tools/banco-tickets/  el banco de medida de la lectura de tickets (tools/banco-tickets/AGENTS.md)
 shared/        lógica pura en TypeScript que usa la web, con su versión en C# (shared/AGENTS.md)
 src/           la web: React por funcionalidades (src/AGENTS.md)
-  features/    auth · finance · pantry · tickets, cada una con su AGENTS.md
+  features/    auth · finance · tickets, cada una con su AGENTS.md
 e2e/           pruebas en el navegador (e2e/AGENTS.md)
 tests/         tests de arquitectura y de documentación
 fixtures/      tickets de prueba y contratos de migración con datos de ensayo
@@ -54,8 +54,7 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 | `shared/` | `shared/AGENTS.md`: el cambio afecta a la web y al servidor |
 | `src/features/auth/` | su AGENTS.md y `src/AGENTS.md` |
 | `src/features/finance/` | su AGENTS.md, `src/AGENTS.md` y `backend/src/CuentasClaras.Application/Finance/AGENTS.md`. Para Compras, también el de `src/features/tickets/` |
-| `src/features/pantry/` | su AGENTS.md, el de `src/features/tickets/` (abre sus diálogos) y `backend/src/CuentasClaras.Application/Pantry/AGENTS.md` |
-| `src/features/tickets/` | su AGENTS.md, el de `src/features/pantry/` (acciones compartidas), el de `src/features/finance/` (lectura privada) y `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` |
+| `src/features/tickets/` | su AGENTS.md, el de `src/features/finance/` (lectura privada) y `backend/src/CuentasClaras.Application/Tickets/AGENTS.md` |
 | `src/ui/`, `src/api/` o la raíz de `src/` | `src/AGENTS.md` y `docs/frontend.md` |
 | `src/styles.css` | `docs/frontend.md` (estilos) y `docs/convenciones.md` (CSS) |
 | `e2e/` o `playwright.dotnet.config.ts` | `e2e/AGENTS.md` y `docs/pruebas.md` |
