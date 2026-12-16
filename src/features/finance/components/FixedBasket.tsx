@@ -5,9 +5,11 @@
  * - Usa los productos visibles con los filtros de producto y supermercado; los periodos los eligen sus selectores
  *   («Por mes | Por año»), no los filtros de año y mes de la página. Por defecto, el penúltimo frente al último.
  * - No es el gasto real (eso son los subtotales de arriba). Lo que no tiene precio en el periodo comparado se nombra
- *   y no se valora a cero: «Comparados n de m productos».
+ *   y no se valora a cero: «Comparados n de m productos». Lo comprado en la referencia en otra unidad que la del
+ *   producto (melón por kg y por ud) tampoco entra, y se dice: «En otra unidad, sin comparar: …».
  */
 import { useMemo, useState } from 'react'
+import { formatEuros } from '#shared/common/money.ts'
 import { basketComparison, periodOf, percentChange, type PriceGrouping } from '#shared/finance/prices.ts'
 import type { ProductObservation } from '#shared/finance/products.ts'
 import { Segmented } from '../../../ui/forms.tsx'
@@ -80,6 +82,10 @@ export function FixedBasket({ observations, nameOf }: {
           <p className="small">Comparados {result.compared.length} de {total} productos</p>
           {result.missing.length > 0 && (
             <p className="muted small">Sin precio en el periodo comparado: {result.missing.map(nameOf).join(', ')}.</p>
+          )}
+          {result.excluded.length > 0 && (
+            <p className="muted small">En otra unidad, sin comparar: {result.excluded
+              .map(e => `${nameOf(e.key)} (${e.unit}, ${formatEuros(e.netCents)})`).join(', ')}.</p>
           )}
         </>}
       </>}

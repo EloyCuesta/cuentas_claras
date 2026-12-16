@@ -122,7 +122,7 @@ describe('basketComparison', () => {
       compra('Lidl', '2026-02-10', [queso({ quantity: 1, amountCents: 250, discountCents: 0 })]),
     )
     expect(basketComparison(list, '2026-01', '2026-02', 'month'))
-      .toEqual({ referenceCents: 800, currentCents: 1000, compared: ['queso'], missing: [] })
+      .toEqual({ referenceCents: 800, currentCents: 1000, compared: ['queso'], missing: [], excluded: [] })
   })
 
   it('un producto sin precio en el periodo comparado va a missing y no suma 0 en ningún lado', () => {
@@ -131,7 +131,7 @@ describe('basketComparison', () => {
       compra('Dia', '2026-02-10', [queso({ quantity: 1, amountCents: 250, discountCents: 0 })]),
     )
     expect(basketComparison(list, '2026-01', '2026-02', 'month'))
-      .toEqual({ referenceCents: 400, currentCents: 500, compared: ['queso'], missing: ['pan'] })
+      .toEqual({ referenceCents: 400, currentCents: 500, compared: ['queso'], missing: ['pan'], excluded: [] })
   })
 
   it('usa las cantidades de la referencia y no cuenta lo que solo está en el comparado', () => {
@@ -143,7 +143,21 @@ describe('basketComparison', () => {
       ]),
     )
     expect(basketComparison(list, '2025', '2026', 'year'))
-      .toEqual({ referenceCents: 450, currentCents: 510, compared: ['coca cola original'], missing: [] })
+      .toEqual({ referenceCents: 450, currentCents: 510, compared: ['coca cola original'], missing: [], excluded: [] })
+  })
+
+  it('si en la referencia compró en dos unidades, compara la de más gasto y dice qué parte queda sin comparar', () => {
+    const list = obs(
+      compra('Lidl', '2026-01-10', [
+        line({ rawName: 'MELON', quantity: 2, unit: 'kg', amountCents: 300 }),
+        line({ rawName: 'MELON', quantity: 1, unit: 'ud', amountCents: 250 }),
+      ]),
+      compra('Lidl', '2026-02-10', [line({ rawName: 'MELON', quantity: 2, unit: 'kg', amountCents: 400 })]),
+    )
+    expect(basketComparison(list, '2026-01', '2026-02', 'month')).toEqual({
+      referenceCents: 300, currentCents: 400, compared: ['melon'], missing: [],
+      excluded: [{ key: 'melon', unit: 'ud', netCents: 250 }],
+    })
   })
 
   it('en otra unidad, o solo con líneas por revisar, el producto falta en el comparado', () => {
@@ -158,7 +172,7 @@ describe('basketComparison', () => {
       ]),
     )
     expect(basketComparison(list, '2026-01', '2026-02', 'month'))
-      .toEqual({ referenceCents: 0, currentCents: 0, compared: [], missing: ['melon', 'pan'] })
+      .toEqual({ referenceCents: 0, currentCents: 0, compared: [], missing: ['melon', 'pan'], excluded: [] })
   })
 })
 

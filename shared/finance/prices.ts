@@ -10,7 +10,7 @@
  * - `unitPriceCents` es un valor real sin redondear: solo se redondea al mostrarlo. Sin referencia válida o con base 0
  *   no hay porcentaje.
  * - La cesta fija usa las cantidades del periodo de referencia y los mismos productos en los dos totales: lo que no
- *   tiene precio en el periodo comparado se dice aparte y no se valora a cero.
+ *   tiene precio en el periodo comparado, o lo comprado en otra unidad, se dice aparte y no se valora a cero.
  */
 import type { ISODate } from '../common/types.ts'
 import type { ProductObservation } from './products.ts'
@@ -40,6 +40,11 @@ export interface BasketComparison {
   compared: string[]
   /** Las de los que estaban en la referencia y no tienen precio comparable en el comparado. */
   missing: string[]
+  /**
+   * Lo que el producto compró en la referencia en otra unidad que la comparada (melón por kg y por ud): no entra en
+   * ningún total. En orden de clave y unidad.
+   */
+  excluded: { key: string; unit: PriceUnit; netCents: number }[]
 }
 
 export interface GeneralAdjustment {
@@ -120,7 +125,8 @@ export function priceChange(reference: PricePoint | null, current: PricePoint): 
 /**
  * La cesta fija entre dos periodos (los dos «AAAA-MM» o «AAAA», según `by`) con todas las tiendas de la lista. Cada
  * producto de la referencia entra con su cantidad y su unidad (si compró en varias, la de más gasto); en el comparado
- * se valora esa cantidad a su precio por unidad de entonces. Lo que no tiene precio en esa unidad va a `missing`.
+ * se valora esa cantidad a su precio por unidad de entonces. Lo que no tiene precio en esa unidad va a `missing`, y
+ * lo comprado en la referencia en las otras unidades, a `excluded`.
  */
 export function basketComparison(list: readonly ProductObservation[], reference: string, current: string,
   by: PriceGrouping): BasketComparison {
@@ -137,10 +143,13 @@ export function basketComparison(list: readonly ProductObservation[], reference:
   }
   const before = totals(reference)
   const after = totals(current)
-  const result: BasketComparison = { referenceCents: 0, currentCents: 0, compared: [], missing: [] }
+  const result: BasketComparison = { referenceCents: 0, currentCents: 0, compared: [], missing: [], excluded: [] }
   for (const key of [...before.keys()].sort()) {
-    const [unit, basket] = [...before.get(key)!].sort(([ua, a], [ub, b]) =>
-      b.netCents - a.netCents || UNIT_ORDER.indexOf(ua) - UNIT_ORDER.indexOf(ub))[0]
+    const [[unit, basket], ...others] = [...before.get(key)!].sort(([ua, a], [ub, b]) =>
+      b.netCents - a.netCents || UNIT_ORDER.indexOf(ua) - UNIT_ORDER.indexOf(ub))
+    for (const [other, sum] of others.toSorted(([a], [b]) => UNIT_ORDER.indexOf(a) - UNIT_ORDER.indexOf(b))) {
+      result.excluded.push({ key, unit: other, netCents: sum.netCents })
+    }
     const now = after.get(key)?.get(unit)
     if (!now) {
       result.missing.push(key)
