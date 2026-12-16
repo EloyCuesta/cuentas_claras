@@ -10,7 +10,9 @@ Quiero confirmar el ticket, dejar apuntado el gasto una sola vez y saber cuánto
 
 ## Productos y precios
 
-**Segunda fase aprobada el 16 de diciembre de 2026, pendiente de implementación.** En `07d124a` la compra privada conserva el gasto y su vínculo, pero descarta los artículos. El registro COM-01 a COM-06 describe la primera fase. Ahora se aprueban el historial por producto y la comparación de precios. Las previsiones y otros sectores siguen como propuestas.
+**Segunda fase aprobada el 16 de diciembre de 2026, implementada y verificada en la rama codex/productos-y-precios (hasta `b959159`).** Antes, en `07d124a`, la compra privada conservaba el gasto y su vínculo, pero descartaba los artículos. Ahora, con sesión, se guardan los artículos junto al gasto, se revisan después sin tocarlo y se consultan en Productos con su historial, la comparación de precios y la cesta fija. El estado de PRO-01 a PRO-04 está en [Trabajo consecutivo](#trabajo-consecutivo) y su evidencia en el [registro](#comprobaciones-y-registro). Las previsiones de compra y otros sectores siguen como propuestas.
+
+La agrupación de Productos es exacta sobre la [clave del producto](glosario.md), que no se limita a `normalizeText`: además separa palabras y números y quita la puntuación (`shared/finance/products.ts`). Los nombres parecidos solo se sugieren y nunca se propone unir variedades. El cálculo se hace en la web; las razones están en [decisiones](decisiones.md#de-productos-y-precios-16-de-diciembre-de-2026).
 
 ### Prompt para la nueva sesión
 
@@ -84,6 +86,13 @@ Los estados son pendiente, en curso, implementado, verificado o bloqueado. Una t
 | COM-05 · Compras y presupuesto | COM-04 | Ofrecer el escáner desde Compras y al añadir un gasto. Mostrar el presupuesto del mes de pago, el efecto del ticket y el historial de compras. | Verificado |
 | COM-06 · Verificación y guías | COM-05 | Verificar todo el recorrido con y sin sesión, en móvil y escritorio. Actualizar las guías y el registro según las pruebas. | Verificado |
 
+| Tarea | Depende de | Resultado comprobable | Estado |
+| --- | --- | --- | --- |
+| PRO-01 · Guardar el detalle privado | COM-06 | Guardar artículos, cantidades, descuentos y dudas con el gasto en la misma transacción (migración 007). Copias con y sin detalle. Borrar el gasto retira sus artículos. | Verificado |
+| PRO-02 · Revisar el ticket | PRO-01 | Revisar y corregir los artículos antes de confirmar, guardar solo la cabecera y revisarlos después en «Detalle de la compra» sin tocar el gasto, con 409 entre dispositivos. | Verificado |
+| PRO-03 · Consultar Compras y Productos | PRO-02 | «n artículos» en Compras; Productos con historial, filtros combinables, subtotal aparte del total, agrupar y separar con alias privados. | Verificado |
+| PRO-04 · Comparar y verificar | PRO-03 | Precio por unidad comparable por tienda y periodo, diferencia en euros y porcentaje, cesta fija, sesión exigida en toda ruta privada y verificación completa. | Verificado |
+
 ## Criterios para implementar
 
 - **Acceso.** La parte financiera, incluida la vista previa, exige sesión en el servidor. Un invitado puede seguir usando las funciones compartidas sin conocer importes financieros, movimientos ni vínculos privados. Ninguna acción pública crea, modifica o elimina un gasto. No publicar compras privadas como efecto de escanearlas.
@@ -146,3 +155,31 @@ La sesión principal verificó el recorrido completo en Windows con MySQL 8.0.36
 En Chrome, `npm run test:e2e` terminó con 119 pruebas aprobadas de 126 y 7 omisiones previstas. Cuatro eran capturas opcionales, dos eran mediciones opcionales y una requería pasar el ratón por encima en el proyecto móvil. Pasaron las 12 pruebas de [Compras](../e2e/compras.spec.ts) entre escritorio y Pixel 7 emulado, incluidas la comprobación explícita de un total dudoso y la elección de categoría cuando falta Supermercado.
 
 La revisión documental contrastó los [pasos de uso](../README.md#compras), el acceso, las copias y el presupuesto con los ejemplos y las pruebas. Se comprobaron los enlaces y las 17 parejas AGENTS.md y CLAUDE.md. Los análisis avanzados de precios, las previsiones de compra y otros sectores siguen como propuestas.
+
+### 16 de diciembre de 2026 · PRO-01
+
+En `cd03ed7`, la [migración 007](../database/mysql/migrations/007-productos.sql) añade `purchases.revision` y las tablas `purchase_lines` y `purchase_adjustments`, que se borran con el gasto. En `6fe30dc`, .NET valida el detalle con las reglas de `shared/finance/backup.ts` y el corpus de finanzas (de 215 a 230 casos, 231 con el empate de `6d66464`). Confirmar guarda el detalle con el gasto, y editar el movimiento lo conserva. Un detalle vacío equivale a no tenerlo y la revisión 0 a no tenerla.
+
+Pasaron las pruebas de migración (de 6 a 7 sin cambiar las compras previas), esquema, almacén y copias con y sin detalle dentro de `npm run test:dotnet` (2.378/2.378 al cierre). El e2e «restaurar una copia de antes de los artículos…» restauró sin detalle, con la revisión 0 y Productos vacío, en escritorio y Pixel 7 emulado. El corpus `http-health.json` con el esquema 7 pasa en HttpContractTests.
+
+### 16 de diciembre de 2026 · PRO-02
+
+En `d284975` se añaden PUT /api/compras/:id (UpdatePurchase) y POST /api/compras/alias (RenameProduct), con sesión y bajo el bloqueo de Finance. En `2670bd6`, `768897d` y `355c550`, «Confirmar compra» muestra los artículos con «Guardar los artículos» y «Detalle de la compra» los revisa después. Tras un 409 conserva lo escrito y ofrece «Volver a abrir» en lugar de sobrescribir.
+
+Pasaron en el navegador «guarda los artículos con la compra…», «sin «Guardar los artículos»…» y la corrección en «Detalle de la compra» con el OCR real, sin cambiar el gasto de 52,51 €. Sin sesión, PUT /api/compras/:id dio 401. PurchaseHttpTests cubre dos móviles con la misma revisión, 404, 409, 400 y la reversión.
+
+### 16 de diciembre de 2026 · PRO-03
+
+En `0ecc34a`, `3a0f39d` y `1c250df`, Compras muestra «n artículos» y Productos (`#productos`) agrupa por clave exacta, con historial, filtros por producto, supermercado, año y mes, «Subtotal de lo filtrado» aparte de «Total de los tickets», «Para revisar», agrupar y separar. Un número suelto o tras una unidad («0,0», «0%») es una variedad y no se propone.
+
+Pasaron `shared/finance/products.test.ts` y el e2e de Productos: con Mercadona y septiembre, subtotal de 6,49 € y total de 5,99 €; agrupar llevó la revisión a 1 y separar a 2, sin cambiar el otro ticket. Sin sesión, POST /api/compras/alias dio 401 y la compra no cambió.
+
+### 16 de diciembre de 2026 · PRO-04
+
+En `42c7175` y `7b8f075`, `shared/finance/prices.ts` calcula el precio por unidad comparable, la diferencia y la cesta fija, que nombra lo que falta y lo que queda en otra unidad. En `b959159`, la prueba de arquitectura de .NET exige sesión en toda ruta salvo salud, acceso y Despensa. Con una ruta privada cambiada a mano a pública, falló como se esperaba.
+
+`shared/finance/prices.test.ts` reproduce los ejemplos de [Cómo comprobar los precios](#cómo-comprobar-los-precios): 1,50 → 1,70 €/l (+13,3 %) y 8 → 10 € en la cesta. En el navegador, la leche pasó de 0,90 €/ud a +0,05 €/ud (+5,6 %) con el aviso de cambio de tienda, y la cesta pasó de «Comparados 1 de 2» a «2 de 2» (+0,36 €, +5,5 %) al agrupar el arroz.
+
+El integrador verificó todo en Windows con MySQL 8.4 de ensayo y Chrome, y la sesión principal revisó cada tarea. Pasaron `npm run check` (1.469 pruebas en 49 archivos, antes 1.392), `npm run build`, `npm run build:dotnet` sin avisos, `npm run test:dotnet` (2.378, antes 2.323) y `npm run test:e2e` (129 aprobadas, 7 omisiones previstas, ninguna fallida). Las 11 pruebas de Compras pasaron en cada proyecto. El fallo intermitente de «vincula el gasto manual…» en el móvil se corrigió y pasó 5/5 repetido.
+
+**Sin comprobar en PRO-01 a PRO-04:** un móvil físico (solo Pixel 7 emulado), Safari e iOS, el OCR con tickets reales y la base de uso diario `cuentas_claras`. No hay e2e propio del 409 al agrupar: lo cubren las pruebas .NET. El banco de lectura no se repitió porque el lector no cambió.

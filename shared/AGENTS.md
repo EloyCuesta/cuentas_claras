@@ -2,14 +2,14 @@
 
 > Lee antes: /AGENTS.md. Un cambio aquí afecta a la web y al servidor a la vez: después, el AGENTS.md de la feature y del módulo que lo usan.
 
-Lógica pura en TypeScript, sin React, sin base de datos y sin Node: dinero, fechas, cálculos, validación y la lectura de tickets. La usan la web (`src/`), el OCR, el banco y los corpus, que la importann con `#shared/…`.
+Lógica pura en TypeScript, sin React, sin base de datos y sin Node: dinero, fechas, cálculos, validación y la lectura de tickets. La usan la web (`src/`), el OCR, el banco y los corpus, que la importan con `#shared/…`.
 
 ## Qué hay
 
 | Carpeta | Qué contiene |
 | --- | --- |
 | `shared/common/` | `money.ts` (céntimos: leer y formatear), `dates.ts` (fechas `AAAA-MM-DD` y la regla del día 31), `ids.ts` (UUID e instantes), `types.ts` (ISODate) y `validation.ts` (ValidationResult y FieldErrors) |
-| `shared/finance/` | `types.ts`, `categories.ts`, `recurring.ts` (vencimientos, cuotas y proyección), `summary.ts`, `annual.ts`, `summaryViews.ts` (lo que enseñan las plantillas mensual y anual; también lo devuelve .NET en GET /api/summary/*), `period.ts`, `filters.ts`, `products.ts` (Productos: observaciones, filtros, grupos y sugerencias; solo la web), `prices.ts` (precio por unidad comparable, diferencias y cesta fija; solo la web), `suggestions.ts`, `backup.ts` (copias y validación de lo que llega a la API), `csv.ts`, `validation.ts` (formularios) y `meta.ts` |
+| `shared/finance/` | `types.ts`, `categories.ts`, `recurring.ts` (vencimientos, cuotas y proyección), `summary.ts`, `annual.ts`, `summaryViews.ts` (lo que enseñan las plantillas mensual y anual; también lo devuelve .NET en GET /api/summary/*), `period.ts`, `filters.ts`, `purchaseDetail.ts` (del borrador del ticket a los artículos de la compra y su formulario; solo la web), `products.ts` (Productos: observaciones, filtros, grupos y sugerencias; solo la web), `prices.ts` (precio por unidad comparable, diferencias y cesta fija; solo la web), `suggestions.ts`, `backup.ts` (copias y validación de lo que llega a la API), `csv.ts`, `validation.ts` (formularios) y `meta.ts` |
 | `shared/pantry/` | `types.ts`, `pantry.ts` (cantidades, lista y estimaciones), `pantryRhythm.ts` (cuánto dura cada producto), `pantryReview.ts` (repaso de la semana) y `pantryValidation.ts` |
 | `shared/tickets/` | `types.ts`, `ticketParse.ts` (del texto al ticket), `ticketEvidence.ts`, `ticketArithmetic.ts`, `ticketText.ts`, `ticketMatch.ts` (emparejar con productos) y `ticketValidation.ts` |
 | `shared/testing/` | `factories.ts`: movimientos y recurrentes de prueba |
@@ -17,7 +17,7 @@ Lógica pura en TypeScript, sin React, sin base de datos y sin Node: dinero, fec
 ## Reglas que no se rompen
 
 - Solo importa de `shared/`: ningún paquete, nada de `node:*`, ni `Buffer` ni `process` (`tests/architecture.test.ts`). `tsconfig.shared.json` lo compila sin tipos de Node ni de Vite.
-- Dependencias entre áreas: `tickets → pantry → common` y `finance → common`. Ninguna otra.
+- Dependencias entre áreas: `tickets → pantry → common` y `finance → common`. Además, `shared/finance/purchaseDetail.ts` hace solo `import type` de `shared/tickets/ticketParse.ts` (el borrador del ticket): finance no ejecuta código de tickets. Ninguna otra.
 - Dentro de `shared/`, imports relativos (`../common/money.ts`).
 - Importes en céntimos enteros y fechas como texto `AAAA-MM-DD`. Nunca `new Date('2026-03-01')` para una fecha de calendario.
 - Funciones puras y deterministas: la fecha de hoy y los ids llegan como parámetro (o con `newId`/`nowISO` de `ids.ts`).
@@ -46,10 +46,11 @@ Las reglas de `shared/tickets/` tienen además su versión en C#, en `backend/sr
   - En Lidl, lo que no parece un producto va a `nonProducts`. En otra tienda no se sabe cómo es un producto: una línea sin importe se queda y puede tomar el de la de debajo.
   - Las capturas sueltas se unen con tolerancia, y si no se solapan se avisa.
   - Los casos están en `shared/tickets/ticketSafety.test.ts` y en el corpus (`lidl-plus-*`).
+- Cambiar el tipo del borrador (`ParsedTicket` y sus líneas) afecta también a `shared/finance/purchaseDetail.ts` y a sus pruebas: de él salen los artículos de Compras.
 - La huella de un ticket guardado no está aquí, sino en `backend/src/CuentasClaras.Domain/Tickets/TicketIdentity.cs`, y no debe cambiar.
 
 ## Si cambias algo aquí
 
-Los tests de su área, quien lo usa en la web (`src/features/`), su versión en C# (`backend/src/CuentasClaras.Domain/`), y `docs/glosario.md` si cambia un término.
+Los tests de su área, quien lo usa en la web (`src/features/`), su versión en C# (`backend/src/CuentasClaras.Domain/`), y `docs/glosario.md` si cambia un término. `purchaseDetail.ts`, `products.ts` y `prices.ts` no tienen versión en C# (`docs/decisiones.md`, «De Productos y precios»); la validación del detalle en `backup.ts` sí, con el corpus de finanzas.
 
 Cambiar una regla de `shared/tickets/` (o de `shared/common/` que usen los tickets: fechas y `formatEuros`) obliga a tres cosas a la vez: regenerar el corpus con `npx tsx tests/generateTicketRules.ts --escribir`, revisar su diff caso a caso y portar el cambio a C#. Si no, falla `tests/migrationTicketRules.test.ts` o la prueba de C#. Cómo se hace: `docs/pruebas.md`, «Caracterización para la migración».

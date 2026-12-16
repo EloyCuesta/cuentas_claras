@@ -164,16 +164,29 @@ Al guardar, el formulario se cierra en cuanto el servidor lo confirma.
 
 1. Entra con tu código y abre **Compras → Escanear ticket**. También puedes pulsar «Escanear ticket» al añadir un gasto nuevo.
 2. Elige la foto, las capturas o el texto del ticket. La lectura se hace en este equipo. Antes de confirmar puedes cancelar sin apuntar nada.
-3. Revisa la tienda, la fecha de pago, el **total pagado** después de cupones y descuentos y la categoría. Si falta el importe, escríbelo. Si aparece una duda, corrígelo o confirma que lo has comprobado. Puedes abrir «Revisar detalle del ticket» aunque solo se haya leído la cabecera.
-4. Pulsa **Confirmar compra**. Todo el ticket, incluidos limpieza e higiene, queda en un solo gasto. Se propone Supermercado si conservas esa subcategoría inicial, incluso si la has renombrado. También puedes elegir otra categoría.
+3. Revisa la tienda, la fecha de pago, el **total pagado** después de cupones y descuentos y la categoría. Si falta el importe, escríbelo. Si aparece una duda, corrígelo o confirma que lo has comprobado.
+4. En «Revisar detalle del ticket» ves los artículos con su cantidad e importe. Toca uno para corregir su nombre, cantidad, unidad, contenido o importe, o márcalo con «Revisar más tarde». «Guardar los artículos» viene marcada: si la desmarcas, solo se guarda el gasto (la cabecera). Si los artículos no suman lo mismo que el total, la app lo dice, pero el gasto es siempre el total pagado.
+5. Pulsa **Confirmar compra**. Todo el ticket, incluidos limpieza e higiene, queda en un solo gasto. Se propone Supermercado si conservas esa subcategoría inicial, incluso si la has renombrado. También puedes elegir otra categoría.
 
 **Si ya lo apuntaste a mano**, elige el gasto de la misma fecha e importe y pulsa «Vincular sin sumar». Se conserva su categoría. Si son dos pagos distintos, elige «Es otra compra distinta». Al volver a leer el mismo archivo puedes ver la compra ya registrada.
 
 **Cuánto te queda.** Compras abre el mes de pago y muestra el presupuesto de la categoría principal. Con 300 € en Alimentación, 160 € pagados en Supermercado y 40 € en Comidas fuera, un ticket de 52,51 € deja **47,49 €**. Los 252,51 € pagados incluyen los gastos a mano. Los pendientes se muestran aparte. Si aún no tienes límite, verás cuánto llevas y podrás pulsar «Fijar presupuesto».
 
-En «Historial de compras» puedes editar el gasto. Si lo borras también se elimina el vínculo con el ticket. La copia JSON de Ajustes conserva estos vínculos y te avisa antes de restaurar una copia a la que le falte alguno.
+En «Historial de compras» puedes editar el gasto. Si lo borras también se eliminan el vínculo con el ticket y sus artículos. Cambiar el total no borra los artículos. Cada ticket con artículos dice cuántos tiene («n artículos»); con «Ver artículos» abres «Detalle de la compra» y los corriges sin cambiar el gasto ni el presupuesto. Si otro móvil los ha cambiado mientras tanto, la app no pisa su cambio: lo que escribiste sigue a la vista y «Volver a abrir» carga lo de ahora. La copia JSON de Ajustes conserva los vínculos y los artículos, y te avisa antes de restaurar una copia a la que le falte algún vínculo. Una copia de antes de los artículos se restaura sin ellos.
 
-**Privacidad.** Compras descarta las imágenes y el detalle de productos. Si quieres consultar la lista o seguir las existencias, abre «Despensa compartida» junto al historial. Se conservan el enlace `#despensa`, los productos y los tickets anteriores. Guardar o borrar un ticket allí no modifica las cuentas.
+**Privacidad.** Compras descarta las imágenes. Los artículos solo se guardan con el código, junto al gasto, y no pasan a la Despensa. Si quieres consultar la lista o seguir las existencias, abre «Despensa compartida» junto al historial. Se conservan el enlace `#despensa`, los productos y los tickets anteriores. Guardar o borrar un ticket allí no modifica las cuentas.
+
+### Productos y precios
+
+En Compras, «Compras | Productos» abre **Productos** (`#productos`), con lo que has comprado en los tickets que guardaste con sus artículos:
+
+- **Cada producto** con su historial: fecha, supermercado, formato y cantidad («2 × 1,5 l»), y precio. Los artículos por revisar o sin importe se señalan.
+- **Filtros** que se combinan: «Buscar producto», «Supermercado», «Año» y «Mes» de pago. El «Subtotal de lo filtrado» va aparte del «Total de los tickets», y los dos aparte del presupuesto. Los cupones generales salen en «Ajustes sin asignar a un producto».
+- **El mismo producto en otra tienda.** Solo se juntan solos los nombres iguales (sin contar mayúsculas, tildes ni puntuación). Si dos se parecen, salen en «Para revisar» y tú decides con «Es el mismo producto». «Separar» lo deshace. Las variedades (Coca-Cola Original y Zero, «0%» y «2%») nunca se proponen.
+- **Comparar precios** de un producto, por mes o por año: el precio por litro, kilo o unidad en cada tienda y periodo, y la diferencia en euros y en % con la referencia. Dos botellas de 1,5 l por 4,50 € son 1,50 €/l; una de 2 l por 3,40 € son 1,70 €/l: el ticket baja, pero el litro sube un 13,3 %. Si cambia la tienda, la app recuerda que eso no demuestra una subida en la misma tienda. No cuentan los artículos por revisar, sin importe o devueltos, ni se mezclan kilos con unidades.
+- **Cesta fija**: lo que costaría en otro periodo lo mismo que compraste en el de referencia, con los mismos productos. Si de alguno no hay precio, se nombra y no cuenta como cero («Comparados 1 de 2 productos»).
+
+Todo se calcula con tus datos de este equipo; no hay que hacer nada más que confirmar los tickets.
 
 ## Despensa
 

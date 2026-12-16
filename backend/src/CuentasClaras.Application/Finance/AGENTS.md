@@ -23,8 +23,8 @@ Todo con sesión: sus rutas se registran con `RouteAccess.Session`, y sin sesió
 | PUT /api/data | RestoreBackup | FinanceData → `null`; sustituye las finanzas, sin tocar metadatos ni despensa | 400 (validación de la copia, entera) · 409 si algo no encaja |
 | POST /api/import | ImportBrowserData | `{ data, lastBackupAt }` (IndexedDB) → 201 con los recuentos; conserva la fecha de copia que hubiera y anota browserImportAt | 400 · 409 si ya hay datos del usuario (la despensa no cuenta) |
 | POST /api/compras | ConfirmPurchase | `{ importId, sourceFingerprint, storeName, detail?, paidDate, amountCents, categoryId, movementId?, separate? }` → 200 `{ movementId, result, movement }` | 400 datos inválidos · 409 coincidencia sin resolver o vínculo incompatible |
-| PUT /api/compras/:id | UpdatePurchase | `{ importId, revision, detail }` → 200 MovementView con la revisión siguiente; sustituye las líneas y los ajustes (un detalle vacío deja solo la cabecera) sin tocar el gasto | 400 (etiqueta «La compra») · 404 el gasto no tiene compra · 409 «Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.» si la revisión o el importId no son los guardados |
-| POST /api/compras/alias | RenameProduct | `{ alias, lines: [{ movementId, revision, position }] }` (1–500; `alias` null o 1–200) → 200 `{ movements }`, por id, cada compra con su revisión subida una vez | 400 (etiqueta «El producto», o una posición que no existe) · 409 el mismo mensaje si alguna revisión es antigua o el gasto ya no tiene compra; no cambia ninguna |
+| PUT /api/compras/:id | UpdatePurchase | `{ importId, revision, detail }` → 200 MovementView con la revisión siguiente; sustituye las líneas y los ajustes (un detalle vacío deja solo la cabecera) sin tocar el gasto | 400 (etiqueta «La compra») · 404 «Esa compra ya no existe. Vuelve a cargar las cuentas.» si el gasto no existe o no tiene compra · 409 «Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.» si la revisión o el importId no son los guardados |
+| POST /api/compras/alias | RenameProduct | `{ alias, lines: [{ movementId, revision, position }] }` (1–500; `alias` null o 1–200) → 200 `{ movements }`, por id, cada compra con su revisión subida una vez | 400 «El producto: falta el campo «alias» o no es texto.», «El producto: indica entre 1 y 500 artículos.», los de cada referencia («El producto · artículo N: …») y «El producto · artículo N: esa compra no tiene ese artículo.» si la posición no existe · 409 el mismo mensaje si alguna revisión es antigua o el gasto ya no tiene compra; no cambia ninguna |
 | PUT /api/movements/:id | SaveMovement | Movement → `null`; actualiza por id y, si no existía, inserta | 400 (también categoría inexistente o de otro tipo, id distinto) · 409 vencimiento duplicado o vínculo incompatible |
 | DELETE /api/movements/:id | DeleteMovement | → `null`; si era un vencimiento de un recurrente que existe, su fecha queda excluida | — (si no existe, no hace nada) |
 | PUT /api/categories/:id | SaveCategory | Category → `null`; valida el cuerpo antes del id de la URL | 400 (un nivel de subcategorías, del mismo tipo) · 409 cambiar de tipo |
@@ -76,7 +76,8 @@ Tablas `categories`, `movements`, `recurring_rules`, `recurring_excluded_dates` 
 - `backend/tests/CuentasClaras.Tests/SummaryHttpTests.cs` (MySql): los resúmenes responden lo que calculó TypeScript (los casos «api-*» del corpus).
 - `backend/tests/CuentasClaras.Tests/FinanceRulesCorpusTests.cs`: la validación, los vencimientos y los resúmenes dan exactamente `fixtures/migration/rules-finance.json`, en es-ES y en la invariante.
 - `backend/tests/CuentasClaras.Tests/MySqlFinanceStoreTests.cs` (MySql): el detalle de la compra vuelve en su orden y con sus decimales por `WriteAll`, `ReadAll` y `GetMovement`, y `LockPurchase` y `ReplacePurchaseDetail` cambian las líneas y la revisión sin tocar el gasto.
-- `fixtures/migration/http-finance.json`, en HttpContractTests; y en el navegador, `e2e/app.spec.ts`.
+- `fixtures/migration/http-finance.json`, en HttpContractTests; y en el navegador, `e2e/app.spec.ts` y `e2e/compras.spec.ts`.
+- `backend/tests/CuentasClaras.Tests/ArchitectureTests.cs` exige `RouteAccess.Session` en toda ruta salvo salud, acceso y `/api/despensa*` (PRO-04).
 
 ## Trampas y decisiones
 - GenerateOccurrences lo llama la web al abrirse y al cambiar de día: varias pestañas a la vez no duplican nada.
@@ -85,8 +86,11 @@ Tablas `categories`, `movements`, `recurring_rules`, `recurring_excluded_dates` 
 - `key` (tabla `meta`) es palabra reservada en MySQL: va entre comillas invertidas.
 - Los resúmenes recorren los mapas de JavaScript en orden de inserción y rompen los empates igual (`FinanceSummaries.cs`); la previsión usa los vencimientos de RecurringRules.
 - Por qué no hay tablas de cuentas, préstamos ni vivienda: ver `docs/decisiones.md`.
+- UpdatePurchase y RenameProduct suben la revisión aunque el detalle enviado sea igual al guardado (o el alias no cambie): cada escritura solo acepta la revisión vigente, sin comparar contenidos. Una prueba que reenvíe lo mismo debe esperar la revisión siguiente.
+- En RenameProduct, un gasto que ya no tiene compra da 409 (como un cambio desde otro dispositivo, para que la web relea), no el 404 de UpdatePurchase. El alias es obligatorio en el cuerpo: si falta, 400, para que un fallo del cliente no borre alias; `null` lo quita.
+- Productos y precios (agrupar, filtrar, comparar y la cesta fija) no tienen versión aquí: se calculan en la web (`docs/decisiones.md`, «De Productos y precios»). Este módulo solo valida, guarda y bloquea el detalle.
 
 ## Si cambias este módulo
-- Rutas o mensajes: `docs/api.md`, la web (`src/features/finance/ApiFinanceRepository.ts`) y `e2e/app.spec.ts`.
+- Rutas o mensajes: `docs/api.md`, la web (`src/features/finance/ApiFinanceRepository.ts`), `e2e/app.spec.ts` y, en Compras, `e2e/compras.spec.ts`.
 - Reglas de cálculo o validación: también `shared/finance/` (la web), y el corpus `fixtures/migration/rules-finance.json` con `tests/generateFinanceRules.ts`.
 - Tablas: una migración nueva (`database/mysql/AGENTS.md`).

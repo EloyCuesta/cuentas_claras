@@ -18,6 +18,12 @@ Lo que ve la persona en la interfaz, cómo se llama en el código y qué es.
 | Invitado / Con código | `Role`: `invitado` / `admin` | Sin sesión, solo la Despensa; con sesión, todo. |
 | Compras | `PurchasesPage` | Vista privada de lo pagado en una categoría principal y sus subcategorías durante el mes elegido. |
 | Vincular sin sumar | `Movement.purchase` | Asociar el ticket a un gasto manual compatible que ya cuenta en el presupuesto. |
+| Artículos de la compra, «Detalle de la compra» | `PurchaseDetail` (`lines`, `adjustments`), `PurchaseLine` | Lo comprado en un ticket privado, guardado con el gasto sin cambiarlo. Un detalle vacío es lo mismo que no tenerlo. |
+| Revisión de una compra, «Volver a abrir» | `Purchase.revision` | Sube con cada cambio de los artículos, aunque no cambien. Revisar o agrupar exige la revisión con que se abrió: si ya es otra, 409. La que falta es 0. |
+| Productos, producto agrupado | `productKey`, `ProductObservation`, `groupProducts` (`shared/finance/products.ts`) | Los artículos de las compras privadas juntos por una clave exacta: el alias o el nombre del ticket, sin tildes, mayúsculas, puntuación ni espacios de más, y con palabras y números separados. No es el `PantryItem` de la Despensa. |
+| Alias privado, «Es el mismo producto» / «Separar» | `PurchaseLine.alias`, `renameProduct` | El nombre que pone la persona a un artículo para agruparlo con otro; quitarlo lo separa. No es lo aprendido de la Despensa. |
+| Precio por unidad comparable | `pricePoints`, `comparableQuantity` (`shared/finance/prices.ts`) | Los netos fiables de un producto, tienda y periodo divididos por la cantidad en kg, l o ud. Sin líneas por revisar, sin importe ni devoluciones. |
+| Cesta fija | `basketComparison` | Las cantidades del periodo de referencia valoradas en otro, con los mismos productos. Lo que no tiene precio se nombra y no cuenta como cero. |
 | Despensa | pantry | Lo que se compra en casa, por persona. |
 | Persona | `PantryPerson` | Un apartado de la despensa, no una cuenta de usuario. |
 | Producto | `PantryItem` | Algo que se compra en casa, de una persona o compartido. |

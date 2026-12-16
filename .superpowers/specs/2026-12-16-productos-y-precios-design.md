@@ -58,7 +58,7 @@
   - Productos muestra una fila por producto agrupado y su historial: fecha, supermercado, formato, cantidad y precio.
     - Los filtros se combinan: producto (búsqueda), supermercado, mes y año de pago.
     - El «subtotal filtrado» se muestra aparte del total de los tickets y del presupuesto.
-  - La agrupación es exacta sobre `normalizeText(alias ?? rawName)`. Nunca es aproximada, así que Coca-Cola Original y Zero no se unen nunca.
+  - La agrupación es exacta sobre la clave del producto (`normalizeText(alias ?? rawName)`, además separando palabras y números y quitando la puntuación; ver `shared/finance/products.ts`). Nunca es aproximada, así que Coca-Cola Original y Zero no se unen nunca.
     - Los nombres que se parecen salen en «Para revisar» como sugerencia, y la persona decide con «Es el mismo producto», que llama a `POST /api/compras/alias`.
     - «Separar» quita el alias de las líneas elegidas.
 - **PRO-04 · Comparar.** El módulo puro `shared/finance/prices.ts` calcula:

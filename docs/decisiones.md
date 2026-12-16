@@ -268,6 +268,16 @@ Lo contrario también se cuida:
 
 **Dos recorridos con distinto acceso.** Cualquiera de casa puede seguir usando la Despensa y sus tickets. Para que eso no exponga las cuentas, solo con sesión se puede ver el efecto de la compra y decidir si crear un gasto o vincular uno existente. Escanear en Compras no publica el ticket. Movimientos ya reúne el gasto manual y el pagado en las subcategorías de Alimentación. Es la fuente del presupuesto, independiente de la estimación de la Despensa. El [plan de Compras](compras.md) recoge los casos de aceptación y su estado.
 
+## De Productos y precios (16 de diciembre de 2026)
+
+**Un detalle vacío es no tener detalle, y la revisión 0 es no tener revisión.** MySQL no puede distinguir una compra sin líneas ni ajustes de una sin detalle, y la revisión de C# es un entero. Por eso las dos formas se tratan igual en C# y en TypeScript: GET /api/data omite el detalle vacío y la copia no escribe la revisión 0. Así, restaurar lo que devuelve GET da lo mismo y el corpus de finanzas coincide exactamente. El coste es que «guardar sin artículos» y «no guardar» no se distinguen.
+
+**Agrupar es exacto, y las variedades nunca se proponen.** Juntar solos nombres parecidos uniría Coca-Cola Original y Zero, y una comparación de precios falsa es peor que dos productos sin unir. La clave solo quita tildes, mayúsculas y puntuación ([glosario](glosario.md)); lo que se parece se sugiere en «Para revisar» y lo decide la persona con un alias. Un número suelto, con % o tras una unidad («0,0», «0%», «125G 0%») es una variedad y no se sugiere; solo el formato (unidad o envase) separa sugerencias.
+
+**Tras un 409, «Volver a abrir» en vez de sobrescribir.** Si otro dispositivo cambió los artículos, reenviar con la revisión nueva pisaría su cambio (alias, agrupaciones, marcas). Como en la Despensa (PAN-01), decide la persona: el diálogo deja lo escrito a la vista, desactiva «Guardar artículos» y «Volver a abrir» carga lo de ahora. El coste es un toque más. Cada cambio sube la revisión aunque el detalle no cambie: es más sencillo y cada escritura acepta solo la vigente.
+
+**Productos y precios se calculan en la web, sin versión en C#.** Las agrupaciones, los filtros, los precios por unidad y la cesta salen de GET /api/data en `shared/finance/products.ts` y `shared/finance/prices.ts`. El servidor no necesita esas reglas: no hay rutas de consulta nuevas ni corpus que mantener en dos lenguajes. El servidor solo valida y guarda el detalle, con las reglas de `shared/finance/backup.ts` portadas a C#. Si algún día el servidor tuviera que calcular precios, habría que portarlas con su corpus.
+
 ## Pendiente
 
 **Retirar la migración de los datos del navegador** (IndexedDB → la base de datos del servidor), en un PR aparte, cuando se confirme que ningún navegador (el móvil, por ejemplo) tiene datos antiguos sin pasar. Se ganaría:
