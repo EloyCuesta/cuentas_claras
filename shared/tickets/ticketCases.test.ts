@@ -5,9 +5,8 @@ import photoEnhanced from '../../fixtures/tickets/ocr-real/torrelavega-foto-1600
 import photo from '../../fixtures/tickets/ocr-real/torrelavega-foto-800.json'
 import exampleTruth from '../../fixtures/tickets/ticket-lidl-ejemplo.json'
 import torrelavegaTruth from '../../fixtures/tickets/ticket-torrelavega-sintetico.json'
-import { canApplyLine } from './ticketArithmetic.ts'
-import { checkTaxGroups, linesFromText, mergePages, parseTicket, readTaxGroups, type ParsedTicketLine } from './ticketParse.ts'
-import type { OcrLine, TicketSaveLine } from './types.ts'
+import { checkTaxGroups, linesFromText, mergePages, parseTicket, readTaxGroups } from './ticketParse.ts'
+import type { OcrLine } from './types.ts'
 
 /**
  * Los 14 casos de prueba del encargo «Corregir y perfeccionar el lector de
@@ -27,13 +26,6 @@ const lidl = (...rows: (string | [string, string])[]): OcrLine[] => [
 ]
 const FOOTER = ['Lidl Pay 0,00', 'FECHA: 28/10/26', 'HORA: 19:24:38']
 const parse = (...rows: (string | [string, string])[]) => parseTicket([lidl(...rows, ...FOOTER)])
-
-/** Lo que se guardaría de una línea tal como la deja el lector (sin que nadie la confirme). */
-const asSaved = (line: ParsedTicketLine, confirmed = false): TicketSaveLine => ({
-  rawName: line.rawName, quantity: line.quantity, unitPriceCents: line.unitPriceCents, amountCents: line.amountCents,
-  discountCents: line.discountCents, weightKg: line.weightKg, pricePerKgCents: line.pricePerKgCents, taxCode: line.taxCode,
-  occasional: false, confirmed, evidence: line.evidence,
-})
 
 type Truth = { totalCents: number; lines: { rawName: string; amountCents: number }[] }
 const REAL_OCR: Record<string, { lines: OcrLine[]; truth: string }> = {
@@ -72,7 +64,6 @@ describe('2. Productos vendidos por peso', () => {
   it('un importe de peso con dos cifras intercambiadas se propone corregido, sin confirmar', () => {
     const line = parse('LOMO ADOBADO 3,76 B', '0,544 kg x 6,75 EUR/kg', 'TOTAL 3,67').lines[0]
     expect(line).toMatchObject({ amountCents: 367, flags: ['corregido', 'dudoso'], evidence: { recognizedCents: 376, calculatedCents: 367, discrepancy: { kind: 'weight', verdict: 'calculation' } } })
-    expect(canApplyLine(asSaved(line))).toBe(false)
   })
 })
 
@@ -90,10 +81,9 @@ describe('3. Errores de dígitos adicionales: «9,90» → «92,90»', () => {
     expect(line.evidence!.text).toBe('PATATA NUEVA 5 KG   4,95X   2   92,90 A')
     expect(line.evidence!.issues[0]).toMatch(/92,90.*9,90/)
   })
-  it('no contamina la despensa: sin confirmar no se aplica; nunca se guarda 92,90', () => {
+  it('nunca propone 92,90: el importe calculado queda dudoso hasta que alguien lo confirme', () => {
     expect(line.amountCents).not.toBe(9290)
-    expect(canApplyLine(asSaved(line))).toBe(false)
-    expect(canApplyLine(asSaved(line, true))).toBe(true)
+    expect(line.flags).toContain('dudoso')
   })
   it('cuadra la suma, pero queda «pendiente de confirmar» y no «cuadra»', () => {
     expect(t.check).toMatchObject({ status: 'pendiente', differenceCents: 0, pending: 1 })
@@ -143,7 +133,6 @@ describe('5. Precios parcialmente ilegibles', () => {
   it('con precio × cantidad legibles, se sugiere el calculado y queda por confirmar', () => {
     const line = parse('PATATA NUEVA 5 KG 4,95X 2 9,?0 A', 'TOTAL 9,90').lines[0]
     expect(line).toMatchObject({ amountCents: 990, flags: ['deducido', 'dudoso'], evidence: { selectedBy: 'calculation', recognizedCents: null } })
-    expect(canApplyLine(asSaved(line))).toBe(false)
   })
   it('una relectura sin coma que no confirma el importe marca la línea («3,72B» y «2795»)', () => {
     expect(parse(['PECHUGA DE POLLO 3,72B', '2795'], 'TOTAL 3,72').lines[0].flags).toEqual(['dudoso'])
@@ -227,9 +216,9 @@ describe('11. Devoluciones e importes negativos', () => {
     expect(t.lines.map(l => [l.amountCents, l.flags])).toEqual([[89, []], [-89, []], [-110, []], [210, []]])
     expect(t.check.status).toBe('cuadra')
   })
-  it('una devolución nunca suma a la despensa', () => {
+  it('una devolución sola se lee con su importe negativo', () => {
     const line = parse('LECHE ENTERA -0,89 A', 'TOTAL -0,89').lines[0]
-    expect(canApplyLine({ ...asSaved(line), confirmed: true })).toBe(false)
+    expect(line).toMatchObject({ rawName: 'LECHE ENTERA', amountCents: -89, flags: [] })
   })
 })
 

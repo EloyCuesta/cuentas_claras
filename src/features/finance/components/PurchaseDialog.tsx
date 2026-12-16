@@ -5,7 +5,7 @@ import { categoryOptions, categoryPath, indexCategories, topLevelId } from '#sha
 import { monthPeriod } from '#shared/finance/period.ts'
 import { budgetLines } from '#shared/finance/summary.ts'
 import { detailNetCents, draftToDetail, lineToForm, readDetailForm } from '#shared/finance/purchaseDetail.ts'
-import type { TicketDraft } from '#shared/tickets/ticketMatch.ts'
+import type { TicketDraft } from '#shared/tickets/types.ts'
 import { TicketScanDialog } from '../../tickets/index.ts'
 import { Dialog, DialogError } from '../../../ui/Dialog.tsx'
 import { AmountInput, DateInput, Field } from '../../../ui/forms.tsx'

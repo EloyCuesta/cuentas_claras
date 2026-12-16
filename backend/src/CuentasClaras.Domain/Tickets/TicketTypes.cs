@@ -43,46 +43,5 @@ public sealed record TicketEvidence(
 /// <summary>Un descuento, cupón o promoción del ticket. AmountCents con signo (los descuentos restan); null es desconocido, nunca cero.</summary>
 public sealed record TicketAdjustment(string Id, string Label, string Kind, long? AmountCents, bool NeedsReview, string? OriginalText = null);
 
-/// <summary>Una línea tal como la envía la revisión al guardar (TicketSaveLine).</summary>
-public sealed record TicketSaveLine(
-    string RawName,
-    long Quantity,
-    long? UnitPriceCents,
-    long? AmountCents,
-    long DiscountCents,
-    double? WeightKg,
-    long? PricePerKgCents,
-    string? TaxCode,
-    bool Occasional,
-    string? ReviewStatus = null,
-    bool? Confirmed = null,
-    TicketEvidence? Evidence = null);
-
-/// <summary>Qué hacer con un producto del ticket al guardarlo.</summary>
-public abstract record TicketDecision(string Kind);
-
-public sealed record ItemDecision(string ItemId) : TicketDecision("item");
-
-public sealed record NewItemDecision(string Name, string? OwnerId, string Frequency) : TicketDecision("new");
-
-public sealed record IgnoreDecision() : TicketDecision("ignore");
-
-/// <summary>Lo que envía la revisión al guardar: cabecera, líneas y una decisión por producto (clave nameKey del nombre).</summary>
-public sealed record TicketSaveInput(
-    string Store,
-    string StoreName,
-    string Address,
-    string Date,
-    string? Time,
-    long? TotalCents,
-    IReadOnlyList<TicketSaveLine> Lines,
-    IReadOnlyList<KeyValuePair<string, TicketDecision>> Decisions,
-    IReadOnlyList<TicketAdjustment> Adjustments,
-    IReadOnlyList<string> Issues,
-    bool Acknowledged,
-    string? ImportId,
-    string? SourceFingerprint,
-    bool DistinctPurchase);
-
 /// <summary>Un cálculo de céntimos con operandos que no son enteros seguros de JavaScript.</summary>
 public sealed class TicketCalculationException() : InvalidOperationException("Cálculo monetario no válido");

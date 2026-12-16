@@ -1,6 +1,5 @@
 import { apiRequest } from '../../api/client.ts'
-import type { TicketDraft } from '#shared/tickets/ticketMatch.ts'
-import type { TicketReadInput } from '#shared/tickets/types.ts'
+import type { TicketDraft, TicketReadInput } from '#shared/tickets/types.ts'
 import { todayISO } from '#shared/common/dates.ts'
 
 /** La lectura privada no crea productos ni busca tickets compartidos. */

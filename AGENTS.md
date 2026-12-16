@@ -87,7 +87,7 @@ npm run dev                      # web en :5173 y API .NET en :3201 (con TUS dat
 npm run check                    # tipos + oxlint + Vitest (sin MySQL): siempre en verde
 npm run build:dotnet && npm run test:dotnet   # la API .NET y sus pruebas, contra MySQL
 npm test                         # solo Vitest
-npx vitest run shared/pantry     # una carpeta, un archivo o, con -t "nombre", un test
+npx vitest run shared/tickets    # una carpeta, un archivo o, con -t "nombre", un test
 npm run build                    # tipos y la web en dist/
 npm run test:e2e                 # navegador (CUENTAS_E2E_CHANNEL=chrome si no hay Chromium)
 npm run generar:tickets && npm run medir:tickets    # el banco de medida de la lectura de tickets (tools/banco-tickets/)

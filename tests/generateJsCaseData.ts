@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs'
  *
  *   npx tsx tests/generateJsCaseData.ts
  *
- * El corpus de los tickets (nameKeyEach y prettyNameEach en fixtures/migration/rules-tickets.json)
+ * El corpus de los tickets (nameKeyEach y toLocaleLowerCaseEach en fixtures/migration/rules-tickets.json)
  * comprueba que C# da lo mismo que JavaScript con cada carácter.
  */
 

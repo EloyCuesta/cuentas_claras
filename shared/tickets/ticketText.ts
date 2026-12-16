@@ -1,10 +1,9 @@
 /**
- * Utilidades de texto para los tickets: normalizar nombres para emparejarlos,
- * compararlos aunque el OCR se haya equivocado en alguna letra y ponerlos
- * bonitos al crear un producto.
+ * Utilidades de texto para los tickets: la clave de un nombre y el parecido
+ * entre dos, aunque el OCR se haya equivocado en alguna letra.
  */
 
-/** Clave para emparejar líneas de ticket: mayúsculas, sin tildes ni signos. «Jamón serrano reser.» → «JAMON SERRANO RESER». */
+/** La clave (`key`) de una línea de ticket: mayúsculas, sin tildes ni signos. «Jamón serrano reser.» → «JAMON SERRANO RESER». */
 export function nameKey(text: string): string {
   return text
     .normalize('NFD')
@@ -65,32 +64,4 @@ function dice(keyA: string, keyB: string): number {
   let shared = 0
   for (const [pair, count] of pairsA) shared += Math.min(count, pairsB.get(pair) ?? 0)
   return (2 * shared) / (sizeA + sizeB)
-}
-
-/** Tallas que se quedan en mayúsculas: «HUEVOS CAMPEROS L» → «Huevos camperos L» (pero «PAN Y LECHE» → «Pan y leche»). */
-const SIZE_WORD = /^(?:[B-DF-NP-TV-XZ]|X{1,3}[SL])$/
-
-/** Nombre para un producto nuevo: «PAN DE MOLDE INTEGRA» → «Pan de molde integra». */
-export function prettyName(raw: string): string {
-  const words = raw.replace(/\s+/g, ' ').trim().split(' ')
-  const lower = words.map((word) => (SIZE_WORD.test(word) ? word : word.toLocaleLowerCase('es'))).join(' ')
-  return lower.charAt(0).toLocaleUpperCase('es') + lower.slice(1)
-}
-
-/**
- * Primera suposición de cada cuánto se compra algo, por su nombre. Solo sirve
- * hasta que haya compras suficientes para calcular su ritmo de verdad.
- */
-const MONTHLY_WORDS = [
-  'ACEITE', 'ARROZ', 'AZUCAR', 'HARINA', 'SAL', 'CAFE', 'INFUSION', 'TE ', 'CACAO', 'PASTA', 'MACARRON', 'ESPAGUETI', 'FIDEO',
-  'NOODLES', 'LEGUMBRE', 'GARBANZO', 'LENTEJA', 'ALUBIA', 'CONSERVA', 'ATUN', 'SARDINA', 'MEJILLON', 'ACEITUNA', 'PEPINILLO',
-  'PIMIENTO', 'TOMATE TRITURADO', 'TOMATE FRITO', 'MELOCOTON EN', 'CALDO', 'VINAGRE', 'ESPECIA', 'PIMIENTA', 'MAYONESA', 'KETCHUP',
-  'MOSTAZA', 'PAPEL', 'SERVILLETA', 'DETERGENTE', 'SUAVIZANTE', 'LEJIA', 'LAVAVAJILLAS', 'FRIEGASUELOS', 'LIMPIA', 'BAYETA',
-  'ESTROPAJO', 'BOLSA BASURA', 'GEL', 'CHAMPU', 'DENTIFRICO', 'PASTA DIENTES', 'CEPILLO', 'DESODORANTE', 'COMPRESA', 'PANAL',
-  'TOALLITA', 'ALGODON', 'BASTONC', 'PILAS', 'ALUMINIO', 'FILM', 'CONGELAD',
-]
-
-export function guessFrequency(raw: string): 'semanal' | 'mensual' {
-  const key = ` ${nameKey(raw)} `
-  return MONTHLY_WORDS.some((word) => key.includes(` ${word}`)) ? 'mensual' : 'semanal'
 }

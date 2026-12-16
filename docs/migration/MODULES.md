@@ -48,7 +48,7 @@ Validación: pruebas del repositorio, pruebas `shared/finance/*.test.ts` y los r
 
 ## Pantry: despensa
 
-Fuentes: repositorio, rutas, [reglas y tipos](../../shared/pantry), API React, proveedor de estado y componentes.
+Fuentes: repositorio, rutas, reglas y tipos, API React, proveedor de estado y componentes.
 
 | ID | Funcionalidad y contratos actuales | Reglas y condición de aceptación |
 | --- | --- | --- |
@@ -56,13 +56,13 @@ Fuentes: repositorio, rutas, [reglas y tipos](../../shared/pantry), API React, p
 | PAN-02 | Ajustar: `POST /api/despensa/productos/:id/ajustar`; comprar/deshacer: `POST /api/despensa/comprado` y `POST /api/despensa/comprado/deshacer` | Ajuste relativo sobre cantidad vigente y sin negativos. Comprar completa cantidades hasta objetivo o añade evento según tracking. Deshacer usa cambios/versiones devueltos; ante cambio posterior no revierte parcialmente. Dos clientes no pierden incrementos |
 | PAN-03 | Revisar: `POST /api/despensa/productos/:id/revision`, `DELETE /api/despensa/revisiones/:id`; configuración: `GET/PUT /api/despensa/presupuesto`, `PUT /api/despensa/repaso`; lectura: `GET /api/despensa/actividad?hoy=AAAA-MM-DD` | Mantener queda/poco/se_acabo/comprado, ritmo por mediana y cantidad, estimación mensual, lista por persona y repaso semanal. Portar consulta de actividad mediante puerto de lectura, sin hacer depender Pantry del dominio Tickets. Repaso guarda cada respuesta y fecha compartida; no crea movimientos financieros |
 
-Cambios explícitos de contrato: desde `PAN-01`, la edición de productos lleva `expectedVersion` (`PantryItemUpdate` en `shared/pantry/types.ts`), en Express y en .NET; sin ella, 400, y con una versión que ya no es la del servidor, 409 sin escribir. El POST de creación no necesita una versión anterior. La web guarda la versión del producto que el usuario vio al abrir el formulario y presenta el conflicto con «Volver a cargar el producto» (`docs/decisiones.md`).
+Cambios explícitos de contrato: desde `PAN-01`, la edición de productos lleva `expectedVersion` (`PantryItemUpdate` en shared/pantry/types.ts), en Express y en .NET; sin ella, 400, y con una versión que ya no es la del servidor, 409 sin escribir. El POST de creación no necesita una versión anterior. La web guarda la versión del producto que el usuario vio al abrir el formulario y presenta el conflicto con «Volver a cargar el producto» (`docs/decisiones.md`).
 
 Las unidades con fracciones admiten hasta tres decimales según validadores; el resto exige unidades enteras. No conviertas automáticamente litros, mililitros, kilos o gramos al migrar un registro. Los ajustes se calculan en el servidor sobre la cantidad actual. Preserva el significado de `tracking` y las reglas de cambios de modo.
 
 La lista de la compra, compartir/copiar/descargar y WhatsApp son comportamientos del frontend que se mantienen. La migración no debe transformar el enlace de compartir en un envío automático.
 
-Validación: server/modules/pantry/pantry.test.ts, [pantry.test.ts](../../shared/pantry/pantry.test.ts), [pantryRhythm.test.ts](../../shared/pantry/pantryRhythm.test.ts), [pantryReview.test.ts](../../shared/pantry/pantryReview.test.ts) y e2e/despensa.spec.ts. Añade integración MySQL con dos conexiones para edición, ajustes y deshacer.
+Validación: server/modules/pantry/pantry.test.ts, pantry.test.ts, pantryRhythm.test.ts, pantryReview.test.ts y e2e/despensa.spec.ts. Añade integración MySQL con dos conexiones para edición, ajustes y deshacer.
 
 ## Tickets: lectura, revisión y efectos de compra
 

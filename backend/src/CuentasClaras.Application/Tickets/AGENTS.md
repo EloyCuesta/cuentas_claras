@@ -11,8 +11,8 @@ Su única ruta exige `RouteAccess.Session`, como lo financiero. Sin sesión, 401
 ## API pública
 | Capa | Carpeta | Qué hay |
 | --- | --- | --- |
-| Domain | `backend/src/CuentasClaras.Domain/Tickets/` | Las reglas puras: lectura del OCR (TicketParser), evidencia, aritmética e identidad y huellas (TicketIdentity). TicketMatcher, PurchaseHistory y TicketPurchaseRules, de la Despensa retirada, solo los usa ya el corpus de reglas |
-| Application | esta carpeta | ReadTicket, la petición de lectura (TicketReadRequest), las vistas de lo leído (TicketViews), los puertos (`TicketPorts.cs`) y TicketRequests, el validador del guardado de la Despensa que solo usa ya el corpus de reglas |
+| Domain | `backend/src/CuentasClaras.Domain/Tickets/` | Las reglas puras: lectura del OCR (TicketParser), evidencia, el redondeo (TicketArithmetic), la clave y el parecido de los nombres (TicketText) y la huella del origen (TicketIdentity) |
+| Application | esta carpeta | ReadTicket, la petición de lectura (TicketReadRequest), las vistas de lo leído (TicketViews) y los puertos (`TicketPorts.cs`) |
 | Infrastructure | `backend/src/CuentasClaras.Infrastructure/Tickets/` | Sha256Hasher y NodeTicketReader (el OCR) |
 | Api | `backend/src/CuentasClaras.Api/Tickets/` | TicketRoutes |
 
@@ -32,7 +32,7 @@ Su única ruta exige `RouteAccess.Session`, como lo financiero. Sin sesión, 401
 
 ## Reglas que no se rompen
 - Leer no guarda nada ni toma bloqueos: el OCR tarda segundos y va fuera de cualquier transacción.
-- La huella del origen (`sourceFingerprint`: la del texto pegado o la de los bytes de las imágenes, TicketIdentity) no puede cambiar: Compras la guarda en `purchases.source_fingerprint`, única, y con ella reconoce una compra repetida. Leer dos veces lo mismo da la misma huella y otro `importId`. Hay golden en el corpus.
+- La huella del origen (`sourceFingerprint`: la del texto pegado o la de los bytes de las imágenes, TicketIdentity) no puede cambiar: Compras la guarda en `purchases.source_fingerprint`, única, y con ella reconoce una compra repetida. Leer dos veces lo mismo da la misma huella y otro `importId`. Hay dos golden en el corpus (la del texto pegado y la de una imagen).
 - El total del ticket nunca decide un importe.
 - El OCR es local y nada sale a Internet. Las imágenes no se guardan.
 - Límites: el cuerpo hasta 30 MiB (descomprimido); cada imagen hasta 8 MB, 20 MB en total, 6 imágenes o 24 franjas, y el texto hasta 20 000 caracteres. Cada imagen, hasta 8000 px de ancho, 40 000 de alto y 40 millones de píxeles, y 4096 de alto por franja (TicketReadRequest); el decodificador PNG del worker los vuelve a aplicar.
@@ -51,7 +51,7 @@ No tiene tablas. Las de la Despensa retirada (`pantry_tickets`, `pantry_ticket_l
 - El cuerpo se pasa a TicketReadRequest como JsonElement (sin cuerpo = Undefined). JsonInput lee los sustitutos sueltos que GetString rechaza.
 - El Hasher pasa los textos a UTF-8 con U+FFFD en los sustitutos sueltos, como Node: Encoding.UTF8, no un codificador que lance.
 - El worker se busca desde la raíz del repositorio (`CUENTAS_OCR_WORKER` cambia la ruta) y se arranca la primera vez que hace falta; si muere, se reinicia. Cambiar el lector cambia lo que lee la app: se mide con el banco (`tools/banco-tickets/AGENTS.md`).
-- Desde RET-02 los casos de las reglas de Domain que venían del dominio de Express quedan fijos en el corpus: el cambio se hace en C# y, a mano, en el corpus (`docs/pruebas.md`).
+- Desde RET-02 los casos de la huella del origen, que venían del dominio de Express, quedan fijos en el corpus: el cambio se hace en C# y, a mano, en el corpus (`docs/pruebas.md`). Las reglas de la Despensa (emparejar con productos, validar el guardado, la huella del ticket guardado) se retiraron con ella.
 - Por qué el OCR es local y por qué se retiró la Despensa: ver `docs/decisiones.md`.
 
 ## Si cambias este módulo

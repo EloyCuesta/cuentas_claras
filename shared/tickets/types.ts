@@ -1,7 +1,6 @@
-import type { ISODate } from '../common/types.ts'
-import type { PantryFrequency } from '../pantry/types.ts'
+import type { ParsedTicket } from './ticketParse.ts'
 
-/** Tickets de la compra: lo que lee el OCR, la revisión y lo que se guarda. */
+/** Tickets de la compra: lo que lee el OCR y lo que devuelve la lectura de Compras. */
 
 /**
  * Una línea leída de la imagen de un ticket. `reread`: su banda de importes
@@ -78,72 +77,13 @@ export interface TicketAdjustment {
   originalText?: string
 }
 
-export type TicketStoreKind = 'lidl' | 'otra'
-export type TicketTaxCode = 'A' | 'B' | 'C'
-
-/** Un ticket guardado (sin sus líneas). */
-export interface PantryTicketSummary {
-  id: string
-  store: TicketStoreKind
-  storeName: string
-  address: string
-  date: ISODate
-  time: string | null
-  totalCents: number | null
-  linesCount: number
-  /** Productos distintos de la despensa que aparecen en el ticket. */
-  productsCount: number
-  createdAt: string
-}
-
-export interface PantryTicketLine {
-  id: string
-  position: number
-  rawName: string
-  quantity: number
-  unitPriceCents: number | null
-  amountCents: number | null
-  discountCents: number
-  weightKg: number | null
-  pricePerKgCents: number | null
-  taxCode: TicketTaxCode | null
-  /** Producto de la despensa; null si la línea no se sigue. */
-  itemId: string | null
-  /** «Para una ocasión»: no cuenta para el ritmo de compra. */
-  occasional: boolean
-  reviewStatus?: 'verified' | 'pending'
-  confirmed?: boolean
-  evidence?: TicketEvidence
-}
-
-export interface PantryTicket extends PantryTicketSummary {
-  lines: PantryTicketLine[]
-  adjustments?: TicketAdjustment[]
-  issues?: string[]
-}
-
-/** Qué hacer con un producto del ticket al guardarlo. */
-export type TicketDecision =
-  | { kind: 'item'; itemId: string }
-  | { kind: 'new'; name: string; ownerId: string | null; frequency: PantryFrequency }
-  | { kind: 'ignore' }
-
-export type TicketSaveLine = Omit<PantryTicketLine, 'id' | 'position' | 'itemId'>
-
-/** Lo que envía la revisión al guardar: cabecera, líneas y una decisión por producto (clave nameKey del nombre). */
-export interface TicketSaveInput {
-  store: TicketStoreKind
-  storeName: string
-  address: string
-  date: ISODate
-  time: string | null
-  totalCents: number | null
-  lines: TicketSaveLine[]
-  decisions: Record<string, TicketDecision>
-  adjustments?: TicketAdjustment[]
-  issues?: string[]
-  acknowledged?: boolean
-  importId?: string
+/** La lectura de Compras (POST /api/compras/leer): nada se guarda hasta confirmar. La forma es la de siempre. */
+export interface TicketDraft {
+  ticket: ParsedTicket
+  /** Siempre vacío: Compras no empareja productos. */
+  suggestions: Record<string, never>
+  duplicate: null
+  possibleDuplicate?: null
   sourceFingerprint?: string
-  distinctPurchase?: boolean
+  importId?: string
 }

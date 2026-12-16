@@ -878,7 +878,7 @@ Plantilla:
     - **src/features/pantry/DespensaPage.tsx**:
       - el orden es acciones y repaso; la persona; «Para revisar» con 3 y «Ver las n» (src/features/pantry/components/ReviewBlock.tsx); el buscador y los productos; y, plegado al final, «Últimas compras, resumen y presupuesto»;
       - los bloques de frecuencia sin productos no salen;
-      - el buscador encuentra por cualquier parte del nombre y sin tildes (`matchesName`, en `shared/pantry/pantry.ts`, con sus tests). Sin resultados, dice «Ningún producto se llama «…».»;
+      - el buscador encuentra por cualquier parte del nombre y sin tildes (`matchesName`, en shared/pantry/pantry.ts, con sus tests). Sin resultados, dice «Ningún producto se llama «…».»;
       - la persona elegida se guarda en `localStorage`; si ya no existe, vuelve a «Todo»;
       - en el móvil, «Personas» es solo el icono, junto a las pestañas (el nombre sigue para los lectores de pantalla), y el buscador usa el mismo campo con lupa que Movimientos. Así el primer + entra en la primera pantalla.
     - **Confirmaciones** con `ConfirmDialog`, como al borrar un producto:
@@ -914,7 +914,7 @@ Plantilla:
   - **Pruebas nuevas**:
     - e2e/despensa.spec.ts: «el buscador lleva a + y − de cualquier producto, los bloques vacíos no se ven y la persona elegida se recuerda» y «borrar una persona y quitar el presupuesto se confirman antes»;
     - `e2e/app.spec.ts`: ««Deshacer» tras marcar un pago lo deja pendiente como estaba»;
-    - `shared/pantry/pantry.test.ts`: 2 tests de `matchesName`.
+    - shared/pantry/pantry.test.ts: 2 tests de `matchesName`.
   - **Comandos** (MySQL 8.4.13 de ensayo, Chrome 158):
     - `npm run check`: tipos correctos; oxlint con 1 aviso (el de antes); Vitest 1637/1637;
     - `npm run test:e2e`: 88 pasan y 6 se omiten;

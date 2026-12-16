@@ -16,7 +16,7 @@ backend/src/CuentasClaras.Api                                      ▼
                                      ▼
    Infrastructure/<Módulo> · Common/MySql (implementan los puertos) ── MySQL (database/mysql/)
                          └─ Tickets/NodeTicketReader ── node ocr/ocrWorker.ts (Tesseract, local)
-shared/          lógica pura en TypeScript: common · finance · pantry · tickets (la usa la web)
+shared/          lógica pura en TypeScript: common · finance · tickets (la usa la web)
 tools/           fuera de la app: el banco de medida de los tickets
 ```
 
@@ -92,7 +92,7 @@ backend/
 └── tests/CuentasClaras.Tests/
 database/mysql/                    schema_migrations.sql y migrations/005…
 ocr/                               el OCR de los tickets (lo lanza .NET como proceso Node)
-shared/{common,finance,pantry,tickets,testing}/
+shared/{common,finance,tickets,testing}/
 src/
 ├── main.tsx · Root.tsx · App.tsx · GuestApp.tsx · styles.css
 ├── api/ · ui/ · features/{auth,finance,tickets}/ · test/setup.ts

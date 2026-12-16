@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { TicketDraft } from '#shared/tickets/ticketMatch.ts'
+import type { TicketDraft } from '#shared/tickets/types.ts'
 import { describeStorageError } from '../../api/storageErrors.ts'
 import type { TicketReader } from './ticketReader.ts'
 import {

@@ -8,8 +8,8 @@
  * - Las fechas de calendario son cadenas ISO "AAAA-MM-DD", sin hora ni zona
  *   horaria, para evitar desfases al cambiar de zona horaria.
  *
- * Los tipos de cada área están en shared/finance/types.ts,
- * shared/pantry/types.ts y shared/tickets/types.ts.
+ * Los tipos de cada área están en shared/finance/types.ts y
+ * shared/tickets/types.ts.
  */
 
 /** Fecha de calendario en formato "AAAA-MM-DD". */

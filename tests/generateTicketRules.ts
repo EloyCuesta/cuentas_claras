@@ -1,8 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { linesFromText, parseTicket, type ParsedTicketLine } from '../shared/tickets/ticketParse.ts'
+import { linesFromText } from '../shared/tickets/ticketParse.ts'
 import { nameKey } from '../shared/tickets/ticketText.ts'
-import { validateTicketSave } from '../shared/tickets/ticketValidation.ts'
-import type { OcrLine, TicketSaveLine } from '../shared/tickets/types.ts'
+import type { OcrLine } from '../shared/tickets/types.ts'
 import { corpusJson, FIXED_TICKET_OPERATIONS, runTicketRule, TICKET_OPERATIONS } from './ticketRules.ts'
 
 /**
@@ -58,12 +57,6 @@ const lidlPages = (...rows: (string | [string, string])[]) => [lidl(...rows, ...
 /** ticketSafety.test.ts */
 const safetyPages = (...lines: string[]) => [linesFromText(['LIDL', 'EUR', ...lines].join('\n'))]
 
-const asSaved = (line: ParsedTicketLine, confirmed = false): TicketSaveLine => ({
-  rawName: line.rawName, quantity: line.quantity, unitPriceCents: line.unitPriceCents, amountCents: line.amountCents,
-  discountCents: line.discountCents, weightKg: line.weightKg, pricePerKgCents: line.pricePerKgCents, taxCode: line.taxCode,
-  occasional: false, confirmed, evidence: line.evidence,
-})
-const firstLine = (pages: OcrLine[][]) => parseTicket(pages).lines[0]
 
 // ---------------------------------------------------------------------------
 // shared/common: lo que usan los tickets
@@ -106,26 +99,15 @@ for (const [id, a, b] of [
   ['expansion', 'STRAßE', 'STRASSE'], ['letra-sola', 'A', 'B'], ['tildes', 'Plátano', 'PLATANO'],
 ] as const) add(`parecido-${id}`, 'similarity: el mayor entre distancia de edición y Dice', 'similarity', { a, b })
 
-for (const [id, raw] of [
-  ['molde', 'PAN DE MOLDE INTEGRA'], ['tilde', 'PLÁTANO  CANARIO'], ['talla-l', 'HUEVOS CAMPEROS L'], ['talla-xl', 'CAMISETA XL'],
-  ['y-a', 'PAN Y LECHE A GRANEL'], ['tallas', 'XL XXL XXXS M L PAN Y'], ['eszett', 'STRAßE'], ['eszett-inicial', 'ßÜ'],
-  ['i-con-punto', 'İSTANBUL'], ['sigma-final', 'ΟΔΟΣ ΑΓΙΟΣ'], ['sigma-sola', 'Σ ΣΑ'], ['ligadura', 'ﬁNO'],
-  ['astral', '𐐀𐐁 PAN'], ['espacios-js', ' \uFEFFPAN\u0085DE  MOLDE\t'], ['digrafo', 'ǄEMAL'], ['n-apostrofo', 'ŉ'],
-] as const) add(`bonito-${id}`, 'prettyName: minúsculas de es con contexto (sigma final, İ) y la primera unidad UTF-16 en mayúscula', 'prettyName', { raw })
-
+// Cada punto de código que cambia con mayúsculas o minúsculas: ticketParse.ts pone el nombre de la tienda con
+// toLocaleLowerCase('es'), y JsCase tiene que dar lo mismo carácter a carácter (antes lo comprobaba prettyNameEach).
 const cased: string[] = []
 for (let cp = 0; cp <= 0x10ffff; cp++) {
   if (cp >= 0xd800 && cp <= 0xdfff) continue
   const s = String.fromCodePoint(cp)
   if (s.toUpperCase() !== s || s.toLowerCase() !== s) cased.push(s)
 }
-add('bonito-cada-caracter', `prettyName de cada uno de los ${cased.length} puntos de código que cambian con mayúsculas o minúsculas`, 'prettyNameEach', { texts: cased })
-
-for (const [id, raw] of [
-  ['papel', 'PAPEL HIGIÉNICO 12R'], ['aceite', 'ACEITE DE OLIVA V.E.'], ['pechuga', 'PECHUGA DE POLLO'], ['te', 'TE VERDE'],
-  ['teja', 'TEJA'], ['salsa', 'SALSA BRAVA'], ['gelatina', 'GELATINA'], ['angel', 'ANGEL'], ['cafe', 'Café molido'],
-  ['congelado', 'GUISANTES CONGELADOS'], ['vacio', ''],
-] as const) add(`frecuencia-${id}`, 'guessFrequency: palabras mensuales al principio de una palabra', 'guessFrequency', { raw })
+add('minusculas-cada-caracter', `toLocaleLowerCase('es') de cada uno de los ${cased.length} puntos de código que cambian con mayúsculas o minúsculas`, 'toLocaleLowerCaseEach', { texts: cased })
 
 // ---------------------------------------------------------------------------
 // shared/tickets/ticketArithmetic.ts
@@ -137,39 +119,6 @@ for (const [id, numerator, denominator] of [
   ['no-seguro', 2 ** 53, 1], ['no-seguro-negativo', -(2 ** 53), 1], ['denominador-no-seguro', 1, 2 ** 53],
   ['denominador-cero', 1, 0], ['denominador-negativo', 1, -2], ['decimal', 1.5, 2], ['denominador-decimal', 3, 2.5],
 ] as const) add(`redondeo-${id}`, 'roundRatio: mitades lejos de cero y error si un operando no es un entero seguro de JS', 'roundRatio', { numerator, denominator })
-
-const line = (overrides: Partial<TicketSaveLine> = {}): TicketSaveLine => ({
-  rawName: 'PAN DE ENSAYO', quantity: 1, unitPriceCents: null, amountCents: 100, discountCents: 0, weightKg: null,
-  pricePerKgCents: null, taxCode: null, occasional: false, ...overrides,
-})
-for (const [id, overrides] of [
-  ['unidades', { quantity: 2, unitPriceCents: 495, amountCents: 990 }],
-  ['devolucion-unidades', { quantity: 2, unitPriceCents: 89, amountCents: -178 }],
-  ['sin-precio', { unitPriceCents: null }],
-  ['peso', { weightKg: 0.544, pricePerKgCents: 675, amountCents: 367 }],
-  ['peso-mitad-por-arriba', { weightKg: 0.0025, pricePerKgCents: 1000, amountCents: 3 }],
-  ['peso-mitad-562-5', { weightKg: 0.5625, pricePerKgCents: 1000, amountCents: 563 }],
-  ['peso-negativo-mitad', { weightKg: -0.0035, pricePerKgCents: 1000, amountCents: -3 }],
-  ['peso-1-0005', { weightKg: 1.0005, pricePerKgCents: 1000, amountCents: 1000 }],
-  ['peso-desborda', { weightKg: 1e13, pricePerKgCents: 10000, amountCents: 1 }],
-  ['importe-nulo-peso', { weightKg: 0.5, pricePerKgCents: 99, amountCents: null }],
-] as const) {
-  add(`calculado-${id}`, 'calculatedAmount: peso redondeado como Math.round y signo del importe', 'calculatedAmount', { line: line(overrides) })
-}
-for (const [id, overrides] of [
-  ['bien', {}], ['sin-importe', { amountCents: null }], ['cantidad-cero', { quantity: 0 }], ['cantidad-1000', { quantity: 1000 }],
-  ['peso-0-0004', { weightKg: 0.0004 }], ['peso-0-0005', { weightKg: 0.0005, pricePerKgCents: null }], ['peso-cero', { weightKg: 0 }],
-  ['no-cuadra', { quantity: 2, unitPriceCents: 495, amountCents: 9290 }], ['descuento-mayor', { discountCents: 101 }],
-  ['descuento-en-devolucion', { amountCents: -100, discountCents: 1 }], ['varios', { amountCents: 5, quantity: 0, unitPriceCents: 3, discountCents: 9 }],
-] as const) add(`problemas-${id}`, 'lineProblems: problemas de una línea, en su orden', 'lineProblems', { line: line(overrides) })
-
-for (const [id, overrides] of [
-  ['verificada', { reviewStatus: 'verified' }], ['pendiente', { reviewStatus: 'pending', confirmed: true }],
-  ['devolucion', { amountCents: -100, confirmed: true }], ['sin-importe', { amountCents: null }],
-  ['con-incidencias', { evidence: { text: 'PAN 1,00', reread: null, recognizedCents: 100, calculatedCents: null, selectedBy: 'read', issues: ['Lectura de baja confianza'] } }],
-  ['con-incidencias-confirmada', { confirmed: true, evidence: { text: 'PAN 1,00', reread: null, recognizedCents: 100, calculatedCents: null, selectedBy: 'read', issues: ['Lectura de baja confianza'] } }],
-  ['incidencias-vacias', { evidence: { text: 'PAN 1,00', reread: null, recognizedCents: 100, calculatedCents: null, selectedBy: 'read', issues: [] } }],
-] as const) add(`aplicable-${id}`, 'canApplyLine: solo líneas fiables cambian la despensa', 'canApplyLine', { line: line(overrides as Partial<TicketSaveLine>) })
 
 // ---------------------------------------------------------------------------
 // shared/tickets/ticketEvidence.ts (casos de ticketEvidence.test.ts y trampas)
@@ -342,21 +291,6 @@ for (const name of ['torrelavega-400px']) {
   add(`casos-14-${name}`, 'mergePages del OCR real (sin solape)', 'mergePages', { pages: [fixture(`fixtures/tickets/ocr-real/${name}.json`).lines] })
 }
 
-// Líneas tal como se guardarían (asSaved de ticketCases.test.ts): canApplyLine y lineReviewStatus.
-const savedFrom: [string, string, OcrLine[][], boolean][] = [
-  ['peso-intercambiado', 'importe de peso corregido sin confirmar', lidlPages('LOMO ADOBADO 3,76 B', '0,544 kg x 6,75 EUR/kg', 'TOTAL 3,67'), false],
-  ['cifra-de-mas', '92,90 propuesto como 9,90 sin confirmar', lidlPages('PATATA NUEVA 5 KG   4,95X   2   92,90 A', 'TOTAL 9,90'), false],
-  ['cifra-de-mas-confirmada', '92,90 propuesto como 9,90 y confirmado', lidlPages('PATATA NUEVA 5 KG   4,95X   2   92,90 A', 'TOTAL 9,90'), true],
-  ['deducido', 'importe deducido sin confirmar', lidlPages('PATATA NUEVA 5 KG 4,95X 2 9,?0 A', 'TOTAL 9,90'), false],
-  ['devolucion-confirmada', 'una devolución confirmada nunca suma', lidlPages('LECHE ENTERA -0,89 A', 'TOTAL -0,89'), true],
-  ['limpia', 'una línea limpia', lidlPages('PAN 1,00 A', 'TOTAL 1,00'), false],
-]
-for (const [id, description, pages, confirmed] of savedFrom) {
-  const saved = asSaved(firstLine(pages), confirmed)
-  add(`guardada-${id}`, `canApplyLine: ${description}`, 'canApplyLine', { line: saved })
-  add(`estado-${id}`, `lineReviewStatus: ${description}`, 'lineReviewStatus', { line: saved })
-}
-
 // ticketSafety.test.ts
 const safety: [string, string, OcrLine[][]][] = [
   ['no-cuadra', 'no cambia una cifra para cuadrar', safetyPages('RULO DE CABRA 2,23 A', 'DATIL SIN HUESO 1,25 A', 'TOTAL 3,54')],
@@ -499,238 +433,16 @@ add('texto-saltos', 'linesFromText con \\r\\n, \\n, \\r suelto y línea final va
 add('texto-vacio', 'linesFromText de un texto vacío', 'linesFromText', { text: '' })
 
 // ---------------------------------------------------------------------------
-// shared/tickets/ticketMatch.ts: un catálogo y unas equivalencias de ensayo
+// La huella del origen de una lectura, del dominio de tickets de Express (server/modules/tickets/domain): fija desde RET-02
 
-const key = (rawName: string) => ({ rawName, key: nameKey(rawName) })
-const testItems = [{ id: 'leche', name: 'Leche' }, { id: 'pechuga', name: 'Filete de pechuga' }, { id: 'pizza', name: 'Pizza barbacoa' }]
-add('emparejar-recordado', 'suggestForTicket (ticketMatch): lo recordado, también con errores del OCR', 'suggestForTicket', {
-  lines: [key('LECHE SEMIDESNATADA'), key('BOLSA PLÁSTICO'), key('PTZZA BARBACOA')],
-  aliases: [{ key: 'LECHE SEMIDESNATADA', itemId: 'leche' }, { key: 'BOLSA PLASTICO', itemId: null }, { key: 'PIZZA BARBACOA', itemId: 'pizza' }], items: testItems })
-add('emparejar-nombre', 'suggestForTicket (ticketMatch): por el nombre y nuevos con nombre legible', 'suggestForTicket', { lines: [key('FILETE DE PECHUGA'), key('PAPEL HIGIÉNICO 12R')], aliases: [], items: testItems })
-add('emparejar-variantes', 'suggestForTicket (ticketMatch): variantes nuevas separadas', 'suggestForTicket', { lines: [key('FILETE DE PAVO'), key('FTLETE DE PAVO'), key('FILETE DE PAVO'), key('NOCILLA')], aliases: [], items: [] })
-add('emparejar-borrado', 'suggestForTicket (ticketMatch): equivalencias de productos borrados', 'suggestForTicket', { lines: [key('YOGUR GRIEGO')], aliases: [{ key: 'YOGUR GRIEGO', itemId: 'borrado' }], items: testItems })
-add('emparejar-porcentajes', 'suggestForTicket (ticketSafety): no fusiona variantes por parecido', 'suggestForTicket', { lines: [key('YOGUR NATURAL 0%'), key('YOGUR NATURAL 2%')], aliases: [], items: [] })
-const catalog = [
-  { id: 'leche', name: 'Leche' }, { id: 'leche-sin', name: 'Leche sin lactosa' }, { id: 'pechuga', name: 'Filete de pechuga' },
-  { id: 'pizza', name: 'Pizza barbacoa' }, { id: 'yogur-0', name: 'Yogur natural 0%' }, { id: 'yogur-2', name: 'Yogur natural 2%' },
-  { id: 'molde-1', name: 'Pan de molde' }, { id: 'molde-2', name: 'Pan de molde' }, { id: 'cafe', name: 'Café molido' },
-  { id: 'calle', name: 'Straße' }, { id: 'huevos', name: 'Huevos camperos L' }, { id: 'arroz', name: 'Arroz redondo' },
-]
-const aliases = [
-  { key: 'LECHE SEMIDESNATADA', itemId: 'leche' }, { key: 'BOLSA PLASTICO', itemId: null }, { key: 'PIZZA BARBACOA', itemId: 'pizza' },
-  { key: 'YOGUR GRIEGO', itemId: 'borrado' }, { key: 'CAFE MOLIDO NATURAL', itemId: 'cafe' }, { key: 'LECHE SEMIDESNATADA', itemId: 'leche-sin' },
-  { key: 'LECHE ENTERA 1L', itemId: 'leche' }, { key: 'HUEVOS CAMPEROS L', itemId: 'huevos' }, { key: 'HUEVOS CAMPEROS M', itemId: 'huevos' },
-  { key: 'PAN DE MOLDE INTEGRA', itemId: null }, { key: 'ARROZ REDONDO', itemId: 'arroz' }, { key: 'ARROZ REDONDA', itemId: 'leche' },
-]
-add('emparejar-catalogo', 'suggestForTicket con un catálogo y equivalencias de ensayo: repetidas, parecidas, empates, cifras y borradas', 'suggestForTicket', {
-  lines: ['LECHE SEMIDESNATADA', 'BOLSA PLÁSTICO', 'PTZZA BARBACOA', 'YOGUR NATURAL 0%', 'YOGUR NATURAL 2%', 'YOGUR NATURAL 1%', 'PAN DE MOLDE',
-    'CAFE MOLIDO NATURA', 'LECHE ENTERA 1L', 'LECHE ENTERA 2L', 'STRAßE', 'YOGUR GRIEGO', 'LECHE SEMIDESNATADA', 'FILETE DE PECHUGA', 'HUEVOS CAMPEROS X',
-    'ARROZ REDONDO', 'ARROZ REDONDE', 'GEL DUCHA', 'Ǆ'].map(key),
-  aliases, items: catalog })
-add('emparejar-ticket-ejemplo', 'suggestForTicket con las líneas del ticket de ejemplo leído por el OCR', 'suggestForTicket', {
-  lines: parseTicket([fixture('fixtures/tickets/ticket-lidl-ejemplo.ocr.json')]).lines.map(l => ({ key: l.key, rawName: l.rawName })), aliases, items: catalog })
-add('emparejar-vacio', 'suggestForTicket sin líneas', 'suggestForTicket', { lines: [], aliases, items: catalog })
-
-// ---------------------------------------------------------------------------
-// shared/tickets/ticketValidation.ts: cuerpos válidos e inválidos
-
-const saveLine = (overrides: Record<string, unknown> = {}) => ({
-  rawName: 'PAN', quantity: 1, unitPriceCents: null, amountCents: 100, discountCents: 0, weightKg: null, pricePerKgCents: null, taxCode: 'A', occasional: false, ...overrides,
-})
-const body = (overrides: Record<string, unknown> = {}) => ({
-  store: 'lidl', storeName: 'Lidl', address: '', date: '2026-10-28', time: '19:24', totalCents: 100, lines: [saveLine()], decisions: { PAN: { kind: 'ignore' } }, ...overrides,
-})
-const evidence = (overrides: Record<string, unknown> = {}) => ({ text: 'PAN 1,00 A', reread: null, recognizedCents: 100, calculatedCents: null, selectedBy: 'read', issues: [], ...overrides })
-const GOLDEN_BODY = {
-  store: 'lidl', storeName: 'Lidl', address: '', date: '2026-10-28', time: '19:24', totalCents: 100, acknowledged: true,
-  lines: [{ rawName: 'PAN', quantity: 1, unitPriceCents: null, amountCents: 100, discountCents: 0, weightKg: null, pricePerKgCents: null, taxCode: 'A', occasional: false }],
-  adjustments: [{ id: 'a1', label: 'Cupón', kind: 'coupon', amountCents: -10, needsReview: false }],
-  decisions: { PAN: { kind: 'ignore' } },
-  sourceFingerprint: 'a8737b2f4204b7b1b9c9b81440ae55228438a252a379693401a3cdfdc19a71e4',
-}
-const validBodies: [string, string, unknown][] = [
-  ['minimo', 'un ticket que cuadra, sin advertencias', body()],
-  ['huella-golden', 'el cuerpo de la huella golden de tickets.test.ts', GOLDEN_BODY],
-  ['completo', 'todo: evidencia con discrepancia y opciones, ajustes, decisiones, identificadores y compra distinta', body({
-    store: 'otra', storeName: '  Frutería Ñandú  ', address: '  Calle del Ejemplo, 12 '.padEnd(130, 'x'), time: null, totalCents: 1100, acknowledged: true,
-    importId: 'a1b2c3d4-e5f6-4789-abcd-ef0123456789', sourceFingerprint: 'f'.repeat(64), distinctPurchase: true, issues: ['Total obtenido del pago'],
-    lines: [
-      saveLine({ rawName: '  Plátano   de\tCanarias ', quantity: 2, unitPriceCents: 250, amountCents: 500, discountCents: 50, taxCode: null, occasional: true, confirmed: true,
-        evidence: evidence({ text: 'PLATANO 2,50x 2 5,00'.padEnd(1100, ' '), reread: '2,50x 2 5,00', normalized: 'PLATANO 2,50x 2 5,00', recognizedCents: 500, calculatedCents: 500,
-          selectedBy: 'calculation', issues: ['Se han interpretado letras como cifras'], source: { imageIndex: 0, segmentIndex: 0, width: 10, height: 10, box: { x0: 0, y0: 0, x1: 1, y1: 1 } },
-          discrepancy: { kind: 'units', verdict: 'calculation', recognizedCents: 5000, calculatedCents: 500, explanation: 'x'.repeat(450), reasons: ['uno', 7, 'y'.repeat(401)] },
-          options: [{ cents: 500, origin: 'calculation' }, { cents: 5000, origin: 'read' }] }) }),
-      saveLine({ rawName: 'LOMO ADOBADO', quantity: 1, amountCents: 367, weightKg: 0.5444, pricePerKgCents: 675, taxCode: 'B' }),
-      saveLine({ rawName: 'lomo adobado', amountCents: 233, taxCode: 'C', reviewStatus: 'pending' }),
-    ],
-    adjustments: [{ id: 'cupon', label: '  Cupón  ', kind: 'coupon', amountCents: -50, needsReview: false, originalText: 'CUPON -0,50'.padEnd(1100, '.') },
-      { id: 'otro', label: 'Otro', kind: 'other', amountCents: null }],
-    decisions: { 'PLATANO DE CANARIAS': { kind: 'new', name: '  Plátano  ', ownerId: 'persona-1', frequency: 'semanal' }, 'LOMO ADOBADO': { kind: 'item', itemId: 'lomo' }, EXTRA: { kind: 'ignore' } },
-  })],
-  ['pendiente-reconocido', 'una línea que no cuadra queda pendiente y se guarda con acknowledged', body({ acknowledged: true, lines: [saveLine({ quantity: 2, unitPriceCents: 495, amountCents: 9290 })], totalCents: 9290 })],
-  ['evidencia-con-incidencias', 'evidencia con incidencias sin confirmar: pendiente', body({ acknowledged: true, lines: [saveLine({ evidence: evidence({ issues: ['Lectura de baja confianza'] }) })] })],
-  ['evidencia-confirmada', 'evidencia con incidencias confirmada: verificada', body({ lines: [saveLine({ confirmed: true, evidence: evidence({ issues: ['Lectura de baja confianza'] }) })] })],
-  ['opciones-vacias', 'opciones vacías se conservan', body({ lines: [saveLine({ evidence: evidence({ options: [], discrepancy: null }) })] })],
-  ['nombre-80', 'nombre de 80 caracteres y tienda de 60', body({ storeName: 'L'.repeat(60), lines: [saveLine({ rawName: 'P'.repeat(80) })], decisions: { ['P'.repeat(80)]: { kind: 'ignore' } } })],
-  ['limites', 'precio y precio por kilo en el máximo, importe en el mínimo y descuento nulo', body({ acknowledged: true, totalCents: -10000000,
-    lines: [saveLine({ unitPriceCents: 10000000, amountCents: -10000000, discountCents: null, pricePerKgCents: 10000000, quantity: 999 })] })],
-  ['pesos-redondeados', 'pesos redondeados a milésimas como Math.round (0,0005 → 0,001; 1,0005 → 1)', body({ acknowledged: true, totalCents: null,
-    lines: [saveLine({ weightKg: 0.0005 }), saveLine({ rawName: 'SAL', weightKg: 1.0005 }), saveLine({ rawName: 'AZUCAR', weightKg: 0.0004 }), saveLine({ rawName: 'ARROZ', weightKg: 1000 })],
-    decisions: { PAN: { kind: 'ignore' }, SAL: { kind: 'ignore' }, AZUCAR: { kind: 'ignore' }, ARROZ: { kind: 'ignore' } } })],
-  ['espacios-js', 'trim de JS: quita U+FEFF y no U+0085', body({ storeName: '\uFEFFLidl\u0085', lines: [saveLine({ rawName: '\uFEFFPAN\u0085' })], decisions: { PAN: { kind: 'ignore' } } })],
-  ['eszett', 'la clave de la decisión con ß', body({ lines: [saveLine({ rawName: 'STRAßE' })], decisions: { STRASSE: { kind: 'ignore' } } })],
-  ['propiedades-extra', 'propiedades desconocidas se ignoran', body({ extra: 1, lines: [saveLine({ extra: true, id: 'x', itemId: 'y' })] })],
-]
-for (const [id, description, input] of validBodies) add(`guardar-${id}`, `validateTicketSave: ${description}`, 'validateTicketSave', { body: input })
-
-const invalidBodies: [string, unknown][] = [
-  ['sin-cuerpo', undefined], ['nulo', null], ['lista', [body()]], ['texto', 'hola'], ['numero', 5],
-  ['tienda', body({ store: 'LIDL' })], ['tienda-ausente', body({ store: undefined })],
-  ['nombre-tienda-vacio', body({ storeName: '   ' })], ['nombre-tienda-61', body({ storeName: 'L'.repeat(61) })], ['nombre-tienda-numero', body({ storeName: 5 })],
-  ['fecha-inexistente', body({ date: '2026-02-30' })], ['fecha-salto', body({ date: '2026-10-28\n' })], ['fecha-ausente', body({ date: undefined })],
-  ['hora-24', body({ time: '24:00' })], ['hora-corta', body({ time: '9:05' })], ['hora-salto', body({ time: '19:24\n' })], ['hora-numero', body({ time: 1924 })],
-  ['total-decimal', body({ totalCents: 1.5 })], ['total-texto', body({ totalCents: '100' })], ['total-grande', body({ totalCents: 10000001 })],
-  ['sin-lineas', body({ lines: [] })], ['lineas-ausentes', body({ lines: undefined })], ['lineas-objeto', body({ lines: {} })],
-  ['301-lineas', body({ lines: Array.from({ length: 301 }, () => saveLine()) })],
-  ['linea-nula', body({ lines: [null] })], ['linea-lista', body({ lines: [saveLine(), []] })],
-  ['nombre-vacio', body({ lines: [saveLine({ rawName: '  ' })] })], ['nombre-signos', body({ lines: [saveLine({ rawName: '¡¿!?' })] })],
-  ['nombre-81', body({ lines: [saveLine({ rawName: 'P'.repeat(81) })] })], ['nombre-numero', body({ lines: [saveLine({ rawName: 5 })] })],
-  ['peso-cero', body({ lines: [saveLine({ weightKg: 0 })] })], ['peso-negativo', body({ lines: [saveLine({ weightKg: -1 })] })],
-  ['peso-grande', body({ lines: [saveLine({ weightKg: 1000.0001 })] })], ['peso-texto', body({ lines: [saveLine({ weightKg: '1' })] })],
-  ['iva-d', body({ lines: [saveLine({ taxCode: 'D' })] })], ['iva-minuscula', body({ lines: [saveLine({ taxCode: 'a' })] })], ['iva-numero', body({ lines: [saveLine({ taxCode: 1 })] })],
-  ['evidencia-lista', body({ lines: [saveLine({ evidence: [] })] })], ['evidencia-texto', body({ lines: [saveLine({ evidence: 'x' })] })],
-  ['evidencia-origen', body({ lines: [saveLine({ evidence: evidence({ selectedBy: 'ocr' }) })] })], ['evidencia-sin-origen', body({ lines: [saveLine({ evidence: evidence({ selectedBy: undefined }) })] })],
-  // Una lista donde va un texto: String(["read"]) es «read», pero no es un texto.
-  ['evidencia-origen-lista', body({ lines: [saveLine({ evidence: evidence({ selectedBy: ['read'] }) })] })],
-  ['evidencia-origen-lista-anidada', body({ lines: [saveLine({ evidence: evidence({ selectedBy: [['manual']] }) })] })],
-  ['evidencia-sin-incidencias', body({ lines: [saveLine({ evidence: evidence({ issues: undefined }) })] })],
-  ['evidencia-21-incidencias', body({ lines: [saveLine({ evidence: evidence({ issues: Array.from({ length: 21 }, () => 'x') }) })] })],
-  ['evidencia-incidencia-larga', body({ lines: [saveLine({ evidence: evidence({ issues: ['x'.repeat(401)] }) })] })],
-  ['evidencia-incidencia-numero', body({ lines: [saveLine({ evidence: evidence({ issues: [1] }) })] })],
-  ['evidencia-reconocido', body({ lines: [saveLine({ evidence: evidence({ recognizedCents: 1.5 }) })] })],
-  ['evidencia-calculado', body({ lines: [saveLine({ evidence: evidence({ calculatedCents: 10000001 }) })] })],
-  ['discrepancia-tipo', body({ lines: [saveLine({ evidence: evidence({ discrepancy: { kind: 'x', verdict: 'read', recognizedCents: 1, calculatedCents: 2, reasons: [] } }) })] })],
-  ['discrepancia-veredicto', body({ lines: [saveLine({ evidence: evidence({ discrepancy: { kind: 'units', verdict: 'x', recognizedCents: 1, calculatedCents: 2, reasons: [] } }) })] })],
-  ['discrepancia-tipo-lista', body({ lines: [saveLine({ evidence: evidence({ discrepancy: { kind: ['units'], verdict: 'read', recognizedCents: 1, calculatedCents: 2, reasons: [] } }) })] })],
-  ['discrepancia-veredicto-lista', body({ lines: [saveLine({ evidence: evidence({ discrepancy: { kind: 'units', verdict: ['read'], recognizedCents: 1, calculatedCents: 2, reasons: [] } }) })] })],
-  ['discrepancia-11-razones', body({ lines: [saveLine({ evidence: evidence({ discrepancy: { kind: 'units', verdict: 'read', recognizedCents: 1, calculatedCents: 2, reasons: Array.from({ length: 11 }, () => 'r') } }) })] })],
-  ['discrepancia-lista', body({ lines: [saveLine({ evidence: evidence({ discrepancy: [] }) })] })],
-  ['discrepancia-leido-nulo', body({ lines: [saveLine({ evidence: evidence({ discrepancy: { kind: 'units', verdict: 'read', recognizedCents: null, calculatedCents: 2, reasons: [] } }) })] })],
-  ['discrepancia-calculado', body({ lines: [saveLine({ evidence: evidence({ discrepancy: { kind: 'weight', verdict: 'ambiguous', recognizedCents: 1, reasons: [] } }) })] })],
-  ['opciones-5', body({ lines: [saveLine({ evidence: evidence({ options: Array.from({ length: 5 }, () => ({ cents: 1, origin: 'read' })) }) })] })],
-  ['opciones-nulas', body({ lines: [saveLine({ evidence: evidence({ options: null }) })] })],
-  ['opcion-manual', body({ lines: [saveLine({ evidence: evidence({ options: [{ cents: 1, origin: 'manual' }] }) })] })],
-  ['opcion-origen-lista', body({ lines: [saveLine({ evidence: evidence({ options: [{ cents: 1, origin: ['read'] }] }) })] })],
-  ['opcion-importe', body({ lines: [saveLine({ evidence: evidence({ options: [{ cents: null, origin: 'read' }] }) })] })],
-  ['cantidad-cero', body({ lines: [saveLine({ quantity: 0 })] })], ['cantidad-1000', body({ lines: [saveLine({ quantity: 1000 })] })],
-  ['cantidad-decimal', body({ lines: [saveLine({ quantity: 1.5 })] })], ['cantidad-texto', body({ lines: [saveLine({ quantity: '2' })] })],
-  ['cantidad-ausente', body({ lines: [saveLine({ quantity: undefined })] })],
-  ['precio-negativo', body({ lines: [saveLine({ unitPriceCents: -1 })] })], ['precio-grande', body({ lines: [saveLine({ unitPriceCents: 10000001 })] })],
-  ['importe-grande', body({ lines: [saveLine({ amountCents: -10000001 })] })], ['importe-texto', body({ lines: [saveLine({ amountCents: '1' })] })],
-  ['descuento-negativo', body({ lines: [saveLine({ discountCents: -1 })] })], ['precio-kilo-decimal', body({ lines: [saveLine({ pricePerKgCents: 1.25 })] })],
-  ['segunda-linea', body({ lines: [saveLine(), saveLine({ rawName: '' })] })],
-  ['ajustes-nulos', body({ adjustments: null })], ['ajustes-objeto', body({ adjustments: {} })],
-  ['ajustes-101', body({ adjustments: Array.from({ length: 101 }, (_, i) => ({ id: `a${i}`, label: 'x', kind: 'other', amountCents: 0 })) })],
-  ['ajuste-sin-id', body({ adjustments: [{ label: 'x', kind: 'other', amountCents: 0 }] })], ['ajuste-id-vacio', body({ adjustments: [{ id: '', label: 'x', kind: 'other', amountCents: 0 }] })],
-  ['ajuste-id-largo', body({ adjustments: [{ id: 'i'.repeat(101), label: 'x', kind: 'other', amountCents: 0 }] })],
-  ['ajuste-id-repetido', body({ adjustments: [{ id: 'a', label: 'x', kind: 'other', amountCents: 0 }, { id: 'a', label: 'y', kind: 'other', amountCents: 0 }] })],
-  ['ajuste-concepto', body({ adjustments: [{ id: 'a', label: '  ', kind: 'other', amountCents: 0 }] })],
-  ['ajuste-concepto-largo', body({ adjustments: [{ id: 'a', label: 'x'.repeat(121), kind: 'other', amountCents: 0 }] })],
-  ['ajuste-tipo', body({ adjustments: [{ id: 'a', label: 'x', kind: 'regalo', amountCents: 0 }] })],
-  ['ajuste-tipo-lista', body({ adjustments: [{ id: 'a', label: 'x', kind: ['other'], amountCents: 0 }] })],
-  ['ajuste-importe', body({ adjustments: [{ id: 'a', label: 'x', kind: 'other', amountCents: 0.5 }] })],
-  ['incidencias-nulas', body({ issues: null })], ['incidencias-31', body({ issues: Array.from({ length: 31 }, () => 'x'), acknowledged: true })],
-  ['incidencia-larga', body({ issues: ['x'.repeat(401)] })], ['incidencia-numero', body({ issues: [1] })],
-  ['sin-confirmar-total', body({ totalCents: 101 })], ['sin-confirmar-pendiente', body({ lines: [saveLine({ reviewStatus: 'pending' })] })],
-  ['sin-confirmar-ajuste', body({ adjustments: [{ id: 'a', label: 'Cupón', kind: 'coupon', amountCents: 0 }] })],
-  ['sin-confirmar-ajuste-sin-importe', body({ adjustments: [{ id: 'a', label: 'Cupón', kind: 'coupon', amountCents: null, needsReview: false }] })],
-  ['sin-confirmar-incidencias', body({ issues: ['Revisar'] })], ['confirmado-no-es-true', body({ totalCents: 101, acknowledged: 'true' })],
-  ['sin-decisiones', body({ decisions: undefined })], ['decisiones-lista', body({ decisions: [] })],
-  ['decision-ausente', body({ decisions: {} })], ['decision-producto', body({ decisions: { PAN: { kind: 'item', itemId: '' } } })],
-  ['decision-nombre', body({ decisions: { PAN: { kind: 'new', name: '  ', ownerId: null, frequency: 'semanal' } } })],
-  ['decision-nombre-81', body({ decisions: { PAN: { kind: 'new', name: 'n'.repeat(81), frequency: 'semanal' } } })],
-  ['decision-persona', body({ decisions: { PAN: { kind: 'new', name: 'Pan', ownerId: '', frequency: 'semanal' } } })],
-  ['decision-persona-numero', body({ decisions: { PAN: { kind: 'new', name: 'Pan', ownerId: 3, frequency: 'semanal' } } })],
-  ['decision-frecuencia', body({ decisions: { PAN: { kind: 'new', name: 'Pan', frequency: 'diaria' } } })],
-  ['decision-tipo', body({ decisions: { PAN: { kind: 'otro' } } })], ['decision-nula', body({ decisions: { PAN: null } })],
-  ['importacion-corta', body({ importId: 'a'.repeat(15) })], ['importacion-larga', body({ importId: 'a'.repeat(129) })],
-  ['importacion-guion-bajo', body({ importId: 'a'.repeat(15) + '_' })], ['importacion-salto', body({ importId: 'a'.repeat(16) + '\n' })],
-  ['importacion-nula', body({ importId: null })], ['huella-origen', body({ sourceFingerprint: 'ñ'.repeat(20) })],
-]
-for (const [id, input] of invalidBodies) add(`guardar-mal-${id}`, 'validateTicketSave: un cuerpo inválido y su mensaje', 'validateTicketSave', input === undefined ? {} : { body: input })
-
-// Cuerpos como texto JSON: lo que JSON.stringify no puede escribir (Infinity, -0, claves repetidas, sustitutos sueltos).
-for (const [id, description, bodyJson] of [
-  ['infinito', 'un número que desborda el doble es Infinity', '{"store":"lidl","storeName":"Lidl","date":"2026-10-28","totalCents":1e400,"lines":[]}'],
-  ['peso-infinito', 'un peso infinito no es válido', '{"store":"lidl","storeName":"Lidl","date":"2026-10-28","lines":[{"rawName":"PAN","quantity":1,"amountCents":100,"weightKg":1e400}],"decisions":{"PAN":{"kind":"ignore"}}}'],
-  ['menos-cero', '-0 es un entero seguro: vale de descuento y no de cantidad', '{"store":"lidl","storeName":"Lidl","date":"2026-10-28","totalCents":100,"lines":[{"rawName":"PAN","quantity":1,"amountCents":100,"discountCents":-0}],"decisions":{"PAN":{"kind":"ignore"}}}'],
-  ['menos-cero-cantidad', '-0 como cantidad', '{"store":"lidl","storeName":"Lidl","date":"2026-10-28","totalCents":100,"lines":[{"rawName":"PAN","quantity":-0,"amountCents":100}],"decisions":{"PAN":{"kind":"ignore"}}}'],
-  ['enteros-escritos', '1.0, 1e0 y 1E2 son enteros', '{"store":"lidl","storeName":"Lidl","date":"2026-10-28","totalCents":1E2,"lines":[{"rawName":"PAN","quantity":1.0,"amountCents":1e2,"discountCents":0e5}],"decisions":{"PAN":{"kind":"ignore"}}}'],
-  ['entero-no-seguro', '9007199254740993 se lee como 2^53 y no es seguro', '{"store":"lidl","storeName":"Lidl","date":"2026-10-28","totalCents":9007199254740993,"lines":[]}'],
-  ['claves-repetidas', 'con claves repetidas vale la última', '{"store":"otra","store":"lidl","storeName":"X","storeName":"Lidl","date":"2026-10-28","totalCents":100,"lines":[{"rawName":"PAN","quantity":1,"amountCents":100}],"decisions":{"PAN":{"kind":"new"},"PAN":{"kind":"ignore"}}}'],
-  ['sustituto-suelto', 'un sustituto suelto en un nombre se conserva', '{"store":"lidl","storeName":"Lidl\\ud800","date":"2026-10-28","totalCents":100,"lines":[{"rawName":"PAN\\udc00","quantity":1,"amountCents":100}],"decisions":{"PAN":{"kind":"ignore"}}}'],
-  ['proto', '«__proto__» es una clave más', '{"__proto__":{"store":"lidl"},"store":"lidl","storeName":"Lidl","date":"2026-10-28","totalCents":100,"lines":[{"rawName":"PAN","quantity":1,"amountCents":100}],"decisions":{"__proto__":{"kind":"ignore"},"PAN":{"kind":"ignore"}}}'],
-] as const) add(`guardar-json-${id}`, `validateTicketSave: ${description}`, 'validateTicketSave', { bodyJson })
-
-for (const [id, input] of [
-  ['producto', { itemId: 'leche' }], ['nulo', { itemId: null }], ['vacio', { itemId: '' }], ['numero', { itemId: 5 }],
-  ['sin-campo', {}], ['cuerpo-nulo', null], ['lista', [{ itemId: 'x' }]], ['texto', 'leche'], ['extra', { itemId: 'x', otro: 1 }],
-] as const) add(`linea-${id}`, 'validateLineUpdate: { itemId } o { itemId: null }', 'validateLineUpdate', { body: input })
-add('linea-sin-cuerpo', 'validateLineUpdate sin cuerpo', 'validateLineUpdate', {})
-add('linea-json-undefined', 'validateLineUpdate: itemId ausente frente a null', 'validateLineUpdate', { bodyJson: '{"itemId":null,"itemId":"x"}' })
-
-// ---------------------------------------------------------------------------
-// El dominio de tickets de Express (server/modules/tickets/domain): fijos desde RET-02
-
-const purchaseLine = (overrides: Partial<TicketSaveLine> = {}): TicketSaveLine => ({ ...line({ rawName: 'PAN', reviewStatus: 'verified', confirmed: false }), ...overrides })
-for (const [id, unit, lines] of [
-  ['ud', 'ud', [purchaseLine({ quantity: 2, unitPriceCents: 495, amountCents: 990 })]],
-  ['mitad', 'ud', [purchaseLine({ quantity: 2, unitPriceCents: null, amountCents: 101 })]],
-  ['descuento', 'paquete', [purchaseLine({ amountCents: 300, discountCents: 50 })]],
-  ['ultima-fiable', 'botella', [purchaseLine({ amountCents: 100 }), purchaseLine({ amountCents: 200 }), purchaseLine({ amountCents: 300, reviewStatus: 'pending' })]],
-  ['kg', 'kg', [purchaseLine({ weightKg: 0.544, pricePerKgCents: 675, amountCents: 367 })]],
-  ['g', 'g', [purchaseLine({ weightKg: 0.5625, pricePerKgCents: 1000, amountCents: 563 })]],
-  ['peso-en-ud', 'ud', [purchaseLine({ weightKg: 0.544, pricePerKgCents: 675, amountCents: 367 })]],
-  ['ud-en-kg', 'kg', [purchaseLine({ amountCents: 100 })]],
-  ['litros', 'l', [purchaseLine({ amountCents: 100 })]],
-  ['ninguna', 'ud', [purchaseLine({ amountCents: -100 })]],
-  ['vacio', 'ud', []],
-  ['demasiado', 'kg', [purchaseLine({ weightKg: 0.5, pricePerKgCents: 20000000, amountCents: 10000000 })]],
-  ['cero', 'lata', [purchaseLine({ amountCents: 0 })]],
-] as const) add(`precio-${id}`, 'priceFromLines: el precio de la última línea fiable, si la unidad lo permite', 'priceFromLines', { lines, unit })
-for (const [id, unit, lines] of [
-  ['kg', 'kg', [purchaseLine({ weightKg: 0.544, pricePerKgCents: 675, amountCents: 367 }), purchaseLine({ weightKg: 0.0025, pricePerKgCents: 1000, amountCents: 3 })]],
-  ['g', 'g', [purchaseLine({ weightKg: 0.5625, pricePerKgCents: 1000, amountCents: 563 })]],
-  ['peso-en-ud', 'ud', [purchaseLine({ weightKg: 0.544, pricePerKgCents: 675, amountCents: 367 })]],
-  ['ud', 'ud', [purchaseLine({ quantity: 2, unitPriceCents: 50, amountCents: 100 }), purchaseLine({ quantity: 3, unitPriceCents: 50, amountCents: 150 })]],
-  ['mezcla', 'kg', [purchaseLine({ weightKg: 0.5, pricePerKgCents: 200, amountCents: 100 }), purchaseLine({ amountCents: 100 })]],
-  ['litros', 'l', [purchaseLine({ amountCents: 100 })]],
-  ['ninguna', 'ud', [purchaseLine({ amountCents: null })]],
-] as const) add(`cantidad-${id}`, 'quantityFromLines: cuánto se compró en la unidad del producto', 'quantityFromLines', { lines, unit })
-add('unidad-kg', 'newItemUnit: kg si todas se pesan', 'newItemUnit', { lines: [purchaseLine({ weightKg: 0.5, pricePerKgCents: 200 })] })
-add('unidad-ud', 'newItemUnit: ud si alguna no se pesa', 'newItemUnit', { lines: [purchaseLine({ weightKg: 0.5, pricePerKgCents: 200 }), purchaseLine()] })
-add('unidad-vacia', 'newItemUnit: sin líneas fiables, kg (every de una lista vacía)', 'newItemUnit', { lines: [] })
-for (const [id, l] of [
-  ['fiable', purchaseLine()], ['pendiente', purchaseLine({ reviewStatus: 'pending' })], ['devolucion', purchaseLine({ amountCents: -100 })],
-  ['devolucion-pendiente', purchaseLine({ amountCents: -100, reviewStatus: 'pending' })], ['sin-importe', purchaseLine({ amountCents: null })],
-] as const) add(`revision-${id}`, 'lineReviewStatus: verificada si es fiable o una devolución confirmada', 'lineReviewStatus', { line: l })
-
-for (const [id, store, storeName] of [['lidl', 'lidl', 'Lidl Torrelavega'], ['otra', 'otra', 'Frutería Ñandú'], ['otra-eszett', 'otra', 'Straße'], ['otra-vacia', 'otra', '']] as const) {
-  add(`tienda-${id}`, 'aliasStoreOf: Lidl o el nombre normalizado de otra tienda', 'aliasStoreOf', { store, storeName })
-}
-
-// Las tres huellas golden de los tickets guardados («las huellas no cambian…» de Express)
+// Las dos huellas golden del origen («las huellas no cambian…» de Express): Compras las guarda en purchases.source_fingerprint
 const GOLDEN = {
   pasted: 'a8737b2f4204b7b1b9c9b81440ae55228438a252a379693401a3cdfdc19a71e4',
   images: '74707bc9bd62595e3ac455802d512b5aa806bf0bc49a863157e635ad2b397a5e',
-  ticket: '4ee26779153a9a0ba92b3af35f8f543155cfe656884bd3d4d5693140d5baeb30',
 }
 add('huella-golden-texto', 'pastedTextSource: la huella golden del texto pegado', 'pastedTextSource', { text: '  LIDL\nEUR\nPAN   1,00 A\nTOTAL 1,00\nFECHA: 28/10/26 ' })
 add('huella-golden-imagenes', 'imagesSource: la huella golden de la imagen de ticket-lidl-ejemplo.png', 'imagesSource', { files: ['fixtures/tickets/ticket-lidl-ejemplo.png'] })
-const goldenSave = validateTicketSave(GOLDEN_BODY)
-if (!goldenSave.ok) throw new Error(goldenSave.error)
-add('huella-golden-ticket', 'fingerprintSource: la huella golden del ticket guardado (el cuerpo validado)', 'fingerprintSource', { input: goldenSave.value })
-for (const [id, golden] of [['huella-golden-texto', GOLDEN.pasted], ['huella-golden-imagenes', GOLDEN.images], ['huella-golden-ticket', GOLDEN.ticket]] as const) {
+for (const [id, golden] of [['huella-golden-texto', GOLDEN.pasted], ['huella-golden-imagenes', GOLDEN.images]] as const) {
   const found = cases.find((c) => c.id === id)!.expected as { sha256: string }
   if (found.sha256 !== golden) throw new Error(`${id}: ${found.sha256} no es la huella golden ${golden}`)
 }
@@ -738,30 +450,6 @@ add('huella-texto-espacios', 'pastedTextSource: NFC y espacios de JS (U+FEFF sí
 add('huella-texto-sustituto', 'pastedTextSource: un sustituto suelto no rompe la normalización', 'pastedTextSource', { text: 'Pa\u0301n \uD800 e\u0301 \uDC00\u0301' })
 add('huella-imagenes-varias', 'imagesSource: varias imágenes, cada una con su tamaño delante', 'imagesSource', { images: ['AAEC', '', '/w=='] })
 add('huella-imagenes-ninguna', 'imagesSource sin imágenes', 'imagesSource', { images: [] })
-const fpLine = (rawName: string, overrides: Record<string, unknown> = {}) => ({ rawName, quantity: 1, unitPriceCents: null, amountCents: 100, discountCents: 0, weightKg: null, pricePerKgCents: null, ...overrides })
-for (const [id, description, input] of [
-  ['orden', 'el orden de líneas y ajustes no importa: .sort() por unidades UTF-16', { store: 'lidl', storeName: 'Lidl', date: '2026-10-28', time: null, totalCents: null,
-    lines: [fpLine('PAN 2'), fpLine('PAN'), fpLine('PAN2'), fpLine('pan', { quantity: 10 }), fpLine('PAN', { quantity: 9, amountCents: -5 }), fpLine('PAN', { unitPriceCents: 100 }), fpLine('Ñ'), fpLine('ÁRBOL')],
-    adjustments: [{ kind: 'other', amountCents: null }, { kind: 'Other', amountCents: -1 }, { kind: 'coupon', amountCents: -10 }, { kind: 'coupon', amountCents: -5 }, { kind: 'Coupon', amountCents: 5 }, { kind: 'discount', amountCents: 0 }] }],
-  ['pesos', 'los pesos en gramos como Math.round, con mitades', { store: 'otra', storeName: 'Frutería Ñandú', date: '2026-10-28', time: '09:05', totalCents: -10,
-    lines: [fpLine('A', { weightKg: 0.5625 }), fpLine('B', { weightKg: 0.0025 }), fpLine('C', { weightKg: -0.0035 }), fpLine('D', { weightKg: -0.0025 }), fpLine('E', { weightKg: 1.0005 }), fpLine('F', { weightKg: 1e18 }), fpLine('G', { weightKg: 123456789.123 })] }],
-  ['escapes', 'JSON.stringify de JS: comillas, barras, controles, U+2028, sustitutos sueltos y no ASCII', { store: 'otra', storeName: 'STRAßE "Ñ" <&>', date: '2026-10-28"\\\u0001\b\f\n\r\t\u001f\u007f', time: '\u2028\u2029𐀀😀</>&\'+é',
-    totalCents: 0, lines: [fpLine('"PAN"\\')], adjustments: [{ kind: '"\\\u0000', amountCents: 1 }] }],
-] as const) add(`huella-${id}`, `fingerprintSource: ${description}`, 'fingerprintSource', { input })
-
-const purchase = (overrides: Record<string, unknown>) => ({ ticketId: 't1', itemId: 'leche', quantity: 1, amountCents: 100, discountCents: 0, weightKg: null, date: '2026-10-28', store: 'Lidl', recordedAt: '2026-10-28T19:24:00.000Z', ...overrides })
-add('compras-agrupadas', 'purchasesFromLines: una compra por ticket y producto, sin devoluciones, en orden de aparición', 'purchasesFromLines', { lines: [
-  purchase({}), purchase({ itemId: 'pan', quantity: 2, amountCents: 200, discountCents: 20 }), purchase({ quantity: 3, amountCents: 300 }),
-  purchase({ ticketId: 't2', amountCents: -100 }), purchase({ ticketId: 't2', itemId: 'pan', amountCents: null, date: '2026-10-29', recordedAt: '2026-10-29T10:00:00.000Z' }),
-  purchase({ ticketId: 't0', itemId: 'leche', date: '2026-10-01' }),
-] })
-add('compras-peso', 'purchasesFromLines: kilos sumados y redondeados a milésimas como Math.round, y mezclas sin cantidad', 'purchasesFromLines', { lines: [
-  purchase({ itemId: 'lomo', weightKg: 0.1 }), purchase({ itemId: 'lomo', weightKg: 0.2 }), purchase({ itemId: 'lomo', weightKg: 0.0005 }),
-  purchase({ itemId: 'sal', weightKg: 1.0005 }), purchase({ itemId: 'mezcla', weightKg: 0.5 }), purchase({ itemId: 'mezcla', weightKg: null, quantity: 2 }),
-  purchase({ itemId: 'mitad', weightKg: 0.0025 }),
-] })
-add('compras-ninguna', 'purchasesFromLines sin líneas', 'purchasesFromLines', { lines: [] })
-
 // ---------------------------------------------------------------------------
 
 const operations = [...new Set(cases.map((c) => c.operation))].sort()

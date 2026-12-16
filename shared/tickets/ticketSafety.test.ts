@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { linesFromText, mergePages, parseTicket } from './ticketParse.ts'
-import { suggestForTicket } from './ticketMatch.ts'
-import { nameKey } from './ticketText.ts'
 import type { OcrLine } from './types.ts'
 
 const parse = (...lines: string[]) => parseTicket([linesFromText(['LIDL', 'EUR', ...lines].join('\n'))])
@@ -41,11 +39,6 @@ describe('regresiones de seguridad de tickets', () => {
   it('no elimina dos artículos repetidos en un solape ambiguo', () => {
     const pages = [['EUR', 'LECHE 1,00 A', 'LECHE 1,00 A'], ['LECHE 1,00 A', 'LECHE 1,00 A', 'TOTAL 4,00']]
     expect(mergePages(pages.map(p => linesFromText(p.join('\n'))))).toHaveLength(6)
-  })
-  it('no fusiona variantes nuevas por parecido', () => {
-    const names = ['YOGUR NATURAL 0%', 'YOGUR NATURAL 2%']
-    const result = suggestForTicket(names.map(rawName => ({ rawName, key: nameKey(rawName) })), [], [])
-    expect(result.get(nameKey(names[0]))).not.toEqual(result.get(nameKey(names[1])))
   })
   it('conserva las dudas aunque los errores se compensen en el total', () => {
     const t = parseTicket([[...linesFromText('LIDL\nEUR'),

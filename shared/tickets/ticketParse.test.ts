@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import ocrFixture from '../../fixtures/tickets/ticket-lidl-ejemplo.ocr.json'
 import truthFixture from '../../fixtures/tickets/ticket-lidl-ejemplo.json'
 import { checkTicket, linesFromText, mergePages, parseTicket } from './ticketParse.ts'
-import { guessFrequency, nameKey, prettyName, similarity } from './ticketText.ts'
+import { nameKey, similarity } from './ticketText.ts'
 import type { OcrLine } from './types.ts'
 
 /**
@@ -282,16 +282,5 @@ describe('textos de los tickets', () => {
     expect(similarity('FTLETE DE PECHUGA', 'FILETE DE PECHUGA')).toBeGreaterThan(0.85)
     expect(similarity('PIZZA BARBACOA', 'PIZZA JAMON Y QUESO')).toBeLessThan(0.6)
     expect(similarity('LECHE', 'LECHE')).toBe(1)
-  })
-
-  it('pone bonito el nombre de un producto nuevo y supone su frecuencia', () => {
-    expect(prettyName('PAN DE MOLDE INTEGRA')).toBe('Pan de molde integra')
-    expect(prettyName('PLÁTANO  CANARIO')).toBe('Plátano canario')
-    expect(prettyName('HUEVOS CAMPEROS L')).toBe('Huevos camperos L')
-    expect(prettyName('CAMISETA XL')).toBe('Camiseta XL')
-    expect(prettyName('PAN Y LECHE A GRANEL')).toBe('Pan y leche a granel')
-    expect(guessFrequency('PAPEL HIGIÉNICO 12R')).toBe('mensual')
-    expect(guessFrequency('ACEITE DE OLIVA V.E.')).toBe('mensual')
-    expect(guessFrequency('PECHUGA DE POLLO')).toBe('semanal')
   })
 })
