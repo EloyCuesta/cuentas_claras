@@ -128,9 +128,13 @@ const isNumber = (token: string | undefined) => token !== undefined && /^\d/.tes
 
 // Un número solo es formato si lo sigue una unidad («1.5 l», «6 x 33 cl») o va tras «x» o un envase («pack x 12»,
 // «pack 3»). Suelto o con % («mahou 0.0», «yogur 0» de «0%») dice la variedad.
+// Antes del número, solo «x» o un envase: tras una medida («125 g 0», «1 l 0») el número es la variedad.
+const isPackBefore = (token: string | undefined) =>
+  token !== undefined && (token === 'x' || (FORMAT_WORDS.has(token) && !MEASURE_WORDS.has(token)))
+
 function formatTokens(tokens: readonly string[]): boolean[] {
   return tokens.map((token, i) => isNumber(token)
-    ? MEASURE_WORDS.has(tokens[i + 1] ?? '') || FORMAT_WORDS.has(tokens[i - 1] ?? '')
+    ? MEASURE_WORDS.has(tokens[i + 1] ?? '') || isPackBefore(tokens[i - 1])
     : FORMAT_WORDS.has(token))
 }
 

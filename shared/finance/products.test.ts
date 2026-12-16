@@ -147,6 +147,12 @@ describe('similarProducts', () => {
     expect(similarProducts(list('YOGUR 0% 4X125G', 'YOGUR 2% 4X125G'))).toEqual([])
   })
 
+  it('un número tras una unidad de medida sigue siendo una variedad', () => {
+    expect(similarProducts(list('YOGUR 125G 0%', 'YOGUR 125G 2%'))).toEqual([])
+    expect(similarProducts(list('LECHE 1L 0%', 'LECHE 1L'))).toEqual([])
+    expect(similarProducts(list('LECHE 1,5L', 'LECHE 2L'))).toEqual([{ a: 'leche 1.5 l', b: 'leche 2 l' }])
+  })
+
   it('un número con su unidad o un envase sí es formato', () => {
     expect(similarProducts(list('AGUA 1,5L', 'AGUA 2L'))).toEqual([{ a: 'agua 1.5 l', b: 'agua 2 l' }])
     expect(similarProducts(list('CERVEZA 6X33CL', 'CERVEZA 1L'))).toEqual([{ a: 'cerveza 1 l', b: 'cerveza 6 x 33 cl' }])
