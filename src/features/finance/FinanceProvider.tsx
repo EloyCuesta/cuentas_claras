@@ -3,9 +3,9 @@ import { todayISO } from '#shared/common/dates.ts'
 import { generationHorizon } from '#shared/finance/recurring.ts'
 import type { ISODate } from '#shared/common/types.ts'
 import type { Category, FinanceData, Movement, RecurringRule } from '#shared/finance/types.ts'
-import { ServerUnavailableError } from '../../api/client.ts'
+import { ApiError, ServerUnavailableError } from '../../api/client.ts'
 import { writeThenReload } from './confirmedWrite.ts'
-import type { FinanceRepository } from './FinanceRepository.ts'
+import type { FinanceRepository, PurchaseRepository } from './FinanceRepository.ts'
 import { FinanceContext, type FinanceActions, type FinanceContextValue } from './financeContext.ts'
 import { describeStorageError } from '../../api/storageErrors.ts'
 import { notifyOtherTabs, onOtherTabChange } from './tabSync.ts'
@@ -75,7 +75,7 @@ export function FinanceProvider({
   beforeOpen,
   children,
 }: {
-  repository: FinanceRepository
+  repository: FinanceRepository & PurchaseRepository
   /** Se ejecuta una sola vez antes de la primera carga (si falla, la app se abre igualmente). */
   beforeOpen?: () => Promise<OpenNotice>
   children: ReactNode
@@ -171,6 +171,16 @@ export function FinanceProvider({
       writeThenReload(save, refresh, () => notify(SAVED_BUT_NOT_RELOADED, 'warning'), (result) =>
         applyLocal(({ data }) => ({ data: apply(data, result) })))
     return {
+      async confirmPurchase(input) {
+        try {
+          return await write(() => repository.confirmPurchase(input), (data, result) =>
+            local.saveMovement(data, result.movement))
+        } catch (error) {
+          // Si otro móvil lo apuntó, ofrecer el movimiento vigente sin perder el borrador.
+          if (error instanceof ApiError && error.status === 409) await reload()
+          throw error
+        }
+      },
       async saveMovement(movement) {
         await write(() => repository.saveMovement(movement), (data) => local.saveMovement(data, movement))
       },
@@ -212,7 +222,7 @@ export function FinanceProvider({
           () => applyLocal(() => ({ lastBackupAt: at })))
       },
     }
-  }, [repository, notify, applyLocal, refresh])
+  }, [repository, notify, applyLocal, refresh, reload])
 
   const value = useMemo<FinanceContextValue | null>(
     () =>

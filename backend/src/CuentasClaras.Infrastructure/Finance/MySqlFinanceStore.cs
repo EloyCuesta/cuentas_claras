@@ -138,7 +138,7 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         // Un choque aquí es el 409 genérico, como en Express (no se traduce).
         foreach (var movement in data.Movements)
         {
-            await database.Run(InsertMovementSql, MovementValues(movement));
+            await InsertMovement(movement);
             if (movement.Purchase is { } purchase) await InsertPurchase(movement.Id, purchase);
         }
     }
@@ -187,7 +187,17 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     public async Task<Movement?> GetMovement(string id) =>
         (await database.Rows($"{ReadMovementsSql} WHERE id = ?", [id], ToMovement)).FirstOrDefault();
 
-    private Task InsertPurchase(string movementId, Purchase purchase) => database.Run(
+    public async Task<IReadOnlyList<Movement>> FindPurchases(Purchase purchase) =>
+        await database.Rows($"{ReadMovementsSql} WHERE import_id = ? OR source_fingerprint = ?",
+            [purchase.ImportId, purchase.SourceFingerprint], ToMovement);
+
+    public async Task<bool> HasPaidExpense(string paidDate, long amountCents) =>
+        (await database.Rows("SELECT 1 FROM movements WHERE type = 'gasto' AND status = 'realizado' AND paid_date = ? AND amount_cents = ? LIMIT 1",
+            [paidDate, amountCents], _ => true)).Count != 0;
+
+    public Task InsertMovement(Movement movement) => database.Run(InsertMovementSql, MovementValues(movement));
+
+    public Task InsertPurchase(string movementId, Purchase purchase) => database.Run(
         "INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name) VALUES (?, ?, ?, ?)",
         [movementId, purchase.ImportId, purchase.SourceFingerprint, purchase.StoreName]);
 
@@ -205,7 +215,7 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     public async Task<IReadOnlyList<Movement>> MovementsOfRule(string ruleId) =>
         await database.Rows($"{ReadMovementsSql} WHERE recurring_id = ? ORDER BY id", [ruleId], ToMovement);
 
-    public Task InsertOccurrence(Movement movement) => TranslatingOccurrences(() => database.Run(InsertMovementSql, MovementValues(movement)));
+    public Task InsertOccurrence(Movement movement) => TranslatingOccurrences(() => InsertMovement(movement));
 
     public Task DeletePendingOfRule(string ruleId) =>
         database.Run("DELETE FROM movements WHERE recurring_id = ? AND status = 'pendiente'", [ruleId]);

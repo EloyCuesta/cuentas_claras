@@ -63,8 +63,9 @@ public sealed class HttpContractTests
         Assert.Equal(Expected.Order(StringComparer.Ordinal), names.Order(StringComparer.Ordinal));
     }
 
-    /// <summary>Las dos consultas de resumen solo existen en .NET (FIN-04): las prueba SummaryHttpTests, no los contratos de Express.</summary>
-    private static readonly (string Method, string Pattern)[] DotnetOnly = [("GET", "/api/summary/month"), ("GET", "/api/summary/year")];
+    /// <summary>Rutas propias de .NET con pruebas HTTP independientes de los contratos de Express.</summary>
+    private static readonly (string Method, string Pattern)[] DotnetOnly =
+        [("GET", "/api/summary/month"), ("GET", "/api/summary/year"), ("POST", "/api/compras"), ("POST", "/api/compras/leer")];
 
     [Fact]
     public void Atiende_exactamente_los_39_pares_de_Express_cada_uno_tiene_un_paso_2xx_y_todo_paso_va_a_una_ruta_que_existe()

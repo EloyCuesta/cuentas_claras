@@ -1,0 +1,18 @@
+import type { Category, Movement } from '#shared/finance/types.ts'
+import type { PurchaseInput } from './FinanceRepository.ts'
+
+/** Los ids iniciales sobreviven a los cambios de nombre. Nunca adivinar por el texto de una categoría. */
+export const FOOD = 'g-alimentacion'
+export function supermarket(categories: Category[]): string {
+  return categories.find(c => c.id === 'g-alimentacion-supermercado' && c.type === 'gasto' && c.parentId === FOOD)?.id ?? ''
+}
+
+/** Una coincidencia de fecha y total necesita una decisión. Solo el mismo origen identifica el ticket. */
+export function purchaseMatches(movements: Movement[], input: PurchaseInput) {
+  const existing = movements.find(m => m.purchase && (m.purchase.sourceFingerprint === input.sourceFingerprint ||
+    m.purchase.importId === input.importId))
+  const similar = movements.filter(m => m.type === 'gasto' && m.status === 'realizado' &&
+    m.paidDate === input.paidDate && m.amountCents === input.amountCents)
+  const manual = similar.filter(m => !m.purchase && !m.recurringId && !m.occurrenceDate && !m.installmentNumber)
+  return { existing, similar, manual }
+}

@@ -1,6 +1,26 @@
 import type { ISODate } from '#shared/common/types.ts'
 import type { MetaKey } from '#shared/finance/meta.ts'
-import type { Category, FinanceData, Movement, RecurringRule, SaveRecurringOptions } from '#shared/finance/types.ts'
+import type { Category, FinanceData, Movement, Purchase, RecurringRule, SaveRecurringOptions } from '#shared/finance/types.ts'
+
+/** La lectura y la decisión se vuelven a enviar sin cambios al reintentar. */
+export interface PurchaseInput extends Purchase {
+  paidDate: ISODate
+  amountCents: number
+  categoryId: string
+  movementId?: string
+  separate?: boolean
+}
+
+export interface PurchaseResult {
+  movementId: string
+  movement: Movement
+  result: 'created' | 'linked' | 'existing'
+}
+
+/** Solo para el servidor con sesión. La migración de IndexedDB no registra compras. */
+export interface PurchaseRepository {
+  confirmPurchase(input: PurchaseInput): Promise<PurchaseResult>
+}
 
 /**
  * Contrato del almacenamiento de las finanzas en la web. La interfaz de React

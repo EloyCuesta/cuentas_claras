@@ -68,10 +68,15 @@ public sealed class ReadTicket(ITicketStore store, IPantryCatalog pantry, ITicke
         return Execute(input.Source, input.Today, cancellationToken);
     }
 
-    /// <summary><paramref name="hoy"/> es la fecha de hoy del navegador (la de un ticket sin fecha); sin ella, la del servidor.</summary>
-    public async Task<TicketDraftView> Execute(TicketReadSource source, string? hoy, CancellationToken cancellationToken = default)
+    /// <summary>Con sesión. No consulta la despensa. Hasta una cabecera sola permite completar el pago.</summary>
+    public async Task<TicketDraftView> Preview(JsonElement body, CancellationToken cancellationToken)
     {
-        var today = hoy ?? clock.Today();
+        var (ticket, fingerprint) = await Parse(TicketReadRequest.Read(body).Source, cancellationToken);
+        return new TicketDraftView(ParsedTicketView.From(ticket), new Dictionary<string, object>(), null, null, fingerprint, ids.NewId());
+    }
+
+    private async Task<(ParsedTicket Ticket, string Fingerprint)> Parse(TicketReadSource source, CancellationToken cancellationToken)
+    {
         IReadOnlyList<IReadOnlyList<OcrLine>> pages;
         string sourceFingerprint;
         if (source.Text is { } text)
@@ -93,7 +98,14 @@ public sealed class ReadTicket(ITicketStore store, IPantryCatalog pantry, ITicke
             }
         }
 
-        var ticket = TicketParser.ParseTicket(pages);
+        return (TicketParser.ParseTicket(pages), sourceFingerprint);
+    }
+
+    /// <summary>La revisión compartida sí necesita productos, sugerencias y detección de duplicados en Despensa.</summary>
+    public async Task<TicketDraftView> Execute(TicketReadSource source, string? hoy, CancellationToken cancellationToken = default)
+    {
+        var today = hoy ?? clock.Today();
+        var (ticket, sourceFingerprint) = await Parse(source, cancellationToken);
         if (ticket.Lines.Count == 0)
             throw new AppError("VALIDATION", "No se ha encontrado ningún producto en el ticket. Prueba con una captura más nítida o pega el texto.");
         var learned = await store.Aliases(TicketIdentity.AliasStoreOf(ticket.Store, ticket.StoreName));

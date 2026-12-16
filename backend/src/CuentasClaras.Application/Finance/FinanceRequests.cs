@@ -113,6 +113,18 @@ public static class FinanceRequests
         return movement with { Purchase = purchase };
     }
 
+    internal static PurchaseRequest ReadConfirmation(JsonElement body) => Valid(Attempt(() =>
+    {
+        var r = new FieldReader(body, "La compra");
+        var separate = Get(body, "separate");
+        if (!IsUndefined(separate) && !IsTrue(separate) && !IsFalse(separate))
+            throw r.Fail("«separate» debe ser verdadero o falso.");
+        var movementId = r.NullableString("movementId", 100);
+        if (movementId is not null && IsTrue(separate)) throw r.Fail("elige entre vincular el gasto o crear otro.");
+        return new PurchaseRequest(ReadPurchase(r), r.Date("paidDate"), r.Integer("amountCents", 1, MaxCents),
+            r.String("categoryId", 100), movementId, IsTrue(separate));
+    }));
+
     private static Purchase ReadPurchase(FieldReader r)
     {
         var importId = r.String("importId", 100);

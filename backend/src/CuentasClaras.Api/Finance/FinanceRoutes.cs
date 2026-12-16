@@ -6,7 +6,7 @@ namespace CuentasClaras.Api.Finance;
 
 /// <summary>Los casos de uso de las finanzas que usan sus rutas.</summary>
 public sealed record FinanceUseCases(
-    FinanceQueries Queries, RestoreBackup RestoreBackup, SaveMovement SaveMovement, DeleteMovement DeleteMovement,
+    FinanceQueries Queries, RestoreBackup RestoreBackup, ConfirmPurchase ConfirmPurchase, SaveMovement SaveMovement, DeleteMovement DeleteMovement,
     SaveCategory SaveCategory, DeleteCategory DeleteCategory, SaveRecurring SaveRecurring, DeleteRecurring DeleteRecurring,
     GenerateOccurrences GenerateOccurrences, SetMeta SetMeta, SummaryQueries Summaries, ImportBrowserData ImportBrowserData);
 
@@ -32,6 +32,9 @@ public static class FinanceRoutes
         // Importa los datos que había en el navegador (solo si aquí no hay nada del usuario): 201 con los recuentos.
         routes.Map("POST", "/api/import", RouteAccess.Session, async request =>
             await ApiResponse.Data(request.Http, await useCases.ImportBrowserData.Handle(request.Body), 201));
+
+        routes.Map("POST", "/api/compras", RouteAccess.Session, async request =>
+            await ApiResponse.Data(request.Http, await useCases.ConfirmPurchase.Handle(request.Body)));
 
         // Crea o actualiza un movimiento (marcar como pagado incluido).
         routes.Map("PUT", "/api/movements/:id", RouteAccess.Session, async request =>
