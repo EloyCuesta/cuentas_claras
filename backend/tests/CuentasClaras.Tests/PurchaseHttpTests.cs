@@ -92,6 +92,77 @@ public sealed class PurchaseHttpTests
         Assert.Single(await Movements(api));
     }
 
+    private const string ElHogar = "Este ticket ya está apuntado en tu espacio Hogar.";
+    private const string ElPersonal = "Este ticket ya está apuntado en tu espacio Personal.";
+
+    /// <summary>Los gastos de un espacio de la cuenta de ensayo, contados directamente en la base.</summary>
+    private static async Task<long> Count(TestDatabase database, string space) =>
+        Convert.ToInt64(space == "hogar"
+            ? await database.Scalar("SELECT COUNT(*) FROM movements WHERE household_id = 'hogar-inicial'")
+            : await database.Scalar("SELECT COUNT(*) FROM movements WHERE household_id IN (SELECT personal_household_id FROM users WHERE email_key = ?)", TestApi.Email),
+            System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public async Task Ticket_en_hogar_no_se_confirma_en_personal()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        api.Space = "hogar";
+        Assert.Equal("created", (await api.Data("POST", Path, Ticket())).GetProperty("result").GetString());
+        api.Space = "personal";
+        var (status, body) = await api.Call("POST", Path, Ticket("otra-lectura"));
+        Assert.Equal(409, status);
+        Assert.Equal("CONFLICT", body.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(ElHogar, body.GetProperty("error").GetProperty("message").GetString());
+        Assert.Empty(await Movements(api));
+        Assert.Equal(1L, await Count(database, "hogar"));
+        Assert.Equal(0L, await Count(database, "personal"));
+    }
+
+    [Fact]
+    public async Task Ticket_en_personal_no_se_confirma_en_hogar()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        api.Space = "personal";
+        Assert.Equal("created", (await api.Data("POST", Path, Ticket())).GetProperty("result").GetString());
+        api.Space = "hogar";
+        var (status, body) = await api.Call("POST", Path, Ticket());
+        Assert.Equal(409, status);
+        Assert.Equal(ElPersonal, body.GetProperty("error").GetProperty("message").GetString());
+        Assert.Empty(await Movements(api));
+        Assert.Equal(0L, await Count(database, "hogar"));
+        Assert.Equal(1L, await Count(database, "personal"));
+    }
+
+    [Fact]
+    public async Task Ticket_en_el_personal_de_otro_miembro_se_acepta_en_el_hogar()
+    {
+        await using var database = await TestDatabase.Create();
+        var (opened, _) = await database.Open();
+        await using var a = await TestApi.Start(opened);
+        await TestApi.SeedAccount(opened, "miembro-b@ejemplo.test", role: "miembro", id: "miembro-b", name: "Miembro B");
+        await using var b = await TestApi.Start(opened, login: false);
+        await b.SignInAs("miembro-b@ejemplo.test", TestApi.Password);
+        b.Space = "personal";
+        Assert.Equal("created", (await b.Data("POST", Path, Ticket())).GetProperty("result").GetString());
+        a.Space = "hogar";
+        Assert.Equal("created", (await a.Data("POST", Path, Ticket())).GetProperty("result").GetString());
+    }
+
+    [Fact]
+    public async Task Reintento_en_el_mismo_espacio_sigue_siendo_existing()
+    {
+        await using var database = await TestDatabase.Create();
+        await using var api = await Start(database);
+        foreach (var space in new[] { "hogar", "personal" })
+        {
+            api.Space = space;
+            Assert.Equal("created", (await api.Data("POST", Path, Ticket(space, space == "hogar" ? 'a' : 'b'))).GetProperty("result").GetString());
+            Assert.Equal("existing", (await api.Data("POST", Path, Ticket(space + "-2", space == "hogar" ? 'a' : 'b'))).GetProperty("result").GetString());
+        }
+    }
+
     [Fact]
     public async Task Dos_fotos_distintas_del_mismo_pago_exigen_decidir_si_es_otra_compra()
     {

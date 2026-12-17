@@ -18,12 +18,22 @@ public sealed class ConfirmPurchase(IFinanceStore store, IClock clock, IIdGenera
     public Task<PurchaseResult> Handle(JsonElement body)
     {
         var request = FinanceRequests.ReadConfirmation(body);
-        return unitOfWork.Run(() => Confirm(request), LockName.Finance);
+        // Con el otro hogar de la cuenta a la vista, se bloquean los dos antes de leer nada: el mismo ticket no entra en los dos.
+        return BothSpaces.Lock(unitOfWork, () => Confirm(request));
     }
 
     private async Task<PurchaseResult> Confirm(PurchaseRequest request)
     {
         var purchase = request.Purchase;
+        if (HouseholdScope.Other is { } other)
+        {
+            var otherSpace = BothSpaces.Opposite(HouseholdScope.Space);
+            List<Movement> elsewhere;
+            using (HouseholdScope.Enter(other, otherSpace))
+                elsewhere = [.. await store.FindPurchases(purchase)];
+            if (elsewhere.Count > 0)
+                throw new AppError("CONFLICT", $"Este ticket ya está apuntado en tu espacio {(otherSpace == "hogar" ? "Hogar" : "Personal")}.");
+        }
         var matches = await store.FindPurchases(purchase);
         if (matches.Count > 0)
         {
