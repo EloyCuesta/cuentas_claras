@@ -321,7 +321,7 @@ public sealed class MySqlMigrationTests
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]
-    public async Task Una_base_nueva_llega_a_la_8_con_las_categorias_iniciales_en_el_hogar_inicial()
+    public async Task Una_base_nueva_llega_a_la_ultima_con_las_categorias_iniciales_en_el_hogar_inicial()
     {
         await using var test = await TestDatabase.Create();
         var (_, version) = await test.Open();

@@ -7,6 +7,18 @@ public sealed record MemberView(string Id, string Nombre, string Correo, bool Es
 /// <summary>El hogar de la sesión: su nombre, sus miembros (el titular primero) y las invitaciones pendientes.</summary>
 public sealed record HouseholdView(string Nombre, IReadOnlyList<MemberView> Miembros, IReadOnlyList<InvitationView> Invitaciones);
 
+/// <summary>
+/// /api/hogar* trabaja siempre en el hogar compartido de la sesión, aunque la petición venga del espacio Personal: por eso
+/// sus escrituras bloquean esa fila (lo primero) y no la de HouseholdScope, que entonces sería la del hogar personal.
+/// </summary>
+internal static class SharedHousehold
+{
+    public static async Task Lock(IAccountStore accounts, SessionInfo session)
+    {
+        if (!await accounts.LockHousehold(session.HouseholdId)) throw new AppError("UNAUTHORIZED", "Inicia sesión para ver esta sección.");
+    }
+}
+
 /// <summary>GET /api/hogar: lo ve cualquier miembro.</summary>
 public sealed class GetHousehold(IAccountStore accounts, IClock clock)
 {
@@ -36,10 +48,11 @@ public sealed class RemoveMember(IAccountStore accounts, IUnitOfWork unitOfWork)
             throw new AppError("VALIDATION", "No puedes quitarte a ti: el titular no puede salir del hogar todavía.");
         await unitOfWork.Run(async () =>
         {
+            await SharedHousehold.Lock(accounts, session);
             var member = await accounts.GetUser(memberId);
             if (member is null || member.HouseholdId != session.HouseholdId || !await accounts.DeleteUser(member.Id))
                 throw new AppError("NOT_FOUND", "Esa persona ya no está en el hogar.");
-        }, LockName.Finance);
+        });
     }
 }
 
@@ -49,7 +62,11 @@ public sealed class LeaveHousehold(IAccountStore accounts, IUnitOfWork unitOfWor
     public async Task Execute(SessionInfo session)
     {
         if (session.IsTitular) throw new AppError("VALIDATION", "El titular no puede salir del hogar todavía.");
-        await unitOfWork.Run(() => accounts.DeleteUser(session.UserId), LockName.Finance);
+        await unitOfWork.Run(async () =>
+        {
+            await SharedHousehold.Lock(accounts, session);
+            await accounts.DeleteUser(session.UserId);
+        });
     }
 }
 
@@ -61,12 +78,13 @@ public sealed class CancelInvitation(IAccountStore accounts, IClock clock, IUnit
         if (!session.IsTitular) throw new AppError("FORBIDDEN", "Solo el titular puede cancelar invitaciones.");
         await unitOfWork.Run(async () =>
         {
+            await SharedHousehold.Lock(accounts, session);
             var pending = await accounts.ListPendingInvitations(session.HouseholdId, clock.NowMs());
             var match = invitationId.Length == 12
                 ? pending.FirstOrDefault(token => AccountPolicy.InvitationId(token.TokenHash) == invitationId)
                 : null;
             if (match is null || !await accounts.DeleteToken(match.TokenHash, session.HouseholdId))
                 throw new AppError("NOT_FOUND", "Esa invitación ya no existe.");
-        }, LockName.Finance);
+        });
     }
 }

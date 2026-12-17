@@ -39,4 +39,5 @@ Lo que ve la persona en la interfaz, cómo se llama en el código y qué es.
 | — (no se ve) | `UnitOfWork`, `MysqlUnitOfWork` | Una transacción de MySQL con una sola conexión: se guarda todo o nada, y las anidadas se unen a la de fuera. |
 | — (no se ve) | bloqueo (`LockName`: `finance`; `households`) | Lo que pone en serie dos escrituras a la vez del mismo hogar: la fila del hogar, y después las filas que cambian (`FOR UPDATE`). |
 | Hogar | `household`, `HouseholdScope` (`households`, `household_id`) | Las cuentas compartidas de una casa: sus categorías, movimientos, recurrentes, compras y metadatos. Cada operación trabaja en uno solo, `hogar-inicial` («Mi hogar») para los datos de antes. |
+| Espacio: Personal y Hogar | `X-Cuentas-Espacio` (`personal`, `hogar`), `OpenSpace`, `HouseholdScope.Space` (`households.kind`, `users.personal_household_id`) | En qué hogar trabaja cada petición: Hogar es el compartido de la casa; Personal, el hogar privado de la cuenta, que solo ve ella. |
 | — (no se ve) | base de pruebas (`cuentas_test_*`, `cuentas_claras_e2e`) | Las bases MySQL de Vitest y de las pruebas en navegador, que nunca son `cuentas_claras`. |

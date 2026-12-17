@@ -103,6 +103,8 @@ export async function resetDotnetDatabase(): Promise<void> {
       await connection.query('DELETE FROM account_tokens')
       await connection.query("DELETE FROM users WHERE id <> 'usuario-e2e'")
       for (const table of TABLES) await connection.query(`DELETE FROM ${table}`)
+      // La cuenta de ensayo suelta su hogar personal (lo crea la API en su primera petición con sesión) antes de borrarlo.
+      await connection.query('UPDATE users SET personal_household_id = NULL')
       await connection.query("DELETE FROM households WHERE id <> 'hogar-inicial'")
       // DEFAULT_CATEGORIES pone cada principal antes que sus subcategorías (clave foránea parent_id).
       for (const category of DEFAULT_CATEGORIES) {

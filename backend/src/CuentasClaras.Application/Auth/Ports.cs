@@ -97,7 +97,10 @@ public interface IAccountStore
     /// <summary>El hogar personal de la cuenta (users.personal_household_id); null si aún no tiene.</summary>
     Task<string?> GetPersonalHousehold(string userId);
 
-    /// <summary>Crea el hogar personal (kind «personal», nombre «Personal») y lo asigna a la cuenta. Lanza si ya tiene uno.</summary>
+    /// <summary>
+    /// Crea el hogar personal (kind «personal», nombre «Personal») y lo asigna a la cuenta. Lanza si ya tiene uno. Se llama
+    /// después de LockUser de esa cuenta, dentro de la misma transacción: así dos peticiones a la vez no crean dos.
+    /// </summary>
     Task InsertPersonalHousehold(string userId, string householdId, string createdAt);
 
     /// <summary>Borra la fila del hogar (sin sus datos: quien llama los quita antes).</summary>

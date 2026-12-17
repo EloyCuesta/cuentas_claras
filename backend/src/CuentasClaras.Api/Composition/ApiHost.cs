@@ -187,6 +187,9 @@ public static class ApiHost
             new InMemoryAttemptStore(), services.Clock, new MySqlUnitOfWork(services.Database));
         var logout = new Logout(sessions, hashes);
         var checkSession = new CheckSession(sessions, accounts, hashes, services.Clock);
+        // El id del hogar personal no sale nunca del servidor: con su propio generador, no gasta los ids de ensayo del host.
+        var openSpace = new OpenSpace(accounts, new HouseholdCategorySeed(services.Database), new UuidGenerator(), services.Clock,
+            new MySqlUnitOfWork(services.Database));
         var health = new CheckHealth(services.Storage);
 
         var routes = new ApiRouteTable();
@@ -208,7 +211,7 @@ public static class ApiHost
         // El worker del OCR se cierra con el host (si es suyo).
         if (services.OwnsReader && services.Reader is IAsyncDisposable owned)
             app.Lifetime.ApplicationStopping.Register(() => owned.DisposeAsync().AsTask().GetAwaiter().GetResult());
-        var router = new ApiRouter(login, logout, checkSession, health, routes, MySqlErrors.IsConstraintViolation, settings.CookieSecure);
+        var router = new ApiRouter(login, logout, checkSession, openSpace, health, routes, MySqlErrors.IsConstraintViolation, settings.CookieSecure);
         app.Run(router.Handle);
         return app;
     }

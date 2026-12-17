@@ -408,6 +408,45 @@ public sealed class AuthTests
         Assert.NotNull(await auth.Check.Execute(await accepting));
     }
 
+    [Fact]
+    public async Task OpenSpace_crea_un_solo_hogar_personal_con_peticiones_simultaneas()
+    {
+        await using var auth = await AuthFixture.Create();
+        var open = new OpenSpace(auth.Accounts, new CuentasClaras.Api.Composition.HouseholdCategorySeed(auth.Database), new UuidGenerator(),
+            auth.Clock, new MySqlUnitOfWork(auth.Database));
+        var session = new SessionInfo(TestApi.UserId, "hogar-inicial", TestApi.Name, TestApi.Email, "Mi hogar", true);
+
+        var targets = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Task.Run(() => open.Execute(session, "personal"),
+            TestContext.Current.CancellationToken)));
+
+        var personal = targets[0].HouseholdId;
+        Assert.NotEqual("hogar-inicial", personal);
+        Assert.All(targets, target => Assert.Equal(new SpaceTarget(personal, "personal", "hogar-inicial"), target));
+        Assert.Equal(personal, await auth.Accounts.GetPersonalHousehold(TestApi.UserId));
+        Assert.Equal(1L, await auth.Test.Scalar("SELECT COUNT(*) FROM households WHERE kind = 'personal'"));
+        Assert.Equal(27L, await auth.Test.Scalar("SELECT COUNT(*) FROM categories WHERE household_id = ?", personal));
+        // El hogar, sin escribir nada más: el compartido de la sesión y, al lado, el personal que ya existe.
+        Assert.Equal(new SpaceTarget("hogar-inicial", "hogar", personal), await open.Execute(session, "hogar"));
+        Assert.Equal(1L, await auth.Test.Scalar("SELECT COUNT(*) FROM households WHERE kind = 'personal'"));
+    }
+
+    [Fact]
+    public async Task OpenSpace_en_el_hogar_tambien_crea_el_personal_si_aun_no_existe()
+    {
+        await using var auth = await AuthFixture.Create();
+        var open = new OpenSpace(auth.Accounts, new CuentasClaras.Api.Composition.HouseholdCategorySeed(auth.Database), new UuidGenerator(),
+            auth.Clock, new MySqlUnitOfWork(auth.Database));
+        var session = new SessionInfo(TestApi.UserId, "hogar-inicial", TestApi.Name, TestApi.Email, "Mi hogar", true);
+
+        var target = await open.Execute(session, "hogar");
+
+        Assert.Equal("hogar-inicial", target.HouseholdId);
+        Assert.Equal("hogar", target.Space);
+        Assert.NotNull(target.OtherHouseholdId);
+        Assert.Equal(target.OtherHouseholdId, await auth.Accounts.GetPersonalHousehold(TestApi.UserId));
+        Assert.Equal(27L, await auth.Test.Scalar("SELECT COUNT(*) FROM categories WHERE household_id = ?", target.OtherHouseholdId));
+    }
+
     /// <summary>Esa fila no la tiene bloqueada nadie: una tercera conexión la bloquea al momento (NOWAIT) y la suelta.</summary>
     private static async Task AssertFree(AuthFixture auth, string sql, string key)
     {

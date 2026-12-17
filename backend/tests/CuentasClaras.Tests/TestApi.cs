@@ -34,6 +34,9 @@ internal sealed class TestApi : IAsyncDisposable
     /// <summary>La cookie de la última sesión iniciada; null = invitado.</summary>
     public string? Cookie { get; set; }
 
+    /// <summary>El espacio que manda en X-Cuentas-Espacio («personal» u «hogar»); null = sin la cabecera, como antes.</summary>
+    public string? Space { get; set; }
+
     private TestApi(WebApplication app, HttpClient client)
     {
         this.app = app;
@@ -105,6 +108,7 @@ internal sealed class TestApi : IAsyncDisposable
             message.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         }
         if (!guest && Cookie is not null) message.Headers.Add("Cookie", Cookie);
+        if (Space is not null) message.Headers.Add("X-Cuentas-Espacio", Space);
         return await Client.SendAsync(message, TestContext.Current.CancellationToken);
     }
 
