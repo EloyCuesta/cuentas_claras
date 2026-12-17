@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { categories, movement } from '#shared/testing/factories.ts'
-import { firstLineErrorId, purchaseBase, purchaseMatches, restoreLosesPurchases, supermarket } from './purchases.ts'
+import {
+  confirmedNotice, firstLineErrorId, lacksProducts, purchaseBase, purchaseMatches, restoreLosesPurchases, supermarket, ticketMismatch,
+} from './purchases.ts'
 
 describe('decisión sobre un ticket de Compras', () => {
   const input = {
@@ -17,7 +19,55 @@ describe('decisión sobre un ticket de Compras', () => {
     const recurring = movement({ recurringId: 'r' })
     expect(purchaseMatches([linked, manual, recurring, movement({ type: 'ingreso' }),
       movement({ status: 'pendiente' }), movement({ paidDate: '2026-10-11' })], input))
-      .toEqual({ existing: linked, manual: [manual], similar: [linked, manual, recurring] })
+      .toEqual({ existing: linked, manual: [manual], similar: [linked, manual, recurring], bare: [] })
+  })
+  it('propone añadir los productos a los gastos con ticket sin artículos de esa fecha e importe', () => {
+    const line = { rawName: 'PAN', alias: null, quantity: 1, unit: 'ud' as const, content: null, unitPriceCents: null,
+      amountCents: 100, discountCents: 0, needsReview: false }
+    const other = { importId: 'otra-foto', sourceFingerprint: 'cd'.repeat(32), storeName: 'Tienda' }
+    const bare = movement({ purchase: other })
+    const withLines = movement({ purchase: { ...other, detail: { lines: [line], adjustments: [] } } })
+    const otherDay = movement({ paidDate: '2026-10-11', purchase: other })
+    expect(purchaseMatches([bare, withLines, otherDay, movement()], input).bare).toEqual([bare])
+  })
+})
+
+describe('el gasto y sus productos', () => {
+  const header = { importId: 'lectura', sourceFingerprint: 'ab'.repeat(32), storeName: 'Lidl' }
+  const line = { rawName: 'PAN', alias: null, quantity: 1, unit: 'ud' as const, content: null, unitPriceCents: null,
+    amountCents: 100, discountCents: 0, needsReview: false }
+  const bare = movement({ concept: 'Lidl', amountCents: 5751, paidDate: '2026-10-28', purchase: header })
+  /** formatEuros separa «€» con un espacio duro. */
+  const plain = (text: string | null) => text?.replace(/[\u00a0\u202f]/g, ' ') ?? null
+  const full = { ...bare, purchase: { ...header, revision: 0, detail: { lines: Array(16).fill(line), adjustments: [] } } }
+
+  it('solo un gasto con ticket puede no tener productos, y un detalle vacío cuenta como sin productos', () => {
+    expect(lacksProducts(bare)).toBe(true)
+    expect(lacksProducts({ ...bare, purchase: { ...header, detail: { lines: [], adjustments: [] } } })).toBe(true)
+    expect(lacksProducts(full)).toBe(false)
+    expect(lacksProducts(movement())).toBe(false)
+  })
+  it('el aviso tras confirmar distingue el gasto guardado de los productos guardados', () => {
+    expect(plain(confirmedNotice('created', full))).toBe('Gasto guardado · Productos guardados (16) · Lidl · 57,51 €')
+    expect(plain(confirmedNotice('created', bare))).toBe(
+      'Gasto guardado · Sin productos guardados · Lidl · 57,51 €. Para añadirlos, pulsa «Añadir productos» en la compra.')
+  })
+  it('vincular y ver una compra ya registrada conservan su texto con el mismo sufijo de productos', () => {
+    expect(plain(confirmedNotice('linked', full))).toBe('Ticket vinculado sin sumar otra vez · Productos guardados (16) · Lidl · 57,51 €')
+    expect(plain(confirmedNotice('existing', bare))).toBe(
+      'Compra ya registrada · Sin productos guardados · Lidl · 57,51 €. Para añadirlos, pulsa «Añadir productos» en la compra.')
+  })
+  it('un ticket que cuadra con el gasto no avisa, aunque cambien las mayúsculas de la tienda', () => {
+    expect(plain(ticketMismatch({ storeName: 'LIDL ', date: '2026-10-28', totalCents: 5751 }, bare))).toBeNull()
+    expect(plain(ticketMismatch({ storeName: '', date: null, totalCents: null }, bare))).toBeNull()
+  })
+  it('avisa sin bloquear si la tienda, la fecha o el total no cuadran, con lo que dice el ticket', () => {
+    expect(plain(ticketMismatch({ storeName: 'Mercadona', date: '2026-10-28', totalCents: 5751 }, bare)))
+      .toBe('Este ticket no parece el de este gasto: Mercadona, 57,51 € el 28/10/2026.')
+    expect(plain(ticketMismatch({ storeName: 'Lidl', date: '2026-10-27', totalCents: null }, bare)))
+      .toBe('Este ticket no parece el de este gasto: Lidl el 27/10/2026.')
+    expect(plain(ticketMismatch({ storeName: 'Lidl', date: null, totalCents: 5000 }, bare)))
+      .toBe('Este ticket no parece el de este gasto: Lidl, 50,00 €.')
   })
 })
 
