@@ -619,7 +619,7 @@ test('exportar y restaurar una copia conserva los datos', async ({ page, browser
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Descargar copia (JSON)' }).click(),
   ])
-  expect(download.suggestedFilename()).toMatch(/^cuentas-claras-copia-\d{4}-\d{2}-\d{2}\.json$/)
+  expect(download.suggestedFilename()).toMatch(/^cuentas-claras-hogar-copia-\d{4}-\d{2}-\d{2}\.json$/)
   const original = JSON.parse(await readFile(await download.path(), 'utf8'))
   expect(original.data.movements).toHaveLength(2)
 
