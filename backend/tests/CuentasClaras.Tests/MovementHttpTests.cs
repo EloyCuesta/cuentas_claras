@@ -102,8 +102,8 @@ public sealed class MovementHttpTests
         await using var _ = database;
         await using var __ = api;
         await database.Execute(
-            "INSERT INTO recurring_rules (id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at) " +
-            "VALUES ('regla', 'Cuota', 5000, 'gasto', 'g-prestamos', 'mensual', '2026-01-31', NULL, NULL, '', 'antes', 'antes')");
+            "INSERT INTO recurring_rules (household_id, id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', 'regla', 'Cuota', 5000, 'gasto', 'g-prestamos', 'mensual', '2026-01-31', NULL, NULL, '', 'antes', 'antes')");
         await api.Data("PUT", "/api/movements/v-feb", Movement("v-feb", categoryId: "g-prestamos", status: "pendiente", paidDate: null, dueDate: "2026-02-28",
             recurringId: "regla", occurrenceDate: "2026-02-28"));
         await api.Data("PUT", "/api/movements/v-huerfano", Movement("v-huerfano", categoryId: "g-prestamos", recurringId: "regla-borrada", occurrenceDate: "2026-01-31"));

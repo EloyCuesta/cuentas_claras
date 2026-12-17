@@ -81,7 +81,8 @@ export async function resetDotnetDatabase(): Promise<void> {
       // DEFAULT_CATEGORIES pone cada principal antes que sus subcategorías (clave foránea parent_id).
       for (const category of DEFAULT_CATEGORIES) {
         await connection.execute(
-          'INSERT INTO categories (id, name, type, parent_id, order_index, budget_cents) VALUES (?, ?, ?, ?, ?, ?)',
+          // Todas las filas son del hogar inicial, el que crea la migración 008.
+          "INSERT INTO categories (household_id, id, name, type, parent_id, order_index, budget_cents) VALUES ('hogar-inicial', ?, ?, ?, ?, ?, ?)",
           [category.id, category.name, category.type, category.parentId, category.order, category.budgetCents],
         )
       }

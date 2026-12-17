@@ -285,12 +285,12 @@ Lo contrario también se cuida:
 **Retirar la Despensa.** La persona pidió quitar la Despensa compartida por completo. Desde la primera fase de Compras, el recorrido tras comprar es Compras y Productos ([plan de Compras](compras.md)); la Despensa había quedado como vía compartida aparte, y la persona ya no la quiere en la app. Se eligió borrar el módulo Pantry y dejar Tickets en la lectura que usa Compras. Las otras dos opciones se descartaron: pasar la lectura a Finance mezclaba el OCR con las finanzas y rompía la frontera entre módulos, y solo ocultarla dejaba rutas públicas y código huérfano.
 - **Lo que se quitó**: la vista sin código de la Despensa y `#despensa` (sin el código solo queda la pantalla de entrada; un `#despensa` antiguo lleva allí o, con sesión, al Resumen); las rutas /api/despensa/*, que ahora son rutas desconocidas (401 sin sesión, 404 con ella); el módulo Pantry de .NET; guardar un ticket compartido, emparejar sus líneas con productos y lo aprendido; el ritmo, el repaso y la lista; shared/pantry/ y sus corpus. Solo la salud y el acceso siguen siendo públicos.
 - **Lo que se conservó**: la lectura de un ticket (POST /api/compras/leer, con sesión) con la misma respuesta (`suggestions`, `duplicate` y `possibleDuplicate` siguen, vacíos) y la huella del origen, que Compras guarda en `purchases.source_fingerprint` y no puede cambiar. Las pruebas del escáner pasaron a Compras.
-- **Por qué los datos se quedan**: borrarlos no tiene vuelta atrás y la persona no lo ha autorizado. Las siete tablas `pantry_*` y la fila `tickets` de `app_locks` siguen en la base, sin uso, y la copia completa de MySQL las incluye. Borrarlas es la migración 008, [propuesta en base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
+- **Por qué los datos se quedan**: borrarlos no tiene vuelta atrás y la persona no lo ha autorizado. Las siete tablas `pantry_*` y la fila `tickets` de `app_locks` siguen en la base, sin uso, y la copia completa de MySQL las incluye. Borrarlas es la migración 009 (era la 008 hasta que la de hogares ocupó ese número), [propuesta en base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
 - **El coste**: quien usaba la Despensa sin el código ya no puede usar nada de la app.
 
 ## Pendiente
 
-**Borrar las tablas de la Despensa retirada** (la migración 008), si la persona lo autoriza, después de una copia comprobada: la propuesta está en [base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
+**Borrar las tablas de la Despensa retirada** (la migración 009), si la persona lo autoriza, después de una copia comprobada: la propuesta está en [base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
 
 
 **Retirar la migración de los datos del navegador** (IndexedDB → la base de datos del servidor), en un PR aparte, cuando se confirme que ningún navegador (el móvil, por ejemplo) tiene datos antiguos sin pasar. Se ganaría:

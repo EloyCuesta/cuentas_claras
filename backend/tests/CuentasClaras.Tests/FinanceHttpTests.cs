@@ -23,14 +23,14 @@ public sealed class FinanceHttpTests
 
     private static async Task Movement(TestDatabase database, string id, string categoryId, string type = "gasto") =>
         await database.Execute(
-            "INSERT INTO movements (id, concept, amount_cents, type, category_id, status, paid_date, due_date, notes, recurring_id, occurrence_date, installment_number, created_at, updated_at) " +
-            "VALUES (?, ?, 1234, ?, ?, 'realizado', '2026-10-01', NULL, '', NULL, NULL, NULL, 'antes', 'antes')",
+            "INSERT INTO movements (household_id, id, concept, amount_cents, type, category_id, status, paid_date, due_date, notes, recurring_id, occurrence_date, installment_number, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', ?, ?, 1234, ?, ?, 'realizado', '2026-10-01', NULL, '', NULL, NULL, NULL, 'antes', 'antes')",
             id, $"Concepto {id}", type, categoryId);
 
     private static async Task Rule(TestDatabase database, string id, string categoryId) =>
         await database.Execute(
-            "INSERT INTO recurring_rules (id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at) " +
-            "VALUES (?, 'Cuota', 5000, 'gasto', ?, 'mensual', '2026-01-31', NULL, NULL, '', 'antes', 'antes')", id, categoryId);
+            "INSERT INTO recurring_rules (household_id, id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', ?, 'Cuota', 5000, 'gasto', ?, 'mensual', '2026-01-31', NULL, NULL, '', 'antes', 'antes')", id, categoryId);
 
     private static async Task<(TestDatabase Database, TestApi Api)> Start()
     {

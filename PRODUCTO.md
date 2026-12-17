@@ -61,7 +61,7 @@ Decisiones escritas en el [README](README.md) («Límites de esta versión») y 
 
 ## Decisiones pendientes de la persona
 
-- **Borrar las tablas de la Despensa retirada** (pendiente): la migración 008 no está hecha. Su [propuesta](docs/base-de-datos.md#tablas-retiradas-de-la-despensa) pide antes una copia comprobada, porque sin ella no hay vuelta atrás.
+- **Borrar las tablas de la Despensa retirada** (pendiente): la migración 009 no está hecha. Su [propuesta](docs/base-de-datos.md#tablas-retiradas-de-la-despensa) pide antes una copia comprobada, porque sin ella no hay vuelta atrás.
 - **Qué versión de MySQL se da por buena.** El README pide 8.4. El [corte](docs/migration/STATUS.md) se ensayó en 8.4.13 y [Compras](docs/compras.md#comprobaciones-y-registro) en una instancia aislada 8.0.36, y Productos y precios en una 8.4 de ensayo. La instalación de uso diario quedó al margen de las pruebas.
 - **Retirar la migración de los datos del navegador** (un PR aparte, cuando se confirme la hipótesis de arriba).
 - **Líneas transcritas de tickets reales en las pruebas**: se quedan como están o se sustituyen por inventadas sin debilitar el lector (`docs/decisiones.md`, «Pendiente»).

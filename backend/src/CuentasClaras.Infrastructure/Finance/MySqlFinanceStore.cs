@@ -14,6 +14,11 @@ namespace CuentasClaras.Infrastructure.Finance;
 /// </summary>
 public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
 {
+    /// <summary>
+    /// El hogar de cada fila que se escribe. Desde la migración 008 todas las filas de Finance llevan household_id sin
+    /// valor por defecto; hasta que el almacén reciba el hogar de la operación, escribe en el inicial, el único que hay.
+    /// </summary>
+    private const string Household = "hogar-inicial";
     private const string CategoryColumns = "id, name, type, parent_id, order_index, budget_cents";
     private const string MovementColumns =
         "id, concept, amount_cents, type, category_id, status, paid_date, due_date, notes, recurring_id, occurrence_date, installment_number, created_at, updated_at";
@@ -22,26 +27,30 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     private const string LineColumns =
         "movement_id, position, raw_name, alias, quantity, unit, content, unit_price_cents, amount_cents, discount_cents, needs_review";
     private const string AdjustmentColumns = "movement_id, position, label, amount_cents, needs_review";
-    private static readonly string InsertLineSql = $"INSERT INTO purchase_lines ({LineColumns}) VALUES ({Placeholders(11)})";
-    private static readonly string InsertAdjustmentSql = $"INSERT INTO purchase_adjustments ({AdjustmentColumns}) VALUES ({Placeholders(5)})";
+    private static readonly string InsertLineSql = $"INSERT INTO purchase_lines (household_id, {LineColumns}) VALUES ({Placeholders(12)})";
+    private static readonly string InsertAdjustmentSql = $"INSERT INTO purchase_adjustments (household_id, {AdjustmentColumns}) VALUES ({Placeholders(6)})";
     private const string RuleColumns = "id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at";
 
-    /// <summary>INSERT … AS new ON DUPLICATE KEY UPDATE de todas las columnas menos el id: solo para tablas sin otra clave única.</summary>
+    /// <summary>
+    /// INSERT … AS new ON DUPLICATE KEY UPDATE de todas las columnas menos el hogar y el id: solo para tablas sin otra clave
+    /// única. El primer valor es el hogar.
+    /// </summary>
     private static string UpsertSql(string table, string columns)
     {
         var names = columns.Split(", ");
-        return $"INSERT INTO {table} ({columns}) VALUES ({Placeholders(names.Length)}) AS new ON DUPLICATE KEY UPDATE "
+        return $"INSERT INTO {table} (household_id, {columns}) VALUES ({Placeholders(names.Length + 1)}) AS new ON DUPLICATE KEY UPDATE "
             + string.Join(", ", names.Where(name => name != "id").Select(name => $"{name} = new.{name}"));
     }
 
     private static readonly string UpsertCategorySql = UpsertSql("categories", CategoryColumns);
     private static readonly string UpsertRuleSql = UpsertSql("recurring_rules", RuleColumns);
     private static readonly string InsertMovementSql =
-        $"INSERT INTO movements ({MovementColumns}) VALUES ({Placeholders(MovementColumns.Split(", ").Length)})";
+        $"INSERT INTO movements (household_id, {MovementColumns}) VALUES ({Placeholders(MovementColumns.Split(", ").Length + 1)})";
     private static readonly string UpdateMovementSql =
         $"UPDATE movements SET {string.Join(", ", MovementColumns.Split(", ").Where(name => name != "id").Select(name => $"{name} = ?"))} WHERE id = ?";
     // INSERT OR IGNORE de SQLite: la clave repetida se queda como está. INSERT IGNORE no vale: también se traga un fallo de clave foránea.
-    private const string InsertExcludedSql = "INSERT INTO recurring_excluded_dates (rule_id, date) VALUES (?, ?) ON DUPLICATE KEY UPDATE rule_id = rule_id";
+    private const string InsertExcludedSql =
+        "INSERT INTO recurring_excluded_dates (household_id, rule_id, date) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE rule_id = rule_id";
 
     /// <summary>El índice único (recurring_id, occurrence_date) impide crear dos veces el mismo vencimiento.</summary>
     private static AppError DuplicateOccurrence() => new("CONFLICT", "Ese vencimiento ya existe, así que no se ha creado otro.");
@@ -120,13 +129,13 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         for (var position = 0; position < detail.Lines.Count; position++)
         {
             var line = detail.Lines[position];
-            await database.Run(InsertLineSql, [movementId, position, line.RawName, line.Alias, line.Quantity, line.Unit, line.Content,
+            await database.Run(InsertLineSql, [Household, movementId, position, line.RawName, line.Alias, line.Quantity, line.Unit, line.Content,
                 line.UnitPriceCents, line.AmountCents, line.DiscountCents, line.NeedsReview ? 1 : 0]);
         }
         for (var position = 0; position < detail.Adjustments.Count; position++)
         {
             var adjustment = detail.Adjustments[position];
-            await database.Run(InsertAdjustmentSql, [movementId, position, adjustment.Label, adjustment.AmountCents, adjustment.NeedsReview ? 1 : 0]);
+            await database.Run(InsertAdjustmentSql, [Household, movementId, position, adjustment.Label, adjustment.AmountCents, adjustment.NeedsReview ? 1 : 0]);
         }
     }
 
@@ -190,11 +199,11 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         await database.Run("DELETE FROM categories", []);
         // Primero las categorías principales, para que las subcategorías encuentren a su padre (ordenación estable).
         foreach (var category in data.Categories.OrderBy(category => category.ParentId is null ? 0 : 1))
-            await database.Run(UpsertCategorySql, CategoryValues(category));
+            await database.Run(UpsertCategorySql, [Household, .. CategoryValues(category)]);
         foreach (var rule in data.Recurring)
         {
-            await database.Run(UpsertRuleSql, RuleValues(rule));
-            foreach (var date in rule.ExcludedDates) await database.Run(InsertExcludedSql, [rule.Id, date]);
+            await database.Run(UpsertRuleSql, [Household, .. RuleValues(rule)]);
+            foreach (var date in rule.ExcludedDates) await database.Run(InsertExcludedSql, [Household, rule.Id, date]);
         }
         // Un choque aquí es el 409 genérico, como en Express (no se traduce).
         foreach (var movement in data.Movements)
@@ -215,7 +224,7 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     public async Task<long> CountChildren(string categoryId) =>
         (await database.Rows("SELECT COUNT(*) AS n FROM categories WHERE parent_id = ?", [categoryId], row => MySqlRead.Integer(row, "n")))[0];
 
-    public Task UpsertCategory(Category category) => database.Run(UpsertCategorySql, CategoryValues(category));
+    public Task UpsertCategory(Category category) => database.Run(UpsertCategorySql, [Household, .. CategoryValues(category)]);
 
     public async Task<long> CountCategoryUsage(IReadOnlyList<string> categoryIds)
     {
@@ -256,12 +265,12 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         (await database.Rows("SELECT 1 FROM movements WHERE type = 'gasto' AND status = 'realizado' AND paid_date = ? AND amount_cents = ? LIMIT 1",
             [paidDate, amountCents], _ => true)).Count != 0;
 
-    public Task InsertMovement(Movement movement) => database.Run(InsertMovementSql, MovementValues(movement));
+    public Task InsertMovement(Movement movement) => database.Run(InsertMovementSql, [Household, .. MovementValues(movement)]);
 
     public async Task InsertPurchase(string movementId, Purchase purchase)
     {
-        await database.Run("INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name, revision) VALUES (?, ?, ?, ?, ?)",
-            [movementId, purchase.ImportId, purchase.SourceFingerprint, purchase.StoreName, purchase.Revision]);
+        await database.Run("INSERT INTO purchases (household_id, movement_id, import_id, source_fingerprint, store_name, revision) VALUES (?, ?, ?, ?, ?, ?)",
+            [Household, movementId, purchase.ImportId, purchase.SourceFingerprint, purchase.StoreName, purchase.Revision]);
         await InsertDetail(movementId, purchase.Detail);
     }
 
@@ -289,7 +298,7 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         // Las filas encontradas, aunque no cambien (UseAffectedRows = false): 0 es que no existe ese id. Nunca ON DUPLICATE
         // KEY UPDATE: con dos claves únicas, un vencimiento repetido sobrescribiría el otro movimiento en vez de dar 409.
         var updated = await database.Run(UpdateMovementSql, [.. values[1..], values[0]]);
-        if (updated == 0) await database.Run(InsertMovementSql, values);
+        if (updated == 0) await database.Run(InsertMovementSql, [Household, .. values]);
     });
 
     public Task DeleteMovement(string id) => database.Run("DELETE FROM movements WHERE id = ?", [id]);
@@ -309,11 +318,11 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
     public async Task<bool> HasRule(string id) =>
         (await database.Rows("SELECT id FROM recurring_rules WHERE id = ?", [id], row => MySqlRead.Text(row, "id"))).Count > 0;
 
-    public Task UpsertRule(RecurringRule rule) => database.Run(UpsertRuleSql, RuleValues(rule));
+    public Task UpsertRule(RecurringRule rule) => database.Run(UpsertRuleSql, [Household, .. RuleValues(rule)]);
 
     public Task DeleteRule(string id) => database.Run("DELETE FROM recurring_rules WHERE id = ?", [id]);
 
-    public Task AddExcludedDate(string ruleId, string date) => database.Run(InsertExcludedSql, [ruleId, date]);
+    public Task AddExcludedDate(string ruleId, string date) => database.Run(InsertExcludedSql, [Household, ruleId, date]);
 
     public Task ClearExcludedDates(string ruleId) => database.Run("DELETE FROM recurring_excluded_dates WHERE rule_id = ?", [ruleId]);
 
@@ -323,5 +332,5 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         (await database.Rows("SELECT value FROM meta WHERE `key` = ?", [key], row => MySqlRead.Text(row, "value"))).FirstOrDefault();
 
     public Task SetMeta(string key, string value) =>
-        database.Run("INSERT INTO meta (`key`, value) VALUES (?, ?) AS new ON DUPLICATE KEY UPDATE value = new.value", [key, value]);
+        database.Run("INSERT INTO meta (household_id, `key`, value) VALUES (?, ?, ?) AS new ON DUPLICATE KEY UPDATE value = new.value", [Household, key, value]);
 }

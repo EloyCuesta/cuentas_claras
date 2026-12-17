@@ -55,7 +55,7 @@ public sealed class MySqlSchemaTests
         await using var test = await TestDatabase.Create();
         var (database, _) = await test.Open();
         // MAX_CENTS de shared/common/money.ts y las devoluciones en negativo de los tickets.
-        await database.Run("INSERT INTO categories (id, name, type, parent_id, order_index, budget_cents) VALUES (?, ?, ?, NULL, ?, ?)",
+        await database.Run("INSERT INTO categories (household_id, id, name, type, parent_id, order_index, budget_cents) VALUES ('hogar-inicial', ?, ?, ?, NULL, ?, ?)",
             ["c1", "Máximo", "gasto", 0.1 + 0.2, 99_999_999_999L], Token);
         await database.Run("INSERT INTO pantry_tickets (id, store, store_name, purchase_date, total_cents, fingerprint, created_at) " +
             "VALUES ('t1', 'otra', 'Otra', '2026-11-01', ?, 'f1', 'x')", [-10_000_000L], Token);
@@ -148,8 +148,8 @@ public sealed class MySqlSchemaTests
             Assert.Contains(key, error.Message);
         }
         // Un vencimiento no existe dos veces: (recurring_id, occurrence_date).
-        const string movement = "INSERT INTO movements (id, concept, amount_cents, type, category_id, status, due_date, recurring_id, occurrence_date, created_at, updated_at) " +
-            "VALUES (?, 'Cuota', 100, 'gasto', 'g-vivienda-luz', 'pendiente', '2026-12-01', 'r1', '2026-12-01', 'x', 'x')";
+        const string movement = "INSERT INTO movements (household_id, id, concept, amount_cents, type, category_id, status, due_date, recurring_id, occurrence_date, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', ?, 'Cuota', 100, 'gasto', 'g-vivienda-luz', 'pendiente', '2026-12-01', 'r1', '2026-12-01', 'x', 'x')";
         await database.Run(movement, ["m1"], Token);
         Assert.Equal(1062, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(movement, ["m2"], Token))).Number);
     }
@@ -160,9 +160,9 @@ public sealed class MySqlSchemaTests
         await using var test = await TestDatabase.Create();
         var (database, _) = await test.Open();
         foreach (var id in new[] { "a", "b" })
-            await database.Run("INSERT INTO movements (id, concept, amount_cents, type, category_id, status, paid_date, created_at, updated_at) " +
-                "VALUES (?, 'Tienda', 100, 'gasto', 'g-alimentacion', 'realizado', '2026-12-01', 'x', 'x')", [id], Token);
-        const string sql = "INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name) VALUES (?, ?, ?, ?)";
+            await database.Run("INSERT INTO movements (household_id, id, concept, amount_cents, type, category_id, status, paid_date, created_at, updated_at) " +
+                "VALUES ('hogar-inicial', ?, 'Tienda', 100, 'gasto', 'g-alimentacion', 'realizado', '2026-12-01', 'x', 'x')", [id], Token);
+        const string sql = "INSERT INTO purchases (household_id, movement_id, import_id, source_fingerprint, store_name) VALUES ('hogar-inicial', ?, ?, ?, ?)";
         var first = new string('a', 64);
         var second = new string('b', 64);
         await database.Run(sql, ["a", "lectura", first, "Tienda"], Token);
@@ -175,15 +175,15 @@ public sealed class MySqlSchemaTests
         Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM purchases"));
     }
 
-    private const string LineSql = "INSERT INTO purchase_lines (movement_id, position, raw_name, alias, quantity, unit, content, " +
-        "unit_price_cents, amount_cents, discount_cents, needs_review) VALUES (?, ?, ?, NULL, ?, ?, ?, 95, 190, ?, 0)";
+    private const string LineSql = "INSERT INTO purchase_lines (household_id, movement_id, position, raw_name, alias, quantity, unit, content, " +
+        "unit_price_cents, amount_cents, discount_cents, needs_review) VALUES ('hogar-inicial', ?, ?, ?, NULL, ?, ?, ?, 95, 190, ?, 0)";
 
     /// <summary>Un gasto pagado con su compra privada, para colgarle líneas.</summary>
     private static async Task InsertPurchase(MySqlDatabase database, string id)
     {
-        await database.Run("INSERT INTO movements (id, concept, amount_cents, type, category_id, status, paid_date, created_at, updated_at) " +
-            "VALUES (?, 'Tienda', 100, 'gasto', 'g-alimentacion', 'realizado', '2026-12-01', 'x', 'x')", [id], Token);
-        await database.Run("INSERT INTO purchases (movement_id, import_id, source_fingerprint, store_name) VALUES (?, ?, ?, 'Tienda')",
+        await database.Run("INSERT INTO movements (household_id, id, concept, amount_cents, type, category_id, status, paid_date, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', ?, 'Tienda', 100, 'gasto', 'g-alimentacion', 'realizado', '2026-12-01', 'x', 'x')", [id], Token);
+        await database.Run("INSERT INTO purchases (household_id, movement_id, import_id, source_fingerprint, store_name) VALUES ('hogar-inicial', ?, ?, ?, 'Tienda')",
             [id, "lectura-" + id, new string(id[0], 64)], Token);
     }
 
@@ -195,7 +195,7 @@ public sealed class MySqlSchemaTests
         await InsertPurchase(database, "a");
         await database.Run(LineSql, ["a", 0, "LECHE", 2m, "ud", 1.5m, 0L], Token);
         await database.Run(LineSql, ["a", 1, "PLATANO", 0.75m, "kg", null, 10L], Token);
-        await database.Run("INSERT INTO purchase_adjustments (movement_id, position, label, amount_cents, needs_review) VALUES ('a', 0, 'Cupón', -50, 0)", [], Token);
+        await database.Run("INSERT INTO purchase_adjustments (household_id, movement_id, position, label, amount_cents, needs_review) VALUES ('hogar-inicial', 'a', 0, 'Cupón', -50, 0)", [], Token);
         Assert.Equal(2L, await test.Scalar("SELECT COUNT(*) FROM purchase_lines"));
         await database.Run("DELETE FROM movements", [], Token);
         Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM purchase_lines"));
@@ -238,16 +238,72 @@ public sealed class MySqlSchemaTests
     }
 
     [Fact]
+    public async Task Ninguna_fila_apunta_a_otro_hogar_y_un_vencimiento_solo_es_unico_dentro_del_suyo()
+    {
+        await using var test = await TestDatabase.Create();
+        var (database, _) = await test.Open();
+        await database.Run("INSERT INTO households (id, name, created_at) VALUES ('hogar-b', 'Otro hogar', 'x')", [], Token);
+        const string movement = "INSERT INTO movements (household_id, id, concept, amount_cents, type, category_id, status, due_date, recurring_id, occurrence_date, created_at, updated_at) " +
+            "VALUES (?, ?, 'Cuota', 100, 'gasto', 'g-vivienda-luz', 'pendiente', '2026-12-01', 'r1', '2026-12-01', 'x', 'x')";
+        // La categoría g-vivienda-luz es del hogar inicial: desde hogar-b no existe.
+        Assert.Equal(1452, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(movement, ["hogar-b", "m1"], Token))).Number);
+        await database.Run("INSERT INTO categories (household_id, id, name, type, parent_id, order_index, budget_cents) " +
+            "VALUES ('hogar-b', 'g-vivienda-luz', 'Luz', 'gasto', NULL, 0, NULL)", [], Token);
+        await database.Run(movement, ["hogar-inicial", "m1"], Token);
+        await database.Run(movement, ["hogar-b", "m1"], Token);
+        var repeated = await Assert.ThrowsAsync<MySqlException>(() => database.Run(movement, ["hogar-b", "m2"], Token));
+        Assert.Equal("movements_occurrence", MySqlErrors.DuplicateKeyName(repeated));
+        // Un hogar que no existe no tiene filas, y las compras cuelgan del gasto de su propio hogar.
+        Assert.Equal(1452, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(
+            "INSERT INTO meta (household_id, `key`, value) VALUES ('hogar-x', 'lastBackupAt', 'x')", [], Token))).Number);
+        await database.Run("INSERT INTO households (id, name, created_at) VALUES ('hogar-c', 'Tercero', 'x')", [], Token);
+        Assert.Equal(1452, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(
+            "INSERT INTO purchases (household_id, movement_id, import_id, source_fingerprint, store_name) VALUES ('hogar-c', 'm1', 'l', ?, 'Tienda')",
+            [new string('a', 64)], Token))).Number);
+    }
+
+    [Fact]
+    public async Task Usuarios_tokens_y_sesiones_tienen_correo_unico_roles_y_propositos_conocidos_y_sesiones_que_se_van_con_su_usuario()
+    {
+        await using var test = await TestDatabase.Create();
+        var (database, _) = await test.Open();
+        const string user = "INSERT INTO users (id, email, email_key, name, password_hash, security_stamp, household_id, role, created_at) " +
+            "VALUES (?, ?, ?, 'Ana', 'hash', 'sello', ?, ?, 'x')";
+        await database.Run(user, ["u1", "Ana@X.es", "ana@x.es", "hogar-inicial", "titular"], Token);
+        Assert.Equal(1062, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(user, ["u2", "ana@x.es", "ana@x.es", "hogar-inicial", "miembro"], Token))).Number);
+        Assert.Equal(3819, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(user, ["u2", "b@x.es", "b@x.es", "hogar-inicial", "invitado"], Token))).Number);
+        Assert.Equal(1452, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(user, ["u2", "b@x.es", "b@x.es", "hogar-x", "miembro"], Token))).Number);
+
+        const string token = "INSERT INTO account_tokens (token_hash, purpose, email_key, household_id, role, created_by, created_at, expires_at, used_at) " +
+            "VALUES (?, ?, 'b@x.es', ?, ?, ?, 'x', 1793736000000, NULL)";
+        await database.Run(token, [new string('1', 64), "invitacion", "hogar-inicial", "miembro", "u1"], Token);
+        // Una invitación a un hogar nuevo no tiene hogar, y la recuperación no da rol.
+        await database.Run(token, [new string('2', 64), "invitacion", null, "titular", null], Token);
+        await database.Run(token, [new string('3', 64), "recuperacion", null, null, null], Token);
+        foreach (var (hash, purpose, role) in new[] { (new string('4', 64), "otro", (string?)null), (new string('5', 64), "invitacion", "invitado"), ("corto", "invitacion", "miembro") })
+            Assert.Equal(3819, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(token, [hash, purpose, null, role, null], Token))).Number);
+
+        const string session = "INSERT INTO sessions (token_hash, user_id, household_id, expires_at) VALUES (?, ?, 'hogar-inicial', 1793736000000)";
+        await database.Run(session, [new string('s', 64), "u1"], Token);
+        Assert.Equal(1452, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(session, [new string('t', 64), "u9"], Token))).Number);
+        // Quitar al usuario corta sus sesiones y deja su invitación sin autor.
+        await database.Run("DELETE FROM users WHERE id = 'u1'", [], Token);
+        Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM sessions"));
+        Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM account_tokens WHERE created_by IS NOT NULL"));
+        Assert.Equal(3L, await test.Scalar("SELECT COUNT(*) FROM account_tokens"));
+    }
+
+    [Fact]
     public async Task Las_restricciones_llegan_como_errores_de_restriccion()
     {
         await using var test = await TestDatabase.Create();
         var (database, _) = await test.Open();
         var check = await Assert.ThrowsAsync<MySqlException>(() => database.Run(
-            "INSERT INTO movements (id, concept, amount_cents, type, category_id, status, due_date, created_at, updated_at) " +
-            "VALUES ('m1', 'Cero', 0, 'gasto', 'g-vivienda-luz', 'pendiente', '2026-12-01', 'x', 'x')", [], Token));
+            "INSERT INTO movements (household_id, id, concept, amount_cents, type, category_id, status, due_date, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', 'm1', 'Cero', 0, 'gasto', 'g-vivienda-luz', 'pendiente', '2026-12-01', 'x', 'x')", [], Token));
         var foreign = await Assert.ThrowsAsync<MySqlException>(() => database.Run(
-            "INSERT INTO movements (id, concept, amount_cents, type, category_id, status, due_date, created_at, updated_at) " +
-            "VALUES ('m1', 'Sin categoría', 1, 'gasto', 'no-existe', 'pendiente', '2026-12-01', 'x', 'x')", [], Token));
+            "INSERT INTO movements (household_id, id, concept, amount_cents, type, category_id, status, due_date, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', 'm1', 'Sin categoría', 1, 'gasto', 'no-existe', 'pendiente', '2026-12-01', 'x', 'x')", [], Token));
         Assert.Equal((3819, 1452), (check.Number, foreign.Number));
         Assert.True(MySqlErrors.IsConstraintViolation(check) && MySqlErrors.IsConstraintViolation(foreign));
     }
