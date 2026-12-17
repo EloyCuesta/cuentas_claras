@@ -103,6 +103,9 @@ public interface IAccountStore
 
     Task InsertToken(AccountToken token, string? createdBy, string createdAt);
 
+    /// <summary>El token sin bloquearlo (fuera de una transacción): para saber qué bloquear antes que él; null si no existe.</summary>
+    Task<AccountToken?> GetToken(string tokenHash);
+
     /// <summary>El token con SELECT … FOR UPDATE, usado o no (UsedAt dice si sigue libre); null si no existe.</summary>
     Task<AccountToken?> LockToken(string tokenHash);
 

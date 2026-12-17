@@ -69,7 +69,8 @@ public sealed class RequestPasswordReset(
 
 /// <summary>
 /// Cambia la contraseña con un enlace de recuperación: de un solo uso, cambia el security stamp y cierra todas las
-/// sesiones de esa cuenta. El token se bloquea antes de leer nada más.
+/// sesiones de esa cuenta. Bloquea en el orden de todas las cuentas: la cuenta y después el token (como RequestPasswordReset,
+/// que bloquea la cuenta y revoca sus enlaces), así que usar un enlace mientras se pide otro no se interbloquea.
 /// </summary>
 public sealed class ResetPassword(
     IAccountStore accounts, ISessionStore sessions, IPasswordHasher passwords, IAccountTokens tokens, IIdGenerator ids, IClock clock,
@@ -81,13 +82,17 @@ public sealed class ResetPassword(
     {
         AccountPolicy.RequireValid(passwords, password);
         var passwordHash = passwords.Hash(password!);
+        var hash = tokens.Hash(token ?? "");
+        // Sin bloquear y fuera de la transacción: solo para saber qué cuenta bloquear antes que el token.
+        var seen = await accounts.GetToken(hash);
+        if (!AccountPolicy.IsUsable(seen, AccountPolicy.Recovery, clock.NowMs())) throw new AppError("VALIDATION", Invalid);
         await unitOfWork.Run(async () =>
         {
-            var hash = tokens.Hash(token ?? "");
+            var user = await accounts.LockUserByEmail(seen!.EmailKey) ?? throw new AppError("VALIDATION", Invalid);
             var found = await accounts.LockToken(hash);
             var now = clock.NowMs();
-            if (!AccountPolicy.IsUsable(found, AccountPolicy.Recovery, now)) throw new AppError("VALIDATION", Invalid);
-            var user = await accounts.LockUserByEmail(found!.EmailKey) ?? throw new AppError("VALIDATION", Invalid);
+            if (!AccountPolicy.IsUsable(found, AccountPolicy.Recovery, now) || found!.EmailKey != user.EmailKey)
+                throw new AppError("VALIDATION", Invalid);
             await accounts.UpdatePassword(user.Id, passwordHash, ids.NewId());
             if (!await accounts.MarkTokenUsed(hash, now)) throw new AppError("VALIDATION", Invalid);
             await sessions.DeleteForUser(user.Id);

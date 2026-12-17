@@ -60,10 +60,11 @@ Las rutas de acceso no tienen archivo de rutas propio: las atiende ApiRouter dir
 - Un correo que no existe responde igual que una contraseña equivocada (mismo código y mensaje, y compara un hash para tardar parecido; el primero de cada host tarda más, porque calcula ese hash) y cuenta igual como intento.
 - El proxy solo es de confianza desde loopback (ClientIp): una cabecera `X-Forwarded-For` inventada no elude el bloqueo.
 - Ni la contraseña ni el token se guardan: solo el hash de Identity y el SHA-256 del token.
-- Cada operación bloquea antes de leer nada (`FOR UPDATE`):
-  - aceptar una invitación o restablecer, su token: dos aceptaciones a la vez crean una sola cuenta;
-  - aceptar una invitación de titular a un hogar que ya existe, después, la fila del hogar: si ya tiene titular, la invitación no vale;
-  - recuperar, la cuenta: dos peticiones a la vez dejan un solo enlace válido, y pedir otro enlace invalida el anterior (RevokeTokens);
+- Cada operación bloquea antes de leer nada (`FOR UPDATE`), siempre en el orden global **hogar → cuenta → token → sesiones** ([arquitectura](../../../../docs/arquitectura.md), «Transacciones»). Si el token dice qué va antes que él, se lee primero sin bloquear y fuera de la transacción, y se vuelve a comprobar ya bloqueado:
+  - aceptar una invitación: la fila del hogar, si la invitación es a uno que existe, y después el token. Dos aceptaciones a la vez crean una sola cuenta, y una de titular a un hogar que ya tiene titular no vale;
+  - restablecer: la cuenta del enlace y después el token, como recuperar, así que usar un enlace mientras se pide otro no se interbloquea;
+  - recuperar: la cuenta y después sus enlaces (RevokeTokens). Dos peticiones a la vez dejan un solo enlace válido, y pedir otro invalida el anterior;
+  - comprobar una invitación (CheckInvitation) solo lee, sin bloquear;
   - `npm run invitar -- --hogar-inicial`, la fila del hogar: no crea otra invitación de titular si ya hay titular o una pendiente;
   - el login, la cuenta, y compara el `security_stamp` leído al comprobar la contraseña: si un restablecimiento lo cambió entretanto, no abre sesión.
 - El correo sale después de guardar. Invitar desde la web solo inserta el token, sin bloquear el hogar.

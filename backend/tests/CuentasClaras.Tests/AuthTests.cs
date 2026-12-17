@@ -352,6 +352,77 @@ public sealed class AuthTests
         }
     }
 
+    [Fact]
+    public async Task Restablecer_mientras_se_pide_otro_enlace_bloquea_en_el_mismo_orden_y_no_se_interbloquea()
+    {
+        await using var auth = await AuthFixture.Create();
+        var tokens = new RandomAccountTokens();
+        var link = tokens.NewToken();
+        await auth.Accounts.InsertToken(new AccountToken(tokens.Hash(link), "recuperacion", TestApi.Email, null, null,
+            auth.Clock.NowMs() + 60 * 60 * 1000, null), null, "2026-12-17T10:00:00.000Z");
+        var reset = new ResetPassword(auth.Accounts, auth.Sessions, new IdentityPasswordHasher(), tokens, new UuidGenerator(), auth.Clock,
+            new MySqlUnitOfWork(auth.Database));
+
+        // Otra conexión hace lo que RequestPasswordReset: la cuenta primero.
+        var other = await auth.Test.Connect();
+        var request = await other.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await MySqlCommands.Query(other, request, "SELECT id FROM users WHERE email_key = ? FOR UPDATE", [TestApi.Email],
+            reader => reader.GetString(0), TestContext.Current.CancellationToken);
+        var using_ = Task.Run(() => reset.Execute(link, "otra-contraseña-larga"), TestContext.Current.CancellationToken);
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        Assert.False(using_.IsCompleted);
+        // Mientras espera la cuenta, el restablecimiento no tiene el token: si lo tuviera, la revocación de abajo cerraría
+        // un ciclo (interbloqueo).
+        await AssertFree(auth, "SELECT token_hash FROM account_tokens WHERE token_hash = ? FOR UPDATE NOWAIT", tokens.Hash(link));
+        await MySqlCommands.Execute(other, request,
+            "UPDATE account_tokens SET used_at = ? WHERE purpose = 'recuperacion' AND email_key = ? AND used_at IS NULL",
+            [auth.Clock.NowMs(), TestApi.Email], TestContext.Current.CancellationToken);
+        await request.CommitAsync(TestContext.Current.CancellationToken);
+        // El enlace quedó revocado por la petición nueva: el mismo 400 de siempre, sin cambiar la contraseña.
+        var error = await Assert.ThrowsAsync<AppError>(() => using_);
+        Assert.Equal(("VALIDATION", ResetPassword.Invalid), (error.Code, error.Message));
+        await auth.Login.Execute(TestApi.Email, TestApi.Password, "10.0.0.1");
+    }
+
+    [Fact]
+    public async Task Aceptar_una_invitacion_toma_el_hogar_antes_que_el_token()
+    {
+        await using var auth = await AuthFixture.Create();
+        var tokens = new RandomAccountTokens();
+        var invitation = tokens.NewToken();
+        await auth.Accounts.InsertToken(new AccountToken(tokens.Hash(invitation), "invitacion", "nueva@ejemplo.test", "hogar-inicial", "miembro",
+            auth.Clock.NowMs() + 60 * 60 * 1000, null), null, "2026-12-17T10:00:00.000Z");
+        var accept = new AcceptInvitation(auth.Accounts, auth.Sessions, new IdentityPasswordHasher(), tokens, new RandomTokenGenerator(),
+            new NoSeed(), new UuidGenerator(), auth.Clock, new MySqlUnitOfWork(auth.Database));
+
+        // Otra conexión tiene el hogar (como quitar a un miembro o npm run invitar): la aceptación espera sin tener el token.
+        var other = await auth.Test.Connect();
+        var holder = await other.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await MySqlCommands.Query(other, holder, "SELECT id FROM households WHERE id = 'hogar-inicial' FOR UPDATE", [],
+            reader => reader.GetString(0), TestContext.Current.CancellationToken);
+        var accepting = Task.Run(() => accept.Execute(invitation, "Nueva", TestApi.Password, null), TestContext.Current.CancellationToken);
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        Assert.False(accepting.IsCompleted);
+        await AssertFree(auth, "SELECT token_hash FROM account_tokens WHERE token_hash = ? FOR UPDATE NOWAIT", tokens.Hash(invitation));
+        await holder.CommitAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(await auth.Check.Execute(await accepting));
+    }
+
+    /// <summary>Esa fila no la tiene bloqueada nadie: una tercera conexión la bloquea al momento (NOWAIT) y la suelta.</summary>
+    private static async Task AssertFree(AuthFixture auth, string sql, string key)
+    {
+        var third = await auth.Test.Connect();
+        var transaction = await third.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        var rows = await MySqlCommands.Query(third, transaction, sql, [key], reader => reader.GetString(0), TestContext.Current.CancellationToken);
+        Assert.Single(rows);
+        await transaction.RollbackAsync(TestContext.Current.CancellationToken);
+    }
+
+    private sealed class NoSeed : IHouseholdSeed
+    {
+        public Task Seed(string householdId, string now) => throw new InvalidOperationException("Esta prueba no crea hogares.");
+    }
+
     /// <summary>El almacén real, salvo que, tras RevokeTokens, la primera llamada espera a que la segunda también revoque.</summary>
     private sealed class MeetAtRevoke(IAccountStore inner) : IAccountStore
     {
@@ -377,6 +448,7 @@ public sealed class AuthTests
         public Task<IReadOnlyList<AccountUser>> ListMembers(string householdId) => inner.ListMembers(householdId);
         public Task<bool> DeleteUser(string id) => inner.DeleteUser(id);
         public Task InsertToken(AccountToken token, string? createdBy, string createdAt) => inner.InsertToken(token, createdBy, createdAt);
+        public Task<AccountToken?> GetToken(string tokenHash) => inner.GetToken(tokenHash);
         public Task<AccountToken?> LockToken(string tokenHash) => inner.LockToken(tokenHash);
         public Task<bool> MarkTokenUsed(string tokenHash, long nowMs) => inner.MarkTokenUsed(tokenHash, nowMs);
         public Task<IReadOnlyList<AccountToken>> ListPendingInvitations(string householdId, long nowMs) => inner.ListPendingInvitations(householdId, nowMs);

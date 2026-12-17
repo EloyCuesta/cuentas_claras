@@ -155,7 +155,7 @@ public static class ApiHost
         var mail = new FileEmailSender(settings.MailDir, services.Clock);
         return new AuthUseCases(
             new CheckSession(sessions, accounts, hashes, services.Clock),
-            new CheckInvitation(accounts, hashes, services.Clock, unitOfWork),
+            new CheckInvitation(accounts, hashes, services.Clock),
             new AcceptInvitation(accounts, sessions, passwords, hashes, new RandomTokenGenerator(), new HouseholdCategorySeed(services.Database),
                 services.Ids, services.Clock, unitOfWork),
             // Su propio almacén de intentos: pedir enlaces no gasta los intentos de entrar.

@@ -62,6 +62,9 @@ public sealed class MySqlAccountStore(MySqlDatabase database) : IAccountStore
         $"INSERT INTO account_tokens ({TokenColumns}, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [token.TokenHash, token.Purpose, token.EmailKey, token.HouseholdId, token.Role, token.ExpiresAt, token.UsedAt, createdBy, createdAt]);
 
+    public async Task<AccountToken?> GetToken(string tokenHash) =>
+        (await database.Rows($"SELECT {TokenColumns} FROM account_tokens WHERE token_hash = ?", [tokenHash], ToToken)).FirstOrDefault();
+
     public async Task<AccountToken?> LockToken(string tokenHash) =>
         (await database.Rows($"SELECT {TokenColumns} FROM account_tokens WHERE token_hash = ? FOR UPDATE", [tokenHash], ToToken)).FirstOrDefault();
 

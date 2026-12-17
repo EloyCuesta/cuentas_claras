@@ -72,23 +72,25 @@ public sealed class CreateInvitation(
 }
 
 /// <summary>Comprueba una invitación sin gastarla: desconocida, usada o caducada dan el mismo 400.</summary>
-public sealed class CheckInvitation(IAccountStore accounts, IAccountTokens tokens, IClock clock, IUnitOfWork unitOfWork)
+public sealed class CheckInvitation(IAccountStore accounts, IAccountTokens tokens, IClock clock)
 {
     public const string Invalid = "La invitación no es válida o ha caducado.";
 
-    public Task<InvitationCheckView> Execute(string? token) => unitOfWork.Run(async () =>
+    /// <summary>Solo lee, sin bloquear nada: quien la acepta vuelve a comprobarla con el token bloqueado.</summary>
+    public async Task<InvitationCheckView> Execute(string? token)
     {
-        var found = await accounts.LockToken(tokens.Hash(token ?? ""));
+        var found = await accounts.GetToken(tokens.Hash(token ?? ""));
         if (!AccountPolicy.IsUsable(found, AccountPolicy.Invitation, clock.NowMs())) throw new AppError("VALIDATION", Invalid);
         var household = found!.HouseholdId is { } id ? await accounts.GetHouseholdName(id) : null;
         return new InvitationCheckView(found.EmailKey, household);
-    });
+    }
 }
 
 /// <summary>
 /// Acepta una invitación: crea la cuenta (con el correo ya confirmado, porque el enlace solo llegó a esa dirección), el
-/// hogar nuevo con sus categorías si la invitación no era a uno, gasta el token y abre la sesión, todo o nada. El token se
-/// bloquea antes de leer nada más: dos aceptaciones a la vez crean una sola cuenta.
+/// hogar nuevo con sus categorías si la invitación no era a uno, gasta el token y abre la sesión, todo o nada. Bloquea en
+/// el orden de todas las cuentas (hogar → cuenta → token → sesiones): primero el hogar de la invitación, si existe, y
+/// después el token, antes de leer nada más; dos aceptaciones a la vez crean una sola cuenta.
 /// </summary>
 public sealed class AcceptInvitation(
     IAccountStore accounts, ISessionStore sessions, IPasswordHasher passwords, IAccountTokens tokens, ITokenGenerator cookies,
@@ -104,18 +106,23 @@ public sealed class AcceptInvitation(
         var passwordHash = passwords.Hash(password!);
         var sessionToken = cookies.NewToken();
 
+        var hash = tokens.Hash(token ?? "");
+        // Sin bloquear y fuera de la transacción: solo para saber qué hogar bloquear antes que el token.
+        var seen = await accounts.GetToken(hash);
+        if (!AccountPolicy.IsUsable(seen, AccountPolicy.Invitation, clock.NowMs())) throw new AppError("VALIDATION", CheckInvitation.Invalid);
+
         await unitOfWork.Run(async () =>
         {
-            var hash = tokens.Hash(token ?? "");
+            if (seen!.HouseholdId is { } existing && !await accounts.LockHousehold(existing))
+                throw new AppError("VALIDATION", CheckInvitation.Invalid);
             var found = await accounts.LockToken(hash);
             var now = clock.NowMs();
             var nowIso = Instants.ToIso(now);
-            if (!AccountPolicy.IsUsable(found, AccountPolicy.Invitation, now)) throw new AppError("VALIDATION", CheckInvitation.Invalid);
-            // De titular a un hogar que ya existe: la fila del hogar, antes de leer nada más, y que no tenga ya titular
-            // (otra invitación de titular aceptada antes). Si lo tiene, la invitación ya no vale.
-            if (found!.HouseholdId is { } existing && found.Role == "titular"
-                && (!await accounts.LockHousehold(existing)
-                    || (await accounts.ListMembers(existing)).Any(member => member.Role == "titular")))
+            if (!AccountPolicy.IsUsable(found, AccountPolicy.Invitation, now) || found!.HouseholdId != seen.HouseholdId)
+                throw new AppError("VALIDATION", CheckInvitation.Invalid);
+            // De titular a un hogar que ya existe (bloqueado arriba): si ya tiene titular, la invitación ya no vale.
+            if (found.HouseholdId is { } target && found.Role == "titular"
+                && (await accounts.ListMembers(target)).Any(member => member.Role == "titular"))
                 throw new AppError("VALIDATION", CheckInvitation.Invalid);
             if (await accounts.FindUserByEmail(found.EmailKey) is not null)
                 throw new AppError("CONFLICT", "Ese correo ya tiene una cuenta.");
