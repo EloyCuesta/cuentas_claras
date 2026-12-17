@@ -238,10 +238,7 @@ export function HouseholdPanel() {
           onConfirm={() => void remove()}
           onClose={closeConfirm}
         >
-          <p>
-            Se borrará su cuenta y dejará de ver las cuentas del hogar, también en los navegadores donde la tenga abierta. Lo
-            que haya apuntado se queda en el hogar.
-          </p>
+          <p>Se borrará su cuenta y sus cuentas personales. Lo del hogar se queda.</p>
         </ConfirmDialog>
       )}
       {leaving && (
@@ -254,7 +251,7 @@ export function HouseholdPanel() {
           onConfirm={() => void leave()}
           onClose={closeConfirm}
         >
-          <p>Se borrará tu cuenta y dejarás de ver las cuentas de este hogar. Lo que has apuntado se queda en el hogar.</p>
+          <p>Se borrará tu cuenta y tus cuentas personales. Lo del hogar se queda.</p>
         </ConfirmDialog>
       )}
     </Section>

@@ -4,7 +4,7 @@ import { addDays, formatDate, isValidISODate } from '#shared/common/dates.ts'
 import { newId, nowISO } from '#shared/common/ids.ts'
 import { centsToInput, formatEuros } from '#shared/common/money.ts'
 import { categoryForConcept, conceptSuggestions, frequentCategories } from '#shared/finance/suggestions.ts'
-import type { Movement, MovementStatus, MovementType } from '#shared/finance/types.ts'
+import type { Category, Movement, MovementStatus, MovementType } from '#shared/finance/types.ts'
 import type { FieldErrors } from '#shared/common/validation.ts'
 import {
   buildMovement,
@@ -14,6 +14,8 @@ import {
   type MovementDraft,
 } from '#shared/finance/validation.ts'
 import { useFinance } from '../financeContext.ts'
+import { editedBesidesCategory, savedInNotice } from '../spaces.ts'
+import { spaceLabel, type Space } from '../../../api/space.ts'
 import { describeStorageError } from '../../../api/storageErrors.ts'
 import { useToast } from '../../../ui/toastContext.ts'
 import { focusFirstError } from '../../../ui/helpers.ts'
@@ -56,7 +58,9 @@ const focusField = (id: string) => requestAnimationFrame(() => document.getEleme
  * - las categorías más usadas de ese tipo, en botones de un toque, encima de la lista completa;
  * - «Hoy» y «Ayer» junto a la fecha; el estado y las notas, plegados en «Más opciones» salvo que hagan falta (una
  *   fecha futura propone «Pendiente»);
- * - en un alta, «Guardar y añadir otro» deja el diálogo abierto y vacío, con el mismo tipo y la misma fecha.
+ * - en un alta, «Guardar y añadir otro» deja el diálogo abierto y vacío, con el mismo tipo y la misma fecha;
+ * - «Espacio» (Personal | Hogar), con el abierto: en otro, el alta se guarda allí con sus categorías, y en un
+ *   movimiento guardado cambiarlo es pasarlo a ese espacio (no en un vencimiento ni en una cuota).
  */
 export function MovementDialog({
   movement,
@@ -69,7 +73,7 @@ export function MovementDialog({
   onScan: () => void
   onClose: () => void
 }) {
-  const { data, today, actions } = useFinance()
+  const { space, data, today, actions } = useFinance()
   const { notify } = useToast()
   const [draft, setDraft] = useState<MovementDraft>(() =>
     movement
@@ -89,10 +93,19 @@ export function MovementDialog({
   // El id de un alta se decide al abrir: si se reintenta tras un fallo, es el mismo movimiento y no se duplica.
   // «Guardar y añadir otro» empieza otro alta con otro id.
   const [newMovementId, setNewMovementId] = useState(newId)
+  // El espacio donde se guarda: el abierto, salvo que se elija el otro. Las categorías son las de ese espacio.
+  const [target, setTarget] = useState<Space>(space)
+  const [otherCategories, setOtherCategories] = useState<Category[] | null>(null)
+  const [categoriesError, setCategoriesError] = useState<string | null>(null)
+  // A dónde se pasó, si ya se pasó y falló guardar el resto: al reintentar no se vuelve a pasar ni se cambia de destino.
+  const [movedTo, setMovedTo] = useState<Space | null>(null)
 
   const isNew = movement === null
   const isExpense = draft.type === 'gasto'
-  const options = useMemo(() => categoryOptions(data.categories, draft.type), [data.categories, draft.type])
+  // Un vencimiento o una cuota no se pasa de espacio: se crea de nuevo en el otro.
+  const canChooseSpace = movement === null || (movement.recurringId === null && !movement.installmentNumber)
+  const categories = useMemo(() => (target === space ? data.categories : (otherCategories ?? [])), [target, space, data.categories, otherCategories])
+  const options = useMemo(() => categoryOptions(categories, draft.type), [categories, draft.type])
   const suggestions = useMemo(() => conceptSuggestions(data.movements, draft.type), [data.movements, draft.type])
   const frequent = useMemo(() => {
     const labels = new Map(options.map((option) => [option.id, option.label]))
@@ -103,7 +116,7 @@ export function MovementDialog({
 
   const suggestCategory = (concept: string, type: MovementType): string | null => {
     const id = categoryForConcept(data.movements, concept, type)
-    return id && data.categories.some((c) => c.id === id && c.type === type) ? id : null
+    return id && categories.some((c) => c.id === id && c.type === type) ? id : null
   }
 
   const set = <K extends keyof MovementDraft>(key: K, value: MovementDraft[K]) => {
@@ -113,7 +126,7 @@ export function MovementDialog({
 
   const changeType = (type: MovementType) => {
     setDraft((current) => {
-      const category = data.categories.find((c) => c.id === current.categoryId)
+      const category = categories.find((c) => c.id === current.categoryId)
       const categoryId = category?.type === type ? current.categoryId : (suggestCategory(current.concept, type) ?? '')
       return { ...current, type, categoryId }
     })
@@ -121,6 +134,18 @@ export function MovementDialog({
     setErrors((current) => ({ ...current, categoryId: undefined }))
     if (amountHadFocus.current) focusField('mov-amount')
     amountHadFocus.current = false
+  }
+
+  /** Otro espacio, otras categorías: se cargan las suyas y la elegida se vacía. */
+  const changeSpace = (next: Space) => {
+    setTarget(next)
+    setDraft((current) => ({ ...current, categoryId: '' }))
+    setCategoryTouched(false)
+    setErrors((current) => ({ ...current, categoryId: undefined }))
+    setCategoriesError(null)
+    if (next === space || otherCategories) return
+    actions.loadCategoriesOf(next).then(setOtherCategories, (error: unknown) =>
+      setCategoriesError(`No se han podido cargar las categorías de ${spaceLabel(next)}: ${describeStorageError(error)}`))
   }
 
   const changeStatus = (status: MovementStatus) => {
@@ -144,7 +169,7 @@ export function MovementDialog({
   /** Guarda; con `another`, deja el diálogo abierto para el siguiente alta (mismo tipo y fecha). */
   const save = async (another: boolean) => {
     setSaveError(null)
-    const result = validateMovementDraft(draft, data.categories)
+    const result = validateMovementDraft(draft, categories)
     if (!result.ok) {
       setErrors(result.errors)
       if (result.errors.paidDate || result.errors.dueDate || result.errors.notes) setMoreOpen(true)
@@ -154,8 +179,22 @@ export function MovementDialog({
     setBusy(true)
     try {
       const saved = buildMovement(result.value, movement, nowISO(), () => newMovementId)
-      await actions.saveMovement(saved)
-      notify(isNew ? (saved.type === 'gasto' ? 'Gasto guardado' : 'Ingreso guardado') : 'Cambios guardados')
+      const destination = movedTo ?? target
+      if (movement && destination !== space) {
+        // Pasarlo al otro espacio con la categoría elegida; si se cambió algo más, se guarda después allí.
+        if (!movedTo) {
+          await actions.moveMovement(movement.id, { espacio: destination, categoriaId: saved.categoryId, revision: movement.purchase?.revision })
+          setMovedTo(destination)
+        }
+        if (editedBesidesCategory(movement, saved)) await actions.saveMovementIn(destination, saved)
+        else notify(savedInNotice(destination))
+      } else if (target !== space) {
+        // En el otro espacio: no entra en pantalla, y saveMovementIn avisa «Guardado en …».
+        await actions.saveMovementIn(target, saved)
+      } else {
+        await actions.saveMovement(saved)
+        notify(isNew ? (saved.type === 'gasto' ? 'Gasto guardado' : 'Ingreso guardado') : 'Cambios guardados')
+      }
       if (!another) {
         onClose()
         return
@@ -272,6 +311,20 @@ export function MovementDialog({
               </>
             )}
           </Field>
+          {canChooseSpace && !movedTo && (
+            <div data-testid="campo-espacio">
+              <Segmented
+                name="mov-space"
+                legend="Espacio"
+                value={target}
+                onChange={changeSpace}
+                options={[
+                  { value: 'personal', label: spaceLabel('personal') },
+                  { value: 'hogar', label: spaceLabel('hogar') },
+                ]}
+              />
+            </div>
+          )}
           {frequent.length > 0 && (
             <div className="quick-chips" role="group" aria-label="Más usadas">
               {frequent.map((option) => (
@@ -302,7 +355,7 @@ export function MovementDialog({
                   set('categoryId', event.target.value)
                 }}
               >
-                <option value="">Elige una categoría</option>
+                <option value="">{target !== space && !otherCategories && !categoriesError ? 'Cargando las categorías…' : 'Elige una categoría'}</option>
                 {options.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.label}
@@ -380,7 +433,7 @@ export function MovementDialog({
               </span>
             </p>
           )}
-          <DialogError message={saveError} />
+          <DialogError message={saveError ?? categoriesError} />
         </div>
         <div className="dialog__footer">
           {!isNew && (

@@ -1,6 +1,7 @@
 import type { ISODate } from '#shared/common/types.ts'
 import type { MetaKey } from '#shared/finance/meta.ts'
 import type { Category, FinanceData, Movement, PurchaseDetail, Purchase, RecurringRule, SaveRecurringOptions } from '#shared/finance/types.ts'
+import type { Space } from '../../api/space.ts'
 
 /** La lectura y la decisión se vuelven a enviar sin cambios al reintentar. */
 export interface PurchaseInput extends Purchase {
@@ -33,12 +34,24 @@ export interface ProductRename {
   lines: { movementId: string; revision: number; position: number }[]
 }
 
-/** Solo para el servidor con sesión. La migración de IndexedDB no registra compras. */
+/**
+ * Pasar un gasto o ingreso suelto al otro espacio (POST /api/movements/:id/space), con la categoría del destino y, si
+ * tiene compra, la revisión que se leyó.
+ */
+export interface MoveInput {
+  espacio: Space
+  categoriaId: string
+  revision?: number
+}
+
+/** Solo para el servidor con sesión. La migración de IndexedDB no registra compras ni tiene espacios. */
 export interface PurchaseRepository {
   updatePurchase(id: string, input: PurchaseUpdate): Promise<Movement>
   /** Devuelve las compras cambiadas, cada una con su revisión nueva. */
   renameProduct(input: ProductRename): Promise<Movement[]>
   confirmPurchase(input: PurchaseInput): Promise<PurchaseResult>
+  /** Pasa el movimiento del espacio abierto al otro. */
+  moveMovement(id: string, input: MoveInput): Promise<void>
 }
 
 /**
@@ -46,7 +59,7 @@ export interface PurchaseRepository {
  * solo conoce esta interfaz: no sabe que hay un servidor ni una base de datos.
  *
  * La implementación es ApiFinanceRepository (la API REST del servidor), que
- * Root.tsx pasa a <FinanceProvider>. La de IndexedDB (browserMigration/) solo
+ * AdminApp.tsx pasa a <FinanceProvider>. La de IndexedDB (browserMigration/) solo
  * se usa para leer los datos de las versiones antiguas. Cada método es una
  * operación completa y atómica: o se guarda entera o no se guarda nada.
  */

@@ -2,7 +2,7 @@ import type { ISODate } from '#shared/common/types.ts'
 import type { Category, FinanceData, Movement, RecurringRule } from '#shared/finance/types.ts'
 import type { MetaKey } from '#shared/finance/meta.ts'
 import type { SaveRecurringOptions } from '#shared/finance/types.ts'
-import type { FinanceRepository, ProductRename, PurchaseUpdate, PurchaseInput, PurchaseRepository, PurchaseResult } from './FinanceRepository.ts'
+import type { FinanceRepository, MoveInput, ProductRename, PurchaseUpdate, PurchaseInput, PurchaseRepository, PurchaseResult } from './FinanceRepository.ts'
 import { apiRequest as request, segment } from '../../api/client.ts'
 import type { Space } from '../../api/space.ts'
 
@@ -35,6 +35,10 @@ export class ApiFinanceRepository implements FinanceRepository, PurchaseReposito
 
   confirmPurchase(input: PurchaseInput): Promise<PurchaseResult> {
     return this.apiRequest('POST', '/compras', input)
+  }
+
+  async moveMovement(id: string, input: MoveInput): Promise<void> {
+    await this.apiRequest('POST', `/movements/${segment(id)}/space`, input)
   }
 
   loadAll(): Promise<FinanceData> {
