@@ -162,15 +162,18 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onProductsSaved, onC
     paidDate: date, amountCents: parsed.ok ? parsed.cents : 0, categoryId: category,
     detail: saveLines && hasDetail && lines.ok ? lines.detail : undefined,
   }
-  const { existing, similar, manual, bare } = purchaseMatches(data.movements, input)
+  const { existing, similar, manual } = purchaseMatches(data.movements, input)
   const target = manual.find(m => choice === 'link-' + m.id && m.categoryId === category)
   const separate = choice === 'new'
-  // El gasto que recibe los productos, tal como estaba al abrir (su revisión).
+  // El gasto que recibe los productos, tal como estaba al abrir (su revisión): si otra pestaña los guarda entretanto,
+  // la relectura no quita lo escrito; el guardado da 409 y no pisa.
   const pinned = (m: Movement) => opened.find(o => o.id === m.id) ?? m
   // Sin artículos leídos no hay productos que añadir.
-  const addable = hasDetail ? bare : []
-  const chosen = existing ? (lacksProducts(existing) ? existing : undefined) : addable.find(m => choice === 'add-' + m.id)
+  const addable = hasDetail ? purchaseMatches(opened, input).bare : []
+  const chosen = existing ? (lacksProducts(pinned(existing)) ? existing : undefined) : addable.find(m => choice === 'add-' + m.id)
   const addTo = hasDetail && chosen ? pinned(chosen) : undefined
+  // Con «Añadir los productos a …» el gasto ya existe: su total, tienda, fecha y categoría no se tocan.
+  const locked = !existing && addTo !== undefined
   const keepLines = saveLines || addTo !== undefined
   const uncertain = ticket.totalCents !== null && ticket.totalCents === input.amountCents &&
     (ticket.check.status !== 'cuadra' || ticket.issues.length > 0)
@@ -234,21 +237,21 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onProductsSaved, onC
           </> : <>
             <Field id="buy-amount" label="Total pagado" error={submitted ? errors.amount : undefined}
               hint={ticket.totalCents === null ? 'Falta el total. Escribe lo pagado tras descuentos y cupones.' : undefined}>
-              {control => <AmountInput control={control} value={amount} autoFocus={!ticket.totalCents}
+              {control => <AmountInput control={{ ...control, disabled: locked }} value={amount} autoFocus={!ticket.totalCents}
                 onChange={v => { setAmount(v); setChecked(false); change() }} />}
             </Field>
             <div className="purchase-fields">
               <Field id="buy-store" label="Tienda" error={submitted ? errors.store : undefined}>
-                {control => <input {...control} className="input" maxLength={200} value={store}
+                {control => <input {...control} disabled={locked} className="input" maxLength={200} value={store}
                   onChange={e => setStore(e.target.value)} />}
               </Field>
               <Field id="buy-date" label="Fecha de pago" error={submitted ? errors.date : undefined}
                 hint={!ticket.date && date === today ? 'Sin fecha legible. Se propone hoy.' : undefined}>
-                {control => <DateInput control={control} today={today} value={date} onChange={v => { setDate(v); change() }} />}
+                {control => <DateInput control={{ ...control, disabled: locked }} today={today} value={date} onChange={v => { setDate(v); change() }} />}
               </Field>
             </div>
             <Field id="buy-category" label="Categoría" error={submitted ? errors.category : undefined}>
-              {control => <select {...control} className="select" value={map.has(category) ? category : ''}
+              {control => <select {...control} disabled={locked} className="select" value={map.has(category) ? category : ''}
                 onChange={e => { setCategory(e.target.value); change() }}>
                 <option value="">Elige una categoría</option>
                 {categoryOptions(data.categories, 'gasto').map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -312,7 +315,7 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onProductsSaved, onC
           <button type="button" className="btn" disabled={busy || products.busy} onClick={onClose}>Cancelar</button>
           {existing && !addTo ? <button type="button" className="btn btn--primary"
             onClick={() => onSaved({ movementId: existing.id, result: 'existing', movement: existing })}>Ver compra</button>
-            : <button type="submit" className="btn btn--primary" disabled={busy || products.busy || products.stale}
+            : <button type="submit" className="btn btn--primary" disabled={busy || products.busy || (products.stale && !!addTo)}
               aria-busy={busy || products.busy}>
               {addTo ? 'Guardar los productos' : target ? 'Vincular sin sumar' : 'Confirmar compra'}
             </button>}
