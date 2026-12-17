@@ -140,7 +140,7 @@ Se entra con una cuenta: tu correo y tu contraseña. Cada cuenta es de un hogar,
 
 Abre el enlace del correo (o pulsa «Tengo una invitación» en la entrada y pégalo), elige tu nombre y una contraseña de al menos 12 caracteres y pulsa «Crear cuenta»: entras al momento. Para una contraseña olvidada, «¿Has olvidado la contraseña?» en «Iniciar sesión».
 
-> **En obras:** la pantalla del hogar (invitar y quitar miembros desde la app) llega en la próxima tarea del plan de hogares ([decisiones](docs/decisiones.md)); hasta entonces, las invitaciones se crean con `npm run invitar`.
+**El hogar** está en *Ajustes › Hogar*: quién está y, si eres titular, «Invitar» con el correo de la persona (el enlace va al buzón), anular una invitación pendiente o quitar a alguien, que deja de entrar al momento, también en la pestaña que tenga abierta. Un miembro puede salir del hogar; su cuenta se borra y lo que apuntó se queda en el hogar.
 
 Cómo funciona:
 

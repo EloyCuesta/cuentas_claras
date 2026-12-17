@@ -22,6 +22,7 @@ import { EMPTY_FILTERS, type MovementFilters } from '#shared/finance/filters.ts'
 import type { YearMonth } from '#shared/finance/period.ts'
 import { effectiveDate } from '#shared/finance/summary.ts'
 import type { Movement, MovementType } from '#shared/finance/types.ts'
+import { HouseholdPanel } from './features/auth/index.ts'
 import { yearRange } from './ui/helpers.ts'
 import { navigate, preferredSummary, useHashRoute, type Route } from './ui/useHashRoute.ts'
 
@@ -158,7 +159,7 @@ export default function App() {
       page = <BudgetsPage month={month} years={years} onMonthChange={setMonth} />
       break
     case 'ajustes':
-      page = <SettingsPage />
+      page = <SettingsPage household={<HouseholdPanel />} />
       break
     case 'anual':
       page = <YearPage month={month} years={years} onMonthChange={setMonth} onOpenMonth={openMonth} onIndexReady={restoreMonth} />

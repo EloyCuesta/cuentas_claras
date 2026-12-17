@@ -30,7 +30,7 @@ src/
 
 Además, solo `src/api/client.ts` y el cliente de cada feature (`api.ts`, o `ApiFinanceRepository.ts` en finanzas) hacen peticiones: los componentes usan hooks o providers. Lo vigila `tests/architecture.test.ts`.
 
-Finance usa Auth para SessionPanel y Tickets para leer compras privadas: abre el escáner por `src/features/tickets/index.ts`.
+Finance usa Auth para SessionPanel (el panel «Hogar», HouseholdPanel, se lo pasa App por props para no acoplar las finanzas a él) y Tickets para leer compras privadas: abre el escáner por `src/features/tickets/index.ts`.
 
 ## Estado
 

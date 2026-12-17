@@ -197,4 +197,5 @@ Además:
   - sin sesión solo se ve la pantalla de entrada, sin pedir datos financieros ni ejecutar la migración del navegador, y `#despensa` lleva allí o, con sesión, al Resumen;
   - entrar con correo y contraseña, una contraseña mal, cerrar sesión y sesión caducada;
   - crear la cuenta con una invitación del buzón, una invitación usada o caducada, y recuperar la contraseña con el enlace del buzón;
+  - hogares en dos navegadores: no ven lo del otro, invitar desde Ajustes, quitar a un miembro con la app abierta (vuelve a la entrada en su siguiente acción) y salir del hogar;
   - escanear un ticket desde Compras, confirmar la compra y no poder registrarla dos veces.

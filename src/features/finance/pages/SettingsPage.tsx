@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { SessionPanel } from '../../auth/index.ts'
 import { Skeleton } from '../../../ui/Loading.tsx'
 import { lazyComponent } from '../../../ui/lazyComponent.tsx'
@@ -12,7 +13,8 @@ const CategoryEditor = lazyComponent(
   <Skeleton label="Cargando las categorías…" blocks={1} />,
 )
 
-export function SettingsPage() {
+/** Ajustes. `household` es el panel «Hogar», que monta App (feature auth) para no acoplar las finanzas a él. */
+export function SettingsPage({ household }: { household?: ReactNode }) {
   return (
     <div className="page">
       <header className="page-header">
@@ -23,6 +25,7 @@ export function SettingsPage() {
       <div className="settings-grid">
         <BackupPanel />
         <CategoryEditor />
+        {household}
         <SessionPanel />
       </div>
     </div>

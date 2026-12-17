@@ -31,6 +31,8 @@ export interface AuthContextValue {
   checkInvitation(token: string): Promise<InvitationInfo>
   requestReset(correo: string): Promise<void>
   resetPassword(token: string, contrasena: string): Promise<void>
+  /** Sale del hogar (borra la cuenta) y vuelve a la pantalla de entrada. Si falla, lanza y nada cambia. */
+  leaveHousehold(): Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

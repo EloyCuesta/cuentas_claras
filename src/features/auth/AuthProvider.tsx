@@ -84,6 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     apply(null)
   }, [apply])
 
+  const leaveHousehold = useCallback(async () => {
+    await authApi.leaveHousehold()
+    generation.current++
+    apply(null)
+  }, [apply])
+
   const user = state.status === 'ready' ? state.user : undefined
   const value = useMemo<AuthContextValue | null>(
     () =>
@@ -94,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             user,
             login,
             logout,
+            leaveHousehold,
             register,
             checkInvitation: authApi.checkInvitation,
             requestReset: async (correo) => {
@@ -103,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               await authApi.resetPassword(token, contrasena)
             },
           },
-    [user, login, logout, register],
+    [user, login, logout, leaveHousehold, register],
   )
 
   if (state.status === 'checking') {

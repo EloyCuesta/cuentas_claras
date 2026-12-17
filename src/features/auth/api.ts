@@ -1,4 +1,4 @@
-import { apiRequest } from '../../api/client.ts'
+import { apiRequest, segment } from '../../api/client.ts'
 
 /** Lo que devuelven /api/auth/me, el login y el registro: quién ha entrado y su hogar, o nadie. */
 export type MeResponse =
@@ -11,8 +11,15 @@ export interface InvitationInfo {
   hogar: string | null
 }
 
+/** El hogar de la sesión: sus miembros (el titular primero) y las invitaciones pendientes. */
+export interface Household {
+  nombre: string
+  miembros: { id: string; nombre: string; correo: string; esTitular: boolean }[]
+  invitaciones: { id: string; correo: string; caduca: string }[]
+}
+
 /**
- * Cliente de /api/auth. La cookie de sesión es HttpOnly: el navegador la envía sola, y el JavaScript de la página nunca
+ * Cliente de /api/auth y /api/hogar. La cookie de sesión es HttpOnly: el navegador la envía sola, y el JavaScript de la página nunca
  * la ve ni guarda la contraseña. Los errores llegan como ApiError con el mensaje del servidor, o ServerUnavailableError.
  */
 export const authApi = {
@@ -30,4 +37,14 @@ export const authApi = {
   requestReset: (correo: string) => apiRequest<null>('POST', '/auth/recuperar', { correo }),
   /** 400 si el enlace no vale o la contraseña no sirve. */
   resetPassword: (token: string, contrasena: string) => apiRequest<null>('POST', '/auth/restablecer', { token, contrasena }),
+  /** El hogar, para cualquier miembro. */
+  household: () => apiRequest<Household>('GET', '/hogar'),
+  /** Solo el titular (403): manda la invitación al buzón. */
+  invite: (correo: string) => apiRequest<{ id: string; correo: string; caduca: string }>('POST', '/hogar/invitaciones', { correo }),
+  /** Solo el titular; 404 si ya no existe. */
+  cancelInvitation: (id: string) => apiRequest<null>('DELETE', `/hogar/invitaciones/${segment(id)}`),
+  /** Solo el titular; borra la cuenta y sus sesiones. 404 si ya no está. */
+  removeMember: (id: string) => apiRequest<null>('DELETE', `/hogar/miembros/${segment(id)}`),
+  /** Un miembro (el titular, 400): borra su cuenta, sus sesiones y la cookie. */
+  leaveHousehold: () => apiRequest<null>('POST', '/hogar/salir'),
 }
