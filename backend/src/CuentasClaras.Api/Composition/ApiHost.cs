@@ -163,8 +163,8 @@ public static class ApiHost
             new ResetPassword(accounts, sessions, passwords, hashes, services.Ids, services.Clock, unitOfWork),
             Invitations(services, settings, unitOfWork),
             new GetHousehold(accounts, services.Clock),
-            new RemoveMember(accounts, unitOfWork),
-            new LeaveHousehold(accounts, unitOfWork),
+            new RemoveMember(accounts, new HouseholdDataEraser(services.Database), unitOfWork),
+            new LeaveHousehold(accounts, new HouseholdDataEraser(services.Database), unitOfWork),
             new CancelInvitation(accounts, services.Clock, unitOfWork));
     }
 

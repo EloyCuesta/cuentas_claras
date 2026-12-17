@@ -85,6 +85,47 @@ public sealed class MySqlFinanceStoreTests
         Assert.Equal(2L, await test.Scalar("SELECT COUNT(*) FROM meta"));
     }
 
+    private static readonly string[] FinanceTables =
+        ["purchase_lines", "purchase_adjustments", "purchases", "recurring_excluded_dates", "movements", "recurring_rules", "categories", "meta"];
+
+    [Fact]
+    public async Task EraseHousehold_borra_solo_el_hogar_abierto()
+    {
+        await using var test = await TestDatabase.Create();
+        var (database, _) = await test.Open();
+        var store = new MySqlFinanceStore(database);
+        await database.Run("INSERT INTO households (id, name, created_at) VALUES ('hogar-b', 'Otro hogar', 'x')", [], TestContext.Current.CancellationToken);
+        Category[] categories = [new("c1", "Comida", "gasto", null, 0, null)];
+        RecurringRule rule = new("r1", "Alquiler", 5000, "gasto", "c1", "mensual", "2026-01-01", null, null, "", ["2026-02-01"],
+            "2026-12-01T10:00:00.000Z", "2026-12-01T10:00:00.000Z");
+        var data = new FinanceData(categories,
+            [Expense("m1", new Purchase("lectura-1", new string('a', 64), "Tienda", Detail)) with { CategoryId = "c1" }], [rule]);
+        foreach (var household in new[] { "hogar-b", "hogar-inicial" })
+            using (HouseholdScope.Enter(household))
+            {
+                await store.WriteAll(data);
+                await store.SetMeta("lastBackupAt", household);
+            }
+        foreach (var table in FinanceTables)
+            Assert.True(Convert.ToInt64(await test.Scalar($"SELECT COUNT(*) FROM {table} WHERE household_id = 'hogar-b'"),
+                System.Globalization.CultureInfo.InvariantCulture) > 0, $"{table} sin datos en el hogar de la prueba");
+        var otherBefore = new Dictionary<string, long>();
+        foreach (var table in FinanceTables)
+            otherBefore[table] = Convert.ToInt64(await test.Scalar($"SELECT COUNT(*) FROM {table} WHERE household_id = 'hogar-inicial'"),
+                System.Globalization.CultureInfo.InvariantCulture);
+
+        using (HouseholdScope.Enter("hogar-b"))
+            await store.EraseHousehold();
+
+        foreach (var table in FinanceTables)
+        {
+            Assert.Equal(0L, await test.Scalar($"SELECT COUNT(*) FROM {table} WHERE household_id = 'hogar-b'"));
+            Assert.Equal(otherBefore[table], Convert.ToInt64(await test.Scalar($"SELECT COUNT(*) FROM {table} WHERE household_id = 'hogar-inicial'"),
+                System.Globalization.CultureInfo.InvariantCulture));
+        }
+        Assert.Equal(1L, await test.Scalar("SELECT COUNT(*) FROM households WHERE id = 'hogar-b'"));
+    }
+
     [Fact]
     public async Task Sembrar_un_hogar_nuevo_pone_las_categorias_iniciales_solo_en_ese_hogar()
     {

@@ -159,3 +159,12 @@ public interface IHouseholdSeed
 {
     Task Seed(string householdId, string now);
 }
+
+/// <summary>
+/// Los datos de un hogar que no son de cuentas (las finanzas). Erase los borra todos, sin tocar la fila del hogar; va en la
+/// transacción de quien llama. Auth no conoce Finance: Composition lo implementa.
+/// </summary>
+public interface IHouseholdData
+{
+    Task Erase(string householdId);
+}

@@ -237,6 +237,48 @@ public sealed partial class AccountHttpTests
     }
 
     [Fact]
+    public async Task Quitar_borra_el_espacio_personal()
+    {
+        await using var env = await Env.Create();
+        await env.Register(env.Guest, await env.Invite("ana@ejemplo.test"), "Ana");
+        var (ana, personal) = await env.GuestWithPersonalData();
+
+        await env.Owner.Data("DELETE", $"/api/hogar/miembros/{ana}");
+
+        await env.AssertNothingLeftOf(ana, personal);
+        Assert.Equal(1L, await env.Test.Scalar("SELECT COUNT(*) FROM movements WHERE household_id = 'hogar-inicial' AND id = 'mov-hogar-ana'"));
+    }
+
+    [Fact]
+    public async Task Salir_borra_el_espacio_personal()
+    {
+        await using var env = await Env.Create();
+        await env.Register(env.Guest, await env.Invite("ana@ejemplo.test"), "Ana");
+        var (ana, personal) = await env.GuestWithPersonalData();
+
+        await env.Guest.Data("POST", "/api/hogar/salir");
+
+        await env.AssertNothingLeftOf(ana, personal);
+        Assert.Equal(1L, await env.Test.Scalar("SELECT COUNT(*) FROM movements WHERE household_id = 'hogar-inicial' AND id = 'mov-hogar-ana'"));
+    }
+
+    [Fact]
+    public async Task Quitar_sin_espacio_personal_funciona_como_antes()
+    {
+        await using var env = await Env.Create();
+        await env.Register(env.Guest, await env.Invite("ana@ejemplo.test"), "Ana");
+        var ana = (string)(await env.Test.Scalar("SELECT id FROM users WHERE email_key = 'ana@ejemplo.test'"))!;
+        Assert.Null(await env.Test.Scalar("SELECT personal_household_id FROM users WHERE id = ?", ana));
+        var households = await env.Test.Scalar("SELECT COUNT(*) FROM households");
+
+        await env.Owner.Data("DELETE", $"/api/hogar/miembros/{ana}");
+
+        Assert.Equal(0L, await env.Test.Scalar("SELECT COUNT(*) FROM users WHERE id = ?", ana));
+        Assert.Equal(households, await env.Test.Scalar("SELECT COUNT(*) FROM households"));
+        await env.Guest.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Inicia sesión para ver esta sección.");
+    }
+
+    [Fact]
     public async Task AdminCommand_invita_al_hogar_inicial_una_sola_vez()
     {
         await using var test = await TestDatabase.Create();
@@ -395,6 +437,43 @@ public sealed partial class AccountHttpTests
             var api = await TestApi.Start(Database, Clock, login: false, settings: Settings(MailDir));
             extra.Add(api);
             return api;
+        }
+
+        /// <summary>
+        /// Ana (ya registrada en Guest) apunta un gasto en el Hogar y otro, con compra, en Personal. Devuelve su id y el de su hogar personal.
+        /// </summary>
+        public async Task<(string UserId, string PersonalId)> GuestWithPersonalData()
+        {
+            await Guest.Data("PUT", "/api/movements/mov-hogar-ana", MovementBody("mov-hogar-ana", "Hogar de Ana"));
+            Guest.Space = "personal";
+            await Guest.Data("PUT", "/api/movements/mov-personal-ana", MovementBody("mov-personal-ana", "Personal de Ana"));
+            await Guest.Data("PUT", "/api/meta/lastBackupAt", new { value = "x" });
+            Guest.Space = null;
+            var ana = (string)(await Test.Scalar("SELECT id FROM users WHERE email_key = 'ana@ejemplo.test'"))!;
+            var personal = (string)(await Test.Scalar("SELECT personal_household_id FROM users WHERE id = ?", ana))!;
+            Assert.Equal(1L, await Test.Scalar("SELECT COUNT(*) FROM movements WHERE household_id = ?", personal));
+            return (ana, personal);
+        }
+
+        private static object MovementBody(string id, string concept) => new
+        {
+            id, concept, amountCents = 4200, type = "gasto", categoryId = "g-alimentacion-supermercado", status = "realizado",
+            paidDate = "2026-12-12", dueDate = (string?)null, notes = "", recurringId = (string?)null, occurrenceDate = (string?)null,
+            installmentNumber = (int?)null, createdAt = "2026-12-17T10:00:00.000Z", updatedAt = "2026-12-17T10:00:00.000Z",
+        };
+
+        /// <summary>Ni la cuenta, ni sus sesiones, ni el hogar personal ni una sola fila con su id en ninguna tabla.</summary>
+        public async Task AssertNothingLeftOf(string userId, string personalId)
+        {
+            Assert.Equal(0L, await Test.Scalar("SELECT COUNT(*) FROM users WHERE id = ?", userId));
+            Assert.Equal(0L, await Test.Scalar("SELECT COUNT(*) FROM sessions WHERE user_id = ?", userId));
+            Assert.Equal(0L, await Test.Scalar("SELECT COUNT(*) FROM households WHERE id = ?", personalId));
+            var tables = await Test.Query(
+                "SELECT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'household_id' ORDER BY TABLE_NAME",
+                reader => reader.GetString(0));
+            Assert.Contains("movements", tables);
+            foreach (var table in tables)
+                Assert.Equal(0L, await Test.Scalar($"SELECT COUNT(*) FROM `{table}` WHERE household_id = ?", personalId));
         }
 
         public string[] Mails() => Directory.Exists(MailDir)

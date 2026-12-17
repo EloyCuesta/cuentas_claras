@@ -328,6 +328,8 @@ Lo contrario también se cuida:
 
 **El hogar personal nace en la primera petición con sesión.** No lo crea el registro ni la migración: lo crea OpenSpace la primera vez que la cuenta pide una ruta con sesión, sea del espacio que sea, con sus 27 categorías. Así `HouseholdScope.Other` (el otro hogar de la cuenta) nunca es null en esas rutas, y las cuentas que ya existían no necesitan una migración de datos. Bloquea la fila del hogar compartido y la cuenta (el orden global), vuelve a leer y solo entonces lo crea: diez primeras peticiones a la vez crean uno solo. Después, cada petición solo lo lee (una consulta). Su id sale de un generador propio y no del del host, porque no sale nunca del servidor y no debe gastar los ids de ensayo de las pruebas.
 
+**Quitar a alguien o salir borra también su espacio personal.** Opción elegida (la 1): lo personal no se conserva ni se traspasa. Se borran la cuenta, sus sesiones, su hogar personal y todo lo que apuntó en él; lo que apuntó en el Hogar se queda, porque es de la casa. Se descartó conservarlo (quedaría un hogar sin nadie que lo vea, con datos privados de alguien que ya no está). Es todo o nada, en la transacción de quitar o salir: bloquea las filas de `households` del compartido y del personal en orden de id, borra la cuenta (su `personal_household_id` apunta al hogar), después las finanzas del personal (IHouseholdData, que Composition implementa con `EraseHousehold`, porque Auth no conoce Finance) y su fila.
+
 ## Pendiente
 
 ### Pendiente antes del registro público

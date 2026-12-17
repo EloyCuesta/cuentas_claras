@@ -34,10 +34,9 @@ public sealed class OpenSpace(IAccountStore accounts, IHouseholdSeed seed, IIdGe
     /// </summary>
     private Task<string> Create(SessionInfo session) => unitOfWork.Run(async () =>
     {
-        const string SignInFirst = "Inicia sesión para ver esta sección.";
-        if (!await accounts.LockHousehold(session.HouseholdId)) throw new AppError("UNAUTHORIZED", SignInFirst);
+        await SharedHousehold.Lock(accounts, session);
         var user = await accounts.LockUser(session.UserId);
-        if (user is null || user.HouseholdId != session.HouseholdId) throw new AppError("UNAUTHORIZED", SignInFirst);
+        if (user is null || user.HouseholdId != session.HouseholdId) throw new AppError("UNAUTHORIZED", SharedHousehold.SignInFirst);
         if (await accounts.GetPersonalHousehold(session.UserId) is { } existing) return existing;
         var id = ids.NewId();
         var now = clock.NowIso();

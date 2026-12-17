@@ -191,6 +191,17 @@ public sealed class MySqlFinanceStore(MySqlDatabase database) : IFinanceStore
         return new FinanceData(categories, movements, recurring);
     }
 
+    public async Task EraseHousehold()
+    {
+        // De hijas a padres, una sentencia por llamada y solo del hogar abierto.
+        foreach (var table in new[]
+        {
+            "purchase_lines", "purchase_adjustments", "purchases", "movements", "recurring_excluded_dates", "recurring_rules",
+            "categories", "meta",
+        })
+            await database.Run($"DELETE FROM {table} WHERE household_id = ?", [Household]);
+    }
+
     public async Task WriteAll(FinanceData data)
     {
         // Una sentencia por llamada, solo del hogar: primero lo que apunta a las categorías.
