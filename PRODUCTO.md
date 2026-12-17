@@ -12,6 +12,7 @@ Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los 
 - **Productos** (hecho). Al confirmar en Compras se guardan los artículos y cantidades junto al gasto, sin cambiarlo. Productos compara el mismo producto por supermercado, mes y año, con el precio por unidad y una cesta fija. Recorrido en el [README](README.md#productos-y-precios) y [segunda fase de Compras](docs/compras.md#productos-y-precios), con su registro.
 - **La Despensa compartida se retiró** el 16 de diciembre de 2026 (decisión): sin sesión solo se ve la pantalla de entrada, y los tickets se leen solo desde Compras. Sus datos siguen en la base, sin uso ([decisiones](docs/decisiones.md)).
 - **Fácil y rápida en el móvil** (decisión, medida en UX-00 a UX-07 de [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)): apuntar un gasto con una categoría habitual en 3 toques más el importe y el concepto, y nada de esperas innecesarias.
+- **Sencilla antes que vistosa** (decisión, 17 de diciembre de 2026). El diseño se decide por este orden: sencillez, comodidad en el móvil y en el ordenador, consistencia entre pantallas y, al servicio de lo anterior, la identidad ([prioridades de diseño](docs/frontend.md#prioridades-de-diseño)). Las pantallas son anteriores a ese orden y todavía no se han revisado con él.
 
 ## Flujos prioritarios
 

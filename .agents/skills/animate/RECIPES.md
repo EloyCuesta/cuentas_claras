@@ -1,5 +1,9 @@
 # Animation Recipes
 
+> **Archivo modificado para Cuentas claras** (17 de diciembre de 2026): solo se añade esta nota. El resto es el texto original de Emil Kowalski, con licencia MIT (LICENSE).
+>
+> Estas recetas son ejemplos, no un catálogo que aplicar. Dentro de la app no se usan las decorativas («Stagger a group entrance» y «Scroll reveal»). Las que nombran una librería que el proyecto no tiene (Base UI, Vaul, Sonner, Motion) valen por la idea, adaptada a los componentes de `src/ui/`. El movimiento se declara dentro de `@media (prefers-reduced-motion: no-preference)`, como explica «En Cuentas claras» en SKILL.md.
+
 Ready-to-build implementations for the cases that come up most. Start from the recipe, then adapt — don't rebuild from scratch.
 
 Curves are the `--ease-out`, `--ease-in-out`, and `--ease-drawer` tokens defined in SKILL.md.

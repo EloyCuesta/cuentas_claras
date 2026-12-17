@@ -495,6 +495,7 @@ La persona quiere la Etiqueta colgante (`docs/frontend.md`, «Estilos») en toda
 - **Textos, roles y `data-testid`**: solo si hace falta, con los e2e y el AGENTS.md de la feature en el mismo cambio.
 - **Capturas** antes y después en escritorio y Pixel 7, claro y oscuro, fuera de git.
 - Hecha el 15 de diciembre de 2026 (registro «UX-08»). Dónde va la etiqueta y dónde no, en `docs/frontend.md` («Estilos»).
+- Desde el 17 de diciembre de 2026 el orden es otro, «Sencillez antes que identidad» (`docs/decisiones.md`): la etiqueta se queda donde aporta significado y lo demás está pendiente de revisar.
 
 ## Prompt principal reutilizable
 

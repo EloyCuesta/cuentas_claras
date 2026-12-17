@@ -125,6 +125,7 @@ Las pruebas de .NET y los e2e necesitan MySQL en marcha y las `CUENTAS_DB_*` de 
 | un término | `docs/glosario.md` |
 | una decisión de diseño | `docs/decisiones.md` |
 | cómo se prueba | `docs/pruebas.md` |
+| un agente o una skill de `.claude/` | su versión de Codex, en `.codex/agents/` o `.agents/skills/`: dicen lo mismo (`tests/docs.test.ts`; qué puede diferir, en `docs/pruebas.md`) |
 | una regla de `shared/tickets/` | el corpus `fixtures/migration/rules-tickets.json` (con `tests/generateTicketRules.ts`) y su versión en C# (`shared/AGENTS.md`); las que solo tenía Express quedan fijas desde RET-02 y se cambian en C# |
 | lo que hace la app para las personas | `README.md` |
 | un módulo o una feature nuevos | su AGENTS.md y su CLAUDE.md, la tabla «Si vas a tocar… lee…» y `backend/tests/CuentasClaras.Tests/ArchitectureTests.cs` o `tests/architecture.test.ts` |

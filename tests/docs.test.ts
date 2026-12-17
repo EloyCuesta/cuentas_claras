@@ -288,3 +288,204 @@ describe('documentación para agentes', () => {
     expect(long, long.join('\n')).toEqual([])
   })
 })
+
+/**
+ * Los agentes y las skills existen dos veces: para Claude (`.claude/`) y para Codex (`.codex/agents/` y
+ * `.agents/skills/`). Tienen que decir lo mismo; lo propio de cada plataforma va en sitios fijos.
+ */
+
+/**
+ * La cabecera («---» … «---») de un Markdown, clave a clave, y su cuerpo. Sin cabecera, todo es cuerpo. Las líneas
+ * que siguen a una clave sin ser otra (un valor partido en varias) se le suman tal cual, para que también se comparen.
+ */
+function frontmatter(markdown: string): { header: Record<string, string>; body: string } {
+  const match = markdown.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/)
+  if (!match) return { header: {}, body: markdown.trim() }
+  const header: Record<string, string> = {}
+  let key = ''
+  for (const line of match[1].split('\n')) {
+    const pair = line.match(/^([\w-]+):\s*(.*)$/)
+    if (pair) {
+      key = pair[1]
+      header[key] = /^".*"$/.test(pair[2]) ? (JSON.parse(pair[2]) as string) : pair[2].trim()
+    } else if (key) header[key] += `\n${line.trim()}`
+  }
+  return { header, body: match[2].trim() }
+}
+
+/**
+ * Las claves de texto de un `.toml` de Codex, en sus dos formas: en una línea (`clave = "…"`, con `\n` para los
+ * saltos) o en varias (`clave = """` … `"""`, donde el salto que sigue a la apertura no cuenta). No lee otros tipos
+ * de valor ni la barra invertida de continuación de línea: los agentes no los usan.
+ */
+function tomlStrings(toml: string): Record<string, string> {
+  const values: Record<string, string> = {}
+  for (const [, key, multiline, line] of toml.matchAll(/^([\w-]+) = (?:"""\n?([\s\S]*?)"""|"((?:[^"\\\n]|\\.)*)")[ \t]*$/gm)) {
+    // Para JSON.parse, lo que en TOML va sin escapar dentro de las comillas triples (saltos, tabuladores y comillas) se escapa.
+    const raw = line ?? multiline.replace(/\\[\s\S]|[\n\t"]/g, (found) => ({ '\n': '\\n', '\t': '\\t', '"': '\\"' })[found] ?? found)
+    values[key] = JSON.parse(`"${raw}"`) as string
+  }
+  return values
+}
+
+/**
+ * La primera línea en la que dos textos dejan de coincidir, si la hay. `same` deja pasar las diferencias admitidas.
+ * De una línea larga enseña el trozo donde empieza la diferencia, no su principio, que suele ser igual.
+ */
+function firstDifference(claude: string[], codex: string[], same: (a: string, b: string) => boolean = (a, b) => a === b): string | null {
+  const length = Math.max(claude.length, codex.length)
+  for (let i = 0; i < length; i++) {
+    const [a, b] = [claude[i], codex[i]]
+    if (a !== undefined && b !== undefined && same(a, b)) continue
+    let at = 0
+    while (a !== undefined && b !== undefined && at < a.length && a[at] === b[at]) at++
+    const start = Math.max(0, at - 30)
+    const say = (line: string | undefined) =>
+      line === undefined ? 'nada' : `«${start > 0 ? '…' : ''}${line.slice(start, start + 80)}${line.length > start + 80 ? '…' : ''}»`
+    return `línea ${i + 1} del cuerpo: Claude dice ${say(a)} y Codex ${say(b)}`
+  }
+  return null
+}
+
+/**
+ * En qué se aparta de un agente de Claude su versión de Codex. Las `developer_instructions` empiezan por el cuerpo
+ * de Claude, tal cual; lo que Codex añada va después, en una sección «## En Codex».
+ */
+function agentDifferences(claude: string, codex: string): string[] {
+  const { header, body } = frontmatter(claude)
+  const values = tomlStrings(codex)
+  const problems = ['name', 'description'].filter((key) => values[key] !== header[key]).map((key) => `«${key}» no coincide`)
+  const instructions = (values.developer_instructions ?? '').trim()
+  if (!instructions.startsWith(body)) {
+    const lines = body.split('\n')
+    problems.push(firstDifference(lines, instructions.split('\n').slice(0, lines.length)) ?? 'el cuerpo no coincide')
+  } else {
+    const added = instructions.slice(body.length).trim()
+    if (added && !added.startsWith('## En Codex')) problems.push('lo que añade Codex va en una sección «## En Codex» al final')
+  }
+  return problems
+}
+
+/** El cuerpo de una skill, línea a línea, sin los párrafos que empiezan por «En Codex» (solo los lleva la copia de Codex). */
+function skillBody(markdown: string): string[] {
+  return frontmatter(markdown).body.split(/\n{2,}/).filter((block) => !block.startsWith('En Codex')).join('\n\n').split('\n')
+}
+
+/**
+ * Si una línea de un SKILL.md de Claude vale en la copia de Codex: igual o, donde Claude lleva `$ARGUMENTS`, con otro
+ * texto solo en ese hueco, porque en Codex no hay argumentos. Lo que rodea al hueco tiene que seguir igual.
+ */
+function sameSkillLine(claude: string, codex: string): boolean {
+  if (claude === codex) return true
+  const around = claude.split(/`?\$ARGUMENTS`?/)
+  if (around.length === 1) return false
+  const escaped = around.map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return new RegExp(`^${escaped.join('.*')}$`).test(codex)
+}
+
+/**
+ * En qué se aparta de un SKILL.md de Claude su copia de Codex. La cabecera de Claude puede tener más claves (el
+ * agente, el contexto, los argumentos); las que tenga Codex, y siempre `name` y `description`, dicen lo mismo. Del
+ * cuerpo solo puede cambiar el hueco de `$ARGUMENTS`.
+ */
+function skillDifferences(claude: string, codex: string): string[] {
+  const [a, b] = [frontmatter(claude).header, frontmatter(codex).header]
+  const keys = [...new Set(['name', 'description', ...Object.keys(b)])]
+  const problems = keys.filter((key) => a[key] !== b[key]).map((key) => `«${key}» no coincide`)
+  const difference = firstDifference(skillBody(claude), skillBody(codex), sameSkillLine)
+  if (difference) problems.push(difference)
+  return problems
+}
+
+/** Todos los archivos de una carpeta y sus subcarpetas, con la ruta desde ella. */
+function filesIn(folder: string): string[] {
+  return readdirSync(`${ROOT}${folder}`, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? filesIn(`${folder}/${entry.name}`).map((file) => `${entry.name}/${file}`) : [entry.name]).sort()
+}
+
+describe('agentes y skills en Claude y en Codex', () => {
+  it('cada agente de Claude dice lo mismo en Codex, que solo añade su sección «## En Codex»', () => {
+    const agents = readdirSync(`${ROOT}.claude/agents`).filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3)).sort()
+    expect(agents.length, 'no encuentra los agentes de .claude/agents').toBeGreaterThan(0)
+    expect(readdirSync(`${ROOT}.codex/agents`).filter((name) => name.endsWith('.toml')).map((name) => name.slice(0, -5)).sort()).toEqual(agents)
+    const problems = agents.flatMap((agent) =>
+      agentDifferences(read(`.claude/agents/${agent}.md`), read(`.codex/agents/${agent}.toml`)).map((problem) => `.codex/agents/${agent}.toml: ${problem}`))
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  it('cada skill de Claude está igual en .agents, salvo la cabecera y lo propio de cada plataforma', () => {
+    const skills = subfolders('.claude/skills')
+    expect(skills.length, 'no encuentra las skills de .claude/skills').toBeGreaterThan(0)
+    expect(subfolders('.agents/skills')).toEqual(skills)
+    const problems: string[] = []
+    for (const skill of skills) {
+      const files = filesIn(`.claude/skills/${skill}`)
+      if (filesIn(`.agents/skills/${skill}`).join('\n') !== files.join('\n')) {
+        problems.push(`${skill}: no tiene los mismos archivos en .claude/skills y en .agents/skills`)
+        continue
+      }
+      for (const file of files) {
+        const [claude, codex] = [read(`.claude/skills/${skill}/${file}`), read(`.agents/skills/${skill}/${file}`)]
+        if (file === 'SKILL.md') problems.push(...skillDifferences(claude, codex).map((problem) => `.agents/skills/${skill}/SKILL.md: ${problem}`))
+        else if (claude !== codex) problems.push(`.agents/skills/${skill}/${file}: no es igual que en .claude/skills`)
+      }
+    }
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  it('detecta un agente de Codex que ya no dice lo mismo que el de Claude', () => {
+    const claude = ['---', 'name: prueba', 'description: "Agente de prueba"', 'tools: Read', '---', '', 'Primera regla.', 'Segunda regla.', ''].join('\n')
+    const codex = (instructions: string) => `name = "prueba"\ndescription = "Agente de prueba"\ndeveloper_instructions = "${instructions}"\n`
+    expect(agentDifferences(claude, codex('Primera regla.\\nSegunda regla.\\n'))).toEqual([])
+    expect(agentDifferences(claude, codex('Primera regla.\\nSegunda regla.\\n\\n## En Codex\\nUna nota de Codex.\\n'))).toEqual([])
+    // La otra forma de TOML: entre comillas triples, con los saltos tal cual y comillas sueltas dentro.
+    const multiline = (instructions: string) => `name = "prueba"\ndescription = "Agente de prueba"\ndeveloper_instructions = """\n${instructions}"""\n`
+    expect(agentDifferences(claude, multiline('Primera regla.\nSegunda regla.\n\n## En Codex\nUna nota con "comillas" y una barra \\\\.\n'))).toEqual([])
+    expect(agentDifferences(claude, multiline('Primera regla.\nOtra "regla".\n'))).toEqual([
+      'línea 2 del cuerpo: Claude dice «Segunda regla.» y Codex «Otra "regla".»',
+    ])
+    expect(agentDifferences(claude, codex('Primera regla.\\nOtra regla.\\n'))).toEqual([
+      'línea 2 del cuerpo: Claude dice «Segunda regla.» y Codex «Otra regla.»',
+    ])
+    expect(agentDifferences(claude, codex('Primera regla.\\n'))).toEqual(['línea 2 del cuerpo: Claude dice «Segunda regla.» y Codex nada'])
+    // De una línea larga se ve dónde cambia: es lo que pasó cuando la paleta se quedó sin poner al día en Codex.
+    const long = (color: string) => `Aplica la identidad con el color Ticket: papel neutro, tinta negra y ${color} para las acciones, y nada más.`
+    expect(agentDifferences(`${claude}${long('azul')}\n`, codex(`Primera regla.\\nSegunda regla.\\n${long('ciruela')}\\n`))).toEqual([
+      'línea 3 del cuerpo: Claude dice «…: papel neutro, tinta negra y azul para las acciones, y nada más.» y Codex «…: papel neutro, tinta negra y ciruela para las acciones, y nada más.»',
+    ])
+    expect(agentDifferences(claude, codex('Primera regla.\\nSegunda regla.\\n\\nTercera regla.\\n'))).toEqual([
+      'lo que añade Codex va en una sección «## En Codex» al final',
+    ])
+    expect(agentDifferences(claude, 'name = "otro"\ndescription = "Otra descripción"\ndeveloper_instructions = "Primera regla.\\nSegunda regla."\n')).toEqual([
+      '«name» no coincide',
+      '«description» no coincide',
+    ])
+  })
+
+  it('detecta una skill de .agents que ya no dice lo mismo que la de Claude', () => {
+    const claude = [
+      '---', 'name: prueba', 'description: Skill de prueba', 'agent: prueba', 'license: MIT', '---', '',
+      '# Prueba', '', 'Paso uno.', '', 'Encargo: `$ARGUMENTS`. Solo mide; no cambia el código.', '',
+    ].join('\n')
+    const codex = [
+      '---', 'name: prueba', 'description: Skill de prueba', 'license: MIT', '---', '',
+      '# Prueba', '', 'En Codex, solo por petición expresa.', '', 'Paso uno.', '', 'Encargo: el que se indique. Solo mide; no cambia el código.', '',
+    ].join('\n')
+    expect(skillDifferences(claude, codex)).toEqual([])
+    expect(skillDifferences(claude, codex.replace('Paso uno.', 'Paso dos.'))).toEqual(['línea 3 del cuerpo: Claude dice «Paso uno.» y Codex «Paso dos.»'])
+    // En la línea de `$ARGUMENTS` solo cambia el hueco del argumento: si Codex pierde lo que lo rodea, se nota.
+    expect(skillDifferences(claude, codex.replace(' Solo mide; no cambia el código.', ''))).toEqual([
+      'línea 5 del cuerpo: Claude dice «Encargo: `$ARGUMENTS`. Solo mide; no cambia el código.» y Codex «Encargo: el que se indique.»',
+    ])
+    expect(skillDifferences(claude, codex.replace('Paso uno.', 'Paso uno.\n\nPaso de más.'))).toEqual([
+      'línea 5 del cuerpo: Claude dice «Encargo: `$ARGUMENTS`. Solo mide; no cambia el código.» y Codex «Paso de más.»',
+    ])
+    expect(skillDifferences(claude, codex.replace('description: Skill de prueba', 'description: Otra skill'))).toEqual(['«description» no coincide'])
+    // Codex puede tener menos claves en la cabecera, pero las que tenga dicen lo mismo que en Claude.
+    expect(skillDifferences(claude, codex.replace('license: MIT', 'license: Apache-2.0'))).toEqual(['«license» no coincide'])
+    // Una descripción partida en varias líneas se compara entera, no solo su primera línea.
+    const folded = (end: string) => ['---', 'name: prueba', 'description: >', '  Skill de prueba', `  ${end}`, '---', '', '# Prueba', ''].join('\n')
+    expect(skillDifferences(folded('para las cuentas.'), folded('para las cuentas.'))).toEqual([])
+    expect(skillDifferences(folded('para las cuentas.'), folded('para otra cosa.'))).toEqual(['«description» no coincide'])
+  })
+})

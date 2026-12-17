@@ -28,7 +28,7 @@ CUENTAS_E2E_CHANNEL=chrome npm run test:e2e   # con el Chrome instalado, si no s
 | Corpus | `tests/migration*.test.ts` | Que TypeScript sigue dando lo que fijan los corpus de `fixtures/migration/` (abajo, «Los corpus»). |
 | API .NET | `backend/tests/CuentasClaras.Tests/` | Las reglas portadas, la API por HTTP en un puerto libre, MySQL (migraciones, esquema, transacciones con dos conexiones), el arranque y la arquitectura (abajo, «La API .NET»). |
 | Web | `src/features/**/*.test.ts` | La preparación de las imágenes de un ticket, las compras y la migración del navegador (con IndexedDB en memoria). |
-| Arquitectura, documentación y colores | `tests/architecture.test.ts`, `tests/docs.test.ts`, `tests/contraste.test.ts` y `tests/hover.test.ts` | Las reglas de dependencia del código TypeScript, que la documentación para agentes esté completa y al día, el contraste de los colores de `src/styles.css` en claro y en oscuro (4,5:1 el texto, 3:1 contornos y gráficos, y la acción sin pintar datos) y que todo `:hover` vaya solo con ratón. |
+| Arquitectura, documentación y colores | `tests/architecture.test.ts`, `tests/docs.test.ts`, `tests/contraste.test.ts` y `tests/hover.test.ts` | Las reglas de dependencia del código TypeScript, que la documentación para agentes esté completa y al día y que cada agente y cada skill digan lo mismo en Claude y en Codex, el contraste de los colores de `src/styles.css` en claro y en oscuro (4,5:1 el texto, 3:1 contornos y gráficos, y la acción sin pintar datos) y que todo `:hover` vaya solo con ratón. |
 | Navegador | `e2e/*.spec.ts` (Playwright) | La app entera, en escritorio y en móvil (`docs/frontend.md`). |
 
 Un test va junto al código que prueba, con el mismo nombre y `.test.ts`; los de .NET, en su proyecto de pruebas, uno por tema. Los tests quedan fuera de las reglas de arquitectura y pueden importar lo que necesiten.
@@ -111,7 +111,7 @@ npx vitest run tests/migrationTicketRules.test.ts
 npx vitest run tests/docs.test.ts
 ```
 
-La comprobación documental recorre también las subcarpetas de `docs/`, verifica rutas citadas y enlaces relativos (también los del README) y valida los IDs, estados y dependencias sin ciclos de la tabla de migración. Las rutas de proyectos todavía previstos se escriben como texto, sin presentarlas como archivos existentes. Los resultados reales de cada entrega y las comprobaciones pendientes se mantienen en [el registro de migración](migration/STATUS.md).
+La comprobación documental recorre también las subcarpetas de `docs/`, verifica rutas citadas y enlaces relativos (también los del README) y valida los IDs, estados y dependencias sin ciclos de la tabla de migración. Compara además cada agente de `.claude/agents/` con su `.toml` de `.codex/agents/` y cada skill de `.claude/skills/` con su copia de `.agents/skills/`. Del agente, las `developer_instructions` de Codex empiezan por el cuerpo de Claude tal cual, y lo que añadan va al final, en una sección «## En Codex». De una skill, los archivos son los mismos y solo cambia SKILL.md: la cabecera de Claude puede tener más claves (las que tenga Codex dicen lo mismo), Codex puede añadir párrafos que empiecen por «En Codex», y en la línea que en Claude lleva `$ARGUMENTS` solo cambia ese hueco. Las rutas de proyectos todavía previstos se escriben como texto, sin presentarlas como archivos existentes. Los resultados reales de cada entrega y las comprobaciones pendientes se mantienen en [el registro de migración](migration/STATUS.md).
 
 ## Qué se comprueba
 
