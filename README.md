@@ -11,7 +11,7 @@ Aplicación web para apuntar ingresos, gastos y próximos pagos, y responder de 
 
 Y los tickets de la compra: se leen en este equipo y se apuntan como un gasto en Compras, con sus artículos para comparar precios.
 
-Hecha con React y TypeScript. Los datos se guardan en una base de datos **MySQL** de tu equipo (MySQL Server 8.4, que puedes ver y administrar con MySQL Workbench), a través de una API en ASP.NET Core que se ejecuta en el mismo equipo. No hace falta Docker ni registrarse.
+Hecha con React y TypeScript. Los datos se guardan en una base de datos **MySQL** de tu equipo (MySQL Server 8.4, que puedes ver y administrar con MySQL Workbench), a través de una API en ASP.NET Core que se ejecuta en el mismo equipo. No hace falta Docker. Se entra con una cuenta de usuario (correo y contraseña), y cada cuenta es de un **hogar**: las personas de un hogar ven y apuntan las mismas cuentas, y nadie ve las de otro hogar (ver «Cuentas de usuario»).
 
 Antes la API era un servidor Node.js + Express, y antes aún los datos estaban en un archivo SQLite (server/data/cuentas.db). Los dos se han retirado; lo que cuenta cómo se pasó de uno a otro está en [la guía de migración](docs/migration/README.md) y su [estado comprobado](docs/migration/STATUS.md).
 
@@ -134,6 +134,20 @@ Si MySQL no está en marcha o falta el usuario, las pruebas fallan con un mensaj
 
 ## Cuentas de usuario
 
+### Antes de actualizar a los hogares
+
+La migración 8 (los hogares) cambia las tablas de tus datos la primera vez que arranca la versión nueva. **Antes de ese primer arranque**, haz una copia completa de la base:
+
+```bash
+mysqldump --single-transaction cuentas_claras > copia-antes-de-hogares.sql
+```
+
+Añade `-u cuentas -p` y `--no-tablespaces` si hacen falta, y en PowerShell usa `--result-file`, como en «Copias de MySQL». Comprueba que el archivo no está vacío.
+
+**Vuelta atrás**: para la app, restaura ese volcado en una base vacía (como en «Copias de MySQL») y vuelve a la versión anterior con `git switch --detach antes-de-hogares`. Lo que se haya apuntado después de actualizar no está en el volcado.
+
+### Entrar
+
 Se entra con una cuenta: tu correo y tu contraseña. Cada cuenta es de un hogar, y lo que ves y cambias es lo de tu hogar. Sin sesión, la app solo enseña la pantalla de entrada.
 
 **La primera cuenta.** Con MySQL configurado en `.env`, `npm run invitar -- tu@correo --hogar-inicial` crea una invitación de 7 días para ser titular del hogar que ya tiene tus datos (solo si aún no tiene titular). Sin `--hogar-inicial`, la invitación es a un hogar nuevo, vacío. La app no envía correos por Internet: los escribe en la carpeta `.buzon/` (o la de CUENTAS_BUZON_DIR), y la orden dice en qué archivo está el enlace. El titular invita a más personas a su hogar desde la app; si olvidas la contraseña, el enlace para cambiarla (1 hora) también llega al buzón.
@@ -249,4 +263,4 @@ Cómo está hecha por dentro, cómo se prueba y por qué es así:
 - Los tickets:
   - Las capturas nítidas de la app se leen bien; una foto movida, arrugada o con poca luz puede dejar importes ilegibles o dudosos, que la revisión marca. Conviene mirar siempre que «Cuadra con el total».
   - La lectura está afinada para Lidl. En otras tiendas se leen con reglas generales, sin el formato concreto de cada una.
-- La app va por HTTP en la red de casa: el código y los datos no viajan cifrados. No la expongas a Internet.
+- La app va por HTTP en la red de casa: la contraseña y los datos no viajan cifrados. No la expongas a Internet (lo que faltaría para abrirla está en [decisiones](docs/decisiones.md#pendiente-antes-del-registro-público)).

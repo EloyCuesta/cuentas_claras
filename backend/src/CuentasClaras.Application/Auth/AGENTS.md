@@ -81,7 +81,7 @@ Tablas `households`, `users`, `account_tokens` y `sessions`, de la migración 8 
 - `backend/tests/CuentasClaras.Tests/IsolationHttpTests.cs` (MySql): ninguna ruta deja a un hogar ver, listar ni cambiar lo de otro; quitar o anular lo de otro hogar da el mismo 404 que lo que no existe ([pruebas](../../../../docs/pruebas.md)).
 - `backend/tests/CuentasClaras.Tests/HttpTests.cs`: los 24 pasos de `fixtures/migration/http-auth.json` (con MySQL), `/me` con usuario y hogar, la cookie vieja tras salir, `Secure` con CUENTAS_COOKIE_SECURE, el arranque sin CUENTAS_CODIGO en un proceso real, el 401 sin sesión, la renovación y el límite por IP con el proxy de confianza.
 - `backend/tests/CuentasClaras.Tests/TestApi.cs`: TestApi.Start siembra la cuenta de ensayo en el hogar inicial y entra con ella; SeedAccount y SignInAs sirven para otras cuentas.
-- En el navegador: `e2e/dotnet/auth.spec.ts` (la página aislada de acceso) y `e2e/acceso.spec.ts` (la pantalla de entrada); siguen con el formulario del código hasta la Tarea 7 del plan de hogares.
+- En el navegador: `e2e/dotnet/auth.spec.ts` (la página aislada de acceso), `e2e/acceso.spec.ts` (la pantalla de entrada, la invitación y la recuperación) y `e2e/hogares.spec.ts` (dos hogares, invitar, quitar y salir); ver [la feature auth](../../../../src/features/auth/AGENTS.md#pruebas).
 
 ## Trampas y decisiones
 - Login mira el bloqueo antes que la contraseña: con el bloqueo activo, la buena también da 429. Bloquear por correo deja que alguien bloquee 15 minutos la cuenta de otro; se acepta a cambio de frenar el ataque a una cuenta desde muchas IP ([decisiones](../../../../docs/decisiones.md)).

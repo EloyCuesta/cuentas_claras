@@ -82,6 +82,8 @@ Borrarlas destruye datos, así que no se hace sin la autorización expresa de la
    DELETE FROM app_locks WHERE name = 'tickets';
    ```
 
+   La fila `tickets` era de la Despensa. La fila `finance` también queda sin uso desde la 008, porque el bloqueo de finanzas es ya la fila del hogar ([decisiones](decisiones.md#de-los-hogares-17-de-diciembre-de-2026)): la 009 podría borrar las dos (`DELETE FROM app_locks WHERE name IN ('finance', 'tickets');`), pendiente también de que la persona lo autorice. Hasta entonces, las dos filas se quedan.
+
    El esquema pasa a la versión 9. MySQL confirma cada DROP por su cuenta: una 009 a medias se explica como cualquier otra (abajo) y se termina a mano.
 3. **Las pruebas** que usan esas tablas cambian en la misma tarea: `backend/tests/CuentasClaras.Tests/ImportHttpTests.cs` (las deja intactas), `backend/tests/CuentasClaras.Tests/MySqlSchemaTests.cs` (sus restricciones), `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` (la huella de la 009 y una base de la versión 8 con datos) y `backend/tests/CuentasClaras.Tests/MySqlUnitOfWorkTests.cs` (el bloqueo por filas usa `pantry_items`), más la versión del esquema de `fixtures/migration/http-health.json` (de 8 a 9), con esta página y `database/mysql/AGENTS.md`.
 

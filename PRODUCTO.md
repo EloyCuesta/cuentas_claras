@@ -37,6 +37,7 @@ La regla canónica está en el enlace; aquí solo se resume.
 | Ninguna cifra de un ticket mal leída sin marcar. El total nunca decide el importe de una línea | hecho en el banco sintético (0 mal sin marcar, `tools/banco-tickets/despues.md`); con tickets reales, hipótesis | `shared/AGENTS.md` y `tools/banco-tickets/AGENTS.md` |
 | OCR en el propio equipo; las imágenes no se guardan y nada sale a Internet | hecho | `docs/decisiones.md` («Tickets con OCR local») |
 | Sin sesión (correo y contraseña) solo se ve la pantalla de entrada; fuera de la salud y el acceso, todo pide sesión (la protección está en el servidor) | hecho | `backend/src/CuentasClaras.Application/Auth/AGENTS.md` |
+| Cada hogar ve y cambia solo lo suyo: lo de otro hogar responde igual que lo que no existe, también en una pestaña abierta de alguien a quien quitan | hecho | `docs/pruebas.md` (`backend/tests/CuentasClaras.Tests/IsolationHttpTests.cs` y `e2e/hogares.spec.ts`) |
 | Restaurar una copia de finanzas o importar los datos del navegador no toca las tablas de la Despensa retirada | hecho | `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
 | Los datos reales nunca se usan en pruebas ni los lee un agente | decisión | [AGENTS.md](AGENTS.md) («Reglas que no se rompen») |
 | Escritorio y móvil, claro y oscuro, contraste AA y teclado | hecho | `docs/frontend.md` |
@@ -61,7 +62,9 @@ Decisiones escritas en el [README](README.md) («Límites de esta versión») y 
 
 ## Decisiones pendientes de la persona
 
-- **Borrar las tablas de la Despensa retirada** (pendiente): la migración 009 no está hecha. Su [propuesta](docs/base-de-datos.md#tablas-retiradas-de-la-despensa) pide antes una copia comprobada, porque sin ella no hay vuelta atrás.
+- **Actualizar los datos reales a los hogares** (pendiente): la migración 008 solo se ha probado en bases de ensayo, nunca sobre una copia de tus datos. Antes del primer arranque de la versión nueva, el volcado y la vuelta atrás del [README](README.md) («Antes de actualizar a los hogares»).
+- **Abrir el registro a cualquiera** (pendiente): lo que falta está en [decisiones](docs/decisiones.md) («Pendiente antes del registro público»).
+- **Borrar las tablas de la Despensa retirada** (pendiente): la migración 009 no está hecha. Su [propuesta](docs/base-de-datos.md#tablas-retiradas-de-la-despensa) pide antes una copia comprobada, porque sin ella no hay vuelta atrás, y podría borrar también las filas `finance` y `tickets` de `app_locks`, sin uso.
 - **Qué versión de MySQL se da por buena.** El README pide 8.4. El [corte](docs/migration/STATUS.md) se ensayó en 8.4.13 y [Compras](docs/compras.md#comprobaciones-y-registro) en una instancia aislada 8.0.36, y Productos y precios en una 8.4 de ensayo. La instalación de uso diario quedó al margen de las pruebas.
 - **Retirar la migración de los datos del navegador** (un PR aparte, cuando se confirme la hipótesis de arriba).
 - **Líneas transcritas de tickets reales en las pruebas**: se quedan como están o se sustituyen por inventadas sin debilitar el lector (`docs/decisiones.md`, «Pendiente»).

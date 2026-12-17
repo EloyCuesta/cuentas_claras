@@ -314,6 +314,20 @@ Lo contrario también se cuida:
 
 ## Pendiente
 
+### Pendiente antes del registro público
+
+Hoy la app es de una casa: solo se entra con invitación, los correos se quedan en el buzón y va por HTTP en la red de casa. Antes de abrir el registro a cualquiera falta decidir y hacer:
+- **Borrar una cuenta o un hogar**: qué se borra (la cuenta, sus sesiones y tokens; con el hogar, también sus finanzas y compras), una copia previa que la persona pueda descargar, y qué pasa con los miembros cuando el titular borra el hogar.
+- **Transferir la titularidad** a otro miembro: hoy el titular no puede salir del hogar.
+- **Verificar el correo** con el registro abierto (hoy lo confirma la invitación) y **cambiar el correo** de una cuenta.
+- **Enviar los correos de verdad**: un adaptador SMTP de IEmailSender, con SPF y DKIM en el dominio para que no acaben en spam.
+- **HTTPS** y `CUENTAS_COOKIE_SECURE=1`.
+- **Alojamiento y copias**: dónde vive el servidor y cómo se hacen y prueban las copias de MySQL.
+- **Límites contra el abuso del registro**: cuántas cuentas, hogares e invitaciones por dispositivo y por correo, más allá de los de entrar y recuperar.
+- **Textos de privacidad**: qué se guarda, para qué y cómo borrarlo.
+
+### Otros pendientes
+
 **Borrar las tablas de la Despensa retirada** (la migración 009), si la persona lo autoriza, después de una copia comprobada: la propuesta está en [base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
 
 
