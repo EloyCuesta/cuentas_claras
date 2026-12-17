@@ -159,22 +159,27 @@ ALTER TABLE purchase_adjustments
 -- y en minúsculas), único: «Ana@X.es » encuentra la cuenta «ana@x.es». 254 es
 -- el máximo de una dirección de correo. password_hash es el de ASP.NET Core
 -- Identity (Base64, holgado en 400) y security_stamp cambia al cambiar la
--- contraseña. En la primera versión, un hogar por usuario.
+-- contraseña. email_confirmed (0/1, sin valor por defecto: cada INSERT lo
+-- dice) es 1 si la cuenta demostró el correo, como quien entra con una
+-- invitación que le llegó por correo. En la primera versión, un hogar por
+-- usuario.
 CREATE TABLE users (
-  id             VARCHAR(100) NOT NULL,
-  email          VARCHAR(254) NOT NULL,
-  email_key      VARCHAR(254) NOT NULL,
-  name           VARCHAR(80)  NOT NULL,
-  password_hash  VARCHAR(400) NOT NULL,
-  security_stamp VARCHAR(64)  NOT NULL,
-  household_id   VARCHAR(100) NOT NULL,
-  role           VARCHAR(10)  NOT NULL,
-  created_at     VARCHAR(40)  NOT NULL,
+  id              VARCHAR(100) NOT NULL,
+  email           VARCHAR(254) NOT NULL,
+  email_key       VARCHAR(254) NOT NULL,
+  name            VARCHAR(80)  NOT NULL,
+  password_hash   VARCHAR(400) NOT NULL,
+  security_stamp  VARCHAR(64)  NOT NULL,
+  email_confirmed TINYINT(1)   NOT NULL,
+  household_id    VARCHAR(100) NOT NULL,
+  role            VARCHAR(10)  NOT NULL,
+  created_at      VARCHAR(40)  NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY users_email (email_key),
   KEY users_household (household_id),
   CONSTRAINT users_household_fk FOREIGN KEY (household_id) REFERENCES households (id),
   CONSTRAINT users_email_chk CHECK (email_key <> ''),
+  CONSTRAINT users_email_confirmed_chk CHECK (email_confirmed IN (0, 1)),
   CONSTRAINT users_role_chk CHECK (role IN ('titular', 'miembro'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
 

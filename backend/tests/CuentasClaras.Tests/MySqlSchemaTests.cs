@@ -267,12 +267,23 @@ public sealed class MySqlSchemaTests
     {
         await using var test = await TestDatabase.Create();
         var (database, _) = await test.Open();
-        const string user = "INSERT INTO users (id, email, email_key, name, password_hash, security_stamp, household_id, role, created_at) " +
-            "VALUES (?, ?, ?, 'Ana', 'hash', 'sello', ?, ?, 'x')";
+        const string user = "INSERT INTO users (id, email, email_key, name, password_hash, security_stamp, email_confirmed, household_id, role, created_at) " +
+            "VALUES (?, ?, ?, 'Ana', 'hash', 'sello', 1, ?, ?, 'x')";
         await database.Run(user, ["u1", "Ana@X.es", "ana@x.es", "hogar-inicial", "titular"], Token);
         Assert.Equal(1062, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(user, ["u2", "ana@x.es", "ana@x.es", "hogar-inicial", "miembro"], Token))).Number);
         Assert.Equal(3819, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(user, ["u2", "b@x.es", "b@x.es", "hogar-inicial", "invitado"], Token))).Number);
         Assert.Equal(1452, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(user, ["u2", "b@x.es", "b@x.es", "hogar-x", "miembro"], Token))).Number);
+        // email_confirmed es obligatoria y sin valor por defecto: cada INSERT dice si el correo está confirmado, 0 o 1.
+        Assert.Equal(("NO", (string?)null), (await test.Query("SELECT IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS " +
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'email_confirmed'",
+            reader => (reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1))))[0]);
+        const string withConfirmed = "INSERT INTO users (id, email, email_key, name, password_hash, security_stamp, email_confirmed, household_id, role, created_at) " +
+            "VALUES ('u2', 'b@x.es', 'b@x.es', 'Bea', 'hash', 'sello', ?, 'hogar-inicial', 'miembro', 'x')";
+        Assert.Equal(1048, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(withConfirmed, [null], Token))).Number);
+        Assert.Equal(3819, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(withConfirmed, [2], Token))).Number);
+        Assert.Equal(1364, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(
+            "INSERT INTO users (id, email, email_key, name, password_hash, security_stamp, household_id, role, created_at) " +
+            "VALUES ('u2', 'b@x.es', 'b@x.es', 'Bea', 'hash', 'sello', 'hogar-inicial', 'miembro', 'x')", [], Token))).Number);
 
         const string token = "INSERT INTO account_tokens (token_hash, purpose, email_key, household_id, role, created_by, created_at, expires_at, used_at) " +
             "VALUES (?, ?, 'b@x.es', ?, ?, ?, 'x', 1793736000000, NULL)";
