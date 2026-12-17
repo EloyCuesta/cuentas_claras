@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatEuros } from '#shared/common/money.ts'
+import basket from './basket.webp'
 import { BudgetMeter } from './ui/BudgetMeter.tsx'
 import { Icon, LogoMark } from './ui/Icon.tsx'
 import { InvitationPage, LoginDialog, RequestResetPage, ResetPasswordPage } from './features/auth/index.ts'
@@ -53,20 +54,22 @@ export function GuestApp() {
 
   return (
     <div className="guest">
-      <header className="guest__bar">
-        <span className="brand">
-          <LogoMark />
-          <span>Cuentas claras</span>
-        </span>
-      </header>
       {route.page === 'landing' ? (
         <Landing onSignIn={() => setLoggingIn(true)} />
       ) : (
-        <main id="contenido" className="guest__main" tabIndex={-1}>
-          {route.page === 'invitacion' && <InvitationPage token={route.token} />}
-          {route.page === 'recuperar' && <RequestResetPage />}
-          {route.page === 'restablecer' && <ResetPasswordPage key={route.token} token={route.token} />}
-        </main>
+        <>
+          <header className="guest__bar">
+            <span className="brand">
+              <LogoMark />
+              <span>Cuentas claras</span>
+            </span>
+          </header>
+          <main id="contenido" className="guest__main" tabIndex={-1}>
+            {route.page === 'invitacion' && <InvitationPage token={route.token} />}
+            {route.page === 'recuperar' && <RequestResetPage />}
+            {route.page === 'restablecer' && <ResetPasswordPage key={route.token} token={route.token} />}
+          </main>
+        </>
       )}
       {loggingIn && <LoginDialog onClose={() => setLoggingIn(false)} />}
     </div>
@@ -75,23 +78,36 @@ export function GuestApp() {
 
 function Landing({ onSignIn }: { onSignIn: () => void }) {
   return (
-    <main id="contenido" className="guest__main landing" tabIndex={-1}>
-      <div className="landing__intro">
-        <h1 className="page-title">Cuentas claras</h1>
-        <p className="landing__lead">
-          Apunta tus gastos e ingresos y lee los tickets de la compra para saber cada mes cuánto te queda.
-        </p>
-        <div className="landing__actions">
-          <button type="button" className="btn btn--primary" onClick={onSignIn}>
-            <Icon name="lock" />
-            Iniciar sesión
-          </button>
-          <button type="button" className="btn" onClick={() => (window.location.hash = 'invitacion/')}>
-            Tengo una invitación
-          </button>
+    <div className="guest__main landing">
+      <header className="landing__intro">
+        <div className="landing__copy">
+          <h1 className="page-title">
+            <LogoMark />
+            Cuentas claras
+          </h1>
+          <p className="landing__lead">
+            Apunta tus gastos e ingresos y lee los tickets de la compra para saber cada mes cuánto te queda.
+          </p>
+          <div className="landing__actions">
+            <button type="button" className="btn btn--primary" onClick={onSignIn}>
+              <Icon name="lock" />
+              Iniciar sesión
+            </button>
+            <button type="button" className="btn" onClick={() => (window.location.hash = 'invitacion/')}>
+              Tengo una invitación
+            </button>
+          </div>
         </div>
-      </div>
+        <img className="landing__basket" src={basket} width="1152" height="768" alt="" />
+      </header>
+      <TicketExample />
+    </div>
+  )
+}
 
+function TicketExample() {
+  return (
+    <main id="contenido" tabIndex={-1}>
       <section className="landing__example" aria-labelledby="landing-ejemplo">
         <div className="landing__example-head">
           <h2 id="landing-ejemplo">Un ticket de ejemplo</h2>

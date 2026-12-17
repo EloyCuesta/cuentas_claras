@@ -51,6 +51,9 @@ function porDebajo(t: Record<string, string>, pares: [string, string][], minimo:
 const TEXTO: [string, string][] = [
   ...['--ink', '--ink-2', '--pencil', '--accent', '--negative', '--warning-ink'].flatMap((color) =>
     ['--paper', '--sheet', '--sheet-2'].map((fondo): [string, string] => [color, fondo])),
+  ['--ink', '--accent-soft'],
+  ['--ink-2', '--accent-soft'],
+  ['--accent', '--accent-soft'],
   ['--on-accent', '--accent'],
   ['--on-accent', '--accent-hover'],
   ['--on-today', '--today'],

@@ -34,6 +34,8 @@
   --step-2: 1.5625rem;
   --step-3: 1.953rem;
   --step-4: 2.441rem;
+  --step-5: 3.052rem;
+  --step-6: 3.815rem;
 
   --radius-s: 6px;
   --radius-m: 8px;
@@ -3274,36 +3276,74 @@ button, a, summary, .segmented__option, .ticket-pick {
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 
-.guest__main:focus {
+.guest__main:focus,
+.landing main:focus {
   outline: none;
 }
 
-/* La landing: la frase y el acceso; al lado (escritorio) o debajo (móvil), un ticket de ejemplo
- * en tres pasos. Nada del ejemplo se puede pulsar: es tinta sobre papel, sin azul de acción. */
+/* Un solo ticket. La línea de corte separa los accesos del ejemplo, que no se puede pulsar. */
 .landing {
-  display: grid;
-  gap: 32px;
-  align-items: start;
-  padding-top: 24px;
+  --inset: clamp(20px, 5vw, 64px);
+  max-width: 1152px;
+  padding-block: clamp(16px, 4vh, 52px) max(24px, env(safe-area-inset-bottom, 0px));
+  overflow-wrap: anywhere;
 }
 
 .landing__intro {
   display: grid;
-  justify-items: start;
-  gap: 12px;
-  max-width: 34rem;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 42%;
+  background: var(--accent-soft);
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+}
+
+.landing__copy {
+  display: grid;
+  gap: 20px;
+  padding: 40px 0 40px var(--inset);
+}
+
+.landing .page-title {
+  display: flex;
+  align-items: center;
+  gap: .25em;
+  font-size: clamp(var(--step-4), 5vw, var(--step-6));
+  letter-spacing: -.03em;
+}
+
+.landing .logo-mark {
+  width: 1em;
+  height: 1em;
 }
 
 .landing__lead {
+  max-width: 40ch;
   font-size: var(--step-1);
   color: var(--ink-2);
+  text-wrap: pretty;
 }
 
 .landing__actions {
-  display: grid;
-  justify-items: start;
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 8px;
+}
+
+.landing__actions .btn {
+  min-height: 52px;
+  padding-right: 20px;
+}
+
+.landing__actions .btn:not(.btn--primary) {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
+.landing__basket {
+  width: 100%;
+  height: auto;
+  margin-block: 20px;
 }
 
 /* Invitación, recuperar y cambiar la contraseña, sin sesión: una hoja estrecha bajo la marca. */
@@ -3315,13 +3355,28 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .landing__example {
+  position: relative;
   display: grid;
-  gap: 16px;
-  padding: 20px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
+  gap: 20px;
+  padding: 24px var(--inset) 32px;
+  border-top: 2px dashed var(--rule);
+  border-radius: 0 0 var(--radius-l) var(--radius-l);
   background: var(--sheet);
 }
+
+.landing__example::before,
+.landing__example::after {
+  content: '';
+  position: absolute;
+  top: -13px;
+  width: 24px;
+  height: 24px;
+  background: var(--paper);
+  border-radius: 50%;
+}
+
+.landing__example::before { left: -12px; }
+.landing__example::after { right: -12px; }
 
 .landing__example-head {
   display: flex;
@@ -3332,26 +3387,28 @@ button, a, summary, .segmented__option, .ticket-pick {
 }
 
 .landing__example-head h2 {
-  font-size: var(--step-1);
+  font-size: var(--step-2);
+  letter-spacing: -.02em;
 }
 
 .landing__steps {
   display: grid;
-  gap: 20px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 24px var(--inset);
   counter-reset: paso;
 }
 
 .landing__step {
+  container-type: inline-size;
   display: grid;
-  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  gap: 12px;
   counter-increment: paso;
 }
 
 .landing__step h3 {
-  font-size: var(--step-0);
+  font-size: var(--step-1);
+  line-height: 1.25;
 }
 
 .landing__step h3::before {
@@ -3374,10 +3431,8 @@ button, a, summary, .segmented__option, .ticket-pick {
 /* El ticket de papel: impreso en tinta, monoespaciado como en caja. */
 .example-ticket {
   display: grid;
-  gap: 8px;
-  max-width: 22rem;
-  padding: 14px 16px;
-  border: 1px dashed var(--rule-strong);
+  gap: 14px;
+  padding: 20px;
   background: var(--sheet-2);
   color: var(--ink);
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -3392,10 +3447,7 @@ button, a, summary, .segmented__option, .ticket-pick {
 
 .example-ticket__lines {
   display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 8px;
 }
 
 .example-ticket__lines li,
@@ -3403,6 +3455,10 @@ button, a, summary, .segmented__option, .ticket-pick {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+}
+
+.example-ticket__lines li > span:last-child {
+  flex: none;
 }
 
 .example-ticket__detail {
@@ -3415,12 +3471,77 @@ button, a, summary, .segmented__option, .ticket-pick {
   font-weight: 700;
 }
 
-@media (min-width: 900px) {
-  .landing {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 48px;
-    padding-top: 48px;
+.landing .meter {
+  background: var(--rule);
+}
+
+@container (width < 23rem) {
+  .example-ticket__detail { display: block; }
+}
+
+@container (width < 15rem) {
+  .landing__movement {
+    --head: 1.75rem;
+    padding-right: .5rem;
   }
+
+  .example-ticket__lines li,
+  .example-ticket__total,
+  .landing__movement {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .landing__steps {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+
+  .landing__step:first-child {
+    grid-row: span 2;
+  }
+}
+
+@media (max-width: 799px) {
+  .landing__intro {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .landing__basket {
+    grid-row: 1;
+    width: min(72%, 300px);
+    margin: 20px 0 0;
+  }
+
+  .landing__copy {
+    gap: 14px;
+    justify-items: center;
+    padding: 16px var(--inset) 28px;
+    text-align: center;
+  }
+
+  .landing .page-title {
+    font-size: clamp(var(--step-2), 8vw, var(--step-5));
+  }
+
+  .landing__lead,
+  .landing__step h3 {
+    font-size: var(--step-0);
+  }
+
+  .landing__actions {
+    flex-direction: column;
+    width: min(100%, 340px);
+    margin-top: 4px;
+  }
+
+  .landing__actions .btn { min-height: 48px; }
+  .landing__example { padding-block: 24px; }
+  .landing__example-head h2 { font-size: var(--step-1); }
+  .landing__example-head .muted { font-size: var(--step--1); }
+  .example-ticket { padding: 14px; }
 }
 
 /* 7. Escanear un ticket -------------------------------------------------------- */

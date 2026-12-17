@@ -136,6 +136,7 @@ La interfaz es anterior a estas reglas, y esta lista recoge lo que ya se sabe qu
 
 ### Cómo está hecho
 
+- La portada de `src/GuestApp.tsx` usa una sola hoja. Arriba están la cesta local (`src/basket.webp`), la marca, el inicio de sesión y la invitación. Bajo el corte se leen el ticket, el gasto y el presupuesto. En móvil van en orden y en escritorio el gasto y el presupuesto quedan a la derecha del ticket. El ejemplo usa tinta sobre papel y no tiene controles.
 - Todo está en `src/styles.css`, en secciones numeradas: tokens, base, estructura, componentes, páginas, pantalla de entrada, escanear un ticket, artículos de un ticket, pantallas táctiles, utilidades y respuesta al pulsar. El orden importa por la cascada: las tres últimas van al final para que prevalezcan (lo pulsado manda sobre el reposo, el hover y lo elegido).
 - **Con el dedo** (`@media (pointer: coarse)`, la sección «Pantallas táctiles»), lo que se toca a menudo mide al menos 44 px: botones pequeños, enlaces con aspecto de botón, «Mes | Año», el nombre de un producto y lo que se pliega. Quedan fuera las 12 columnas del gráfico del año.
 - Compras y Productos comparten cabecera (`page-header--purchases`): el título con, en Compras, «Escanear ticket», y debajo «Compras | Productos» a todo el ancho. La cabecera reserva el alto de un botón aunque Productos no lo tenga, para que al cambiar de pestaña el título y el selector no se muevan; solo cambia lo de debajo. «Mes | Año» del Resumen sigue compacto dentro de su cabecera.

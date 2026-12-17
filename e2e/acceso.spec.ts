@@ -117,9 +117,14 @@ test('la landing explica la app con un ticket inventado y se usa con el teclado'
   await expect(dialog).toHaveCount(0)
   await expect(signInButton).toBeFocused()
 
-  // Ni en el móvil ni en el escritorio se desplaza a lo ancho.
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(overflow).toBeLessThanOrEqual(0)
+  // El ejemplo sigue cabiendo en un móvil estrecho, también con la letra ampliada.
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(await overflow()).toBeLessThanOrEqual(0)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 150% }' })
+  await page.evaluate(() => document.fonts.ready)
+  expect(await overflow()).toBeLessThanOrEqual(0)
+  await expect(signInButton).toBeInViewport()
 })
 
 test('entra con correo y contraseña y cierra sesión', async ({ page, context }) => {
