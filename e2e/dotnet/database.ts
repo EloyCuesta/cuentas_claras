@@ -66,7 +66,8 @@ const TABLES = [
 
 /**
  * Lo que hacía POST /api/test/reset de Express: la base como recién creada (las categorías iniciales y nada más), en
- * una transacción con el bloqueo de finanzas. Comprueba antes que la conexión está en la base del ensayo.
+ * una transacción con el bloqueo de finanzas, que es la fila del hogar inicial. Vacía la base entera a propósito: en el
+ * ensayo no hay otro hogar. Comprueba antes que la conexión está en la base del ensayo.
  */
 export async function resetDotnetDatabase(): Promise<void> {
   const settings = config()
@@ -76,7 +77,7 @@ export async function resetDotnetDatabase(): Promise<void> {
     if (rows[0]?.name !== DOTNET_E2E_DATABASE) throw new Error(`[e2e .NET] La conexión no está en ${DOTNET_E2E_DATABASE}: no se vacía nada.`)
     await connection.beginTransaction()
     try {
-      await connection.query("SELECT name FROM app_locks WHERE name = 'finance' FOR UPDATE")
+      await connection.query("SELECT id FROM households WHERE id = 'hogar-inicial' FOR UPDATE")
       for (const table of TABLES) await connection.query(`DELETE FROM ${table}`)
       // DEFAULT_CATEGORIES pone cada principal antes que sus subcategorías (clave foránea parent_id).
       for (const category of DEFAULT_CATEGORIES) {

@@ -6,7 +6,8 @@ namespace CuentasClaras.Tests;
 
 /// <summary>
 /// Lo que los casos de uso darán por hecho de las transacciones (docs/arquitectura.md), como
-/// server/common/mysql/MysqlUnitOfWork.test.ts: contra MySQL de verdad y, cuando hace falta, con dos conexiones.
+/// server/common/mysql/MysqlUnitOfWork.test.ts: contra MySQL de verdad y, cuando hace falta, con dos conexiones. El bloqueo
+/// de finanzas es la fila del hogar abierto (HouseholdScope).
 /// </summary>
 [Trait("Categoria", TestDatabase.Category)]
 public sealed class MySqlUnitOfWorkTests
@@ -32,6 +33,7 @@ public sealed class MySqlUnitOfWorkTests
     [Fact]
     public async Task Guarda_todo_o_nada()
     {
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var test = await TestDatabase.Create();
         var side = await Setup(test);
         await Assert.ThrowsAsync<InvalidOperationException>(() => side.UnitOfWork.Run<int>(async () =>
@@ -48,6 +50,7 @@ public sealed class MySqlUnitOfWorkTests
     [Fact]
     public async Task Se_confirma_al_terminar_el_trabajo_no_antes()
     {
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var test = await TestDatabase.Create();
         var side = await Setup(test);
         var other = await test.Connect();
@@ -65,6 +68,7 @@ public sealed class MySqlUnitOfWorkTests
     [Fact]
     public async Task Las_anidadas_usan_la_misma_conexion_y_un_fallo_dentro_que_se_captura_solo_deshace_lo_de_dentro()
     {
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var test = await TestDatabase.Create();
         var side = await Setup(test);
         async Task<long> ConnectionId() => (await side.Database.Rows("SELECT CONNECTION_ID()", [], reader => reader.GetInt64(0), Token))[0];
@@ -99,6 +103,7 @@ public sealed class MySqlUnitOfWorkTests
     [Fact]
     public async Task Fuera_de_una_transaccion_cada_consulta_va_al_pool_y_se_confirma_sola()
     {
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var test = await TestDatabase.Create();
         var side = await Setup(test);
         await side.Insert(1);
@@ -109,6 +114,7 @@ public sealed class MySqlUnitOfWorkTests
     [Fact]
     public async Task Un_bloqueo_con_nombre_pone_en_serie_dos_operaciones_de_dos_conexiones_y_la_segunda_ve_lo_de_la_primera()
     {
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var test = await TestDatabase.Create();
         var first = await Setup(test);
         // Otro proceso: su propio pool contra la misma base.
@@ -131,6 +137,7 @@ public sealed class MySqlUnitOfWorkTests
     [Fact]
     public async Task El_bloqueo_va_el_primero_una_lectura_anterior_fija_una_instantanea_que_no_ve_lo_confirmado_despues()
     {
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var test = await TestDatabase.Create();
         var side = await Setup(test);
         var other = await test.Connect();
@@ -152,20 +159,66 @@ public sealed class MySqlUnitOfWorkTests
     }
 
     [Fact]
-    public async Task Si_falta_la_fila_del_bloqueo_lo_dice_en_vez_de_seguir_sin_bloquear()
+    public async Task Si_falta_la_fila_del_hogar_lo_dice_en_vez_de_seguir_sin_bloquear()
     {
         await using var test = await TestDatabase.Create();
         var side = await Setup(test);
-        await side.Database.Run("DELETE FROM app_locks WHERE name = 'finance'", [], Token);
+        using var household = HouseholdScope.Enter("hogar-que-no-existe");
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
             () => side.UnitOfWork.Run(() => side.Insert(1), LockName.Finance, Token));
-        Assert.Contains("Falta la fila «finance» en app_locks", error.Message);
+        Assert.Contains("No existe el hogar «hogar-que-no-existe»", error.Message);
         Assert.Empty(await side.Rows());
+    }
+
+    [Fact]
+    public async Task Sin_hogar_el_bloqueo_de_finanzas_falla_en_vez_de_bloquear_otra_cosa()
+    {
+        await using var test = await TestDatabase.Create();
+        var side = await Setup(test);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => side.UnitOfWork.Run(() => side.Insert(1), LockName.Finance, Token));
+        Assert.Equal("Sin hogar en esta operación.", error.Message);
+        Assert.Empty(await side.Rows());
+    }
+
+    [Fact]
+    public async Task El_bloqueo_de_un_hogar_no_espera_al_de_otro()
+    {
+        await using var test = await TestDatabase.Create();
+        var first = await Setup(test);
+        var second = await Setup(test);
+        await first.Database.Run("INSERT INTO households (id, name, created_at) VALUES ('hogar-b', 'Otro hogar', 'x')", [], Token);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<int> holding;
+        using (HouseholdScope.Enter("hogar-inicial"))
+            holding = first.UnitOfWork.Run(async () =>
+            {
+                held.SetResult();
+                await release.Task;
+                return await first.Insert(1);
+            }, LockName.Finance, Token);
+        await held.Task;
+        // Otro hogar avanza mientras el inicial tiene su bloqueo.
+        Task<int> other;
+        using (HouseholdScope.Enter("hogar-b"))
+            other = second.UnitOfWork.Run(() => second.Insert(2), LockName.Finance, Token);
+        Assert.Same(other, await Task.WhenAny(other, Task.Delay(5000, Token)));
+        // El mismo hogar espera a que se confirme el primero.
+        Task<int> same;
+        using (HouseholdScope.Enter("hogar-inicial"))
+            same = second.UnitOfWork.Run(() => second.Insert(3), LockName.Finance, Token);
+        await Task.Delay(300, Token);
+        Assert.False(same.IsCompleted);
+        release.SetResult();
+        await Task.WhenAll(holding, same);
+        Assert.Equal([1, 2, 3], await first.Rows());
     }
 
     [Fact]
     public async Task Ante_un_interbloqueo_repite_la_operacion_completa_una_sola_vez()
     {
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var test = await TestDatabase.Create();
         var side = await Setup(test);
         var db = side.Database;
@@ -199,6 +252,7 @@ public sealed class MySqlUnitOfWorkTests
     [Fact]
     public async Task Las_filas_de_productos_bloqueadas_en_orden_de_id_hacen_esperar_a_otra_conexion_hasta_confirmar()
     {
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var test = await TestDatabase.Create();
         var side = await Setup(test);
         await side.Database.Run(

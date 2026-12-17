@@ -38,7 +38,7 @@ Una ruta de `/api` desconocida pide sesión (401 sin ella, 404 con ella). `tests
 
 ## Puertos
 
-Los comunes están en `src/CuentasClaras.Application/Common/Ports.cs`: IClock (NowMs, NowIso y Today, la fecha de reserva del servidor), IIdGenerator, IUnitOfWork (con LockName: finance; la fila tickets de app_locks queda sin uso) e IStorageHealth, sin tipos del driver. Los de cada módulo, en su AGENTS.md. Infrastructure implementa el reloj (SystemClock), los UUID y, en `src/CuentasClaras.Infrastructure/Common/MySql/`, la conexión (MySqlDatabase), las migraciones (MySqlMigrations), la clasificación de errores (MySqlErrors) y la unidad de trabajo (MySqlUnitOfWork: una conexión por operación, anidadas con savepoint, el bloqueo de app_locks lo primero y un reintento ante un interbloqueo; [arquitectura](../docs/arquitectura.md), «Transacciones»).
+Los comunes están en `src/CuentasClaras.Application/Common/Ports.cs`: IClock (NowMs, NowIso y Today, la fecha de reserva del servidor), IIdGenerator, IUnitOfWork (con LockName: finance, la fila del hogar de la operación), HouseholdScope (el hogar de la operación, `src/CuentasClaras.Application/Common/HouseholdScope.cs`) e IStorageHealth, sin tipos del driver. Los de cada módulo, en su AGENTS.md. Infrastructure implementa el reloj (SystemClock), los UUID y, en `src/CuentasClaras.Infrastructure/Common/MySql/`, la conexión (MySqlDatabase), las migraciones (MySqlMigrations), la clasificación de errores (MySqlErrors) y la unidad de trabajo (MySqlUnitOfWork: una conexión por operación, anidadas con savepoint, el bloqueo de la fila del hogar lo primero y un reintento ante un interbloqueo; [arquitectura](../docs/arquitectura.md), «Transacciones»).
 
 ## Reglas que no se rompen
 
@@ -46,7 +46,7 @@ Los comunes están en `src/CuentasClaras.Application/Common/Ports.cs`: IClock (N
 - Domain solo biblioteca estándar; Application solo Domain. Common no conoce módulos. Los módulos solo conocen el propio y Common.
 - MySqlConnector 2.6.2, con versión exacta y solo en Infrastructure: ni Api ni las capas puras usan sus tipos (ArchitectureTests). Ninguna dependencia nueva más sin preguntar; los locks se actualizan con el restore.
 - El esquema es el de `../database/mysql/`, incrustado en el ensamblado: .NET no tiene migraciones propias ni edita las publicadas. La clave de GET_LOCK, los estados del historial, los mensajes y la siembra son los que tenía Express (`../database/mysql/AGENTS.md`).
-- SQL explícito con parámetros «?»: texto, números finitos o null; nunca una fecha de .NET. Cada conexión fija utf8mb4_0900_bin, el modo estricto y REPEATABLE READ. El bloqueo de app_locks va antes que cualquier lectura y las filas que se van a cambiar se bloquean en orden de id.
+- SQL explícito con parámetros «?»: texto, números finitos o null; nunca una fecha de .NET. Cada conexión fija utf8mb4_0900_bin, el modo estricto y REPEATABLE READ. El bloqueo (la fila del hogar en households) va antes que cualquier lectura y las filas que se van a cambiar se bloquean en orden de id.
 - C# con nullable y avisos como errores. Mantén los archivos y comentarios en el estilo existente; nombres de tests y comentarios en español.
 - Cada host tiene sus almacenes y un Login compartido. Su sección crítica protege la operación completa de intentos y sesiones concurrentes.
 - El lector JSON precede al acceso y al router. Cuenta bytes descomprimidos: 30 MiB para lectura de tickets, 20 MiB en el resto. Todos los errores de aplicación usan sobre JSON español y no-store.
@@ -72,6 +72,7 @@ Los comandos y el alcance exacto están en [pruebas](../docs/pruebas.md). Los re
 
 ## Trampas y decisiones
 
+- El hogar de cada operación lo abre ApiRouter con HouseholdScope en las rutas con sesión, y nadie más: los casos de uso no lo abren. Una prueba que llama a un caso de uso o a MySqlFinanceStore sin pasar por el router abre el suyo (`HouseholdScope.Enter("hogar-inicial")`); sin él, el almacén y el bloqueo de finanzas fallan con «Sin hogar en esta operación.». De momento ApiRouter abre siempre `hogar-inicial`, hasta que la sesión lleve su hogar.
 - CUENTAS_PORT usa 3201 por defecto (el 3001 era de Express); puerto 0 se reserva a ensayos con puerto libre. `npm run dev` (`dev:dotnet`) arranca este host y Vite, que envía /api a 3201.
 - Sin CUENTAS_DB_USER el host arranca solo con el acceso y lo dice en la consola. `playwright.dotnet.config.ts` lo pasa vacío a propósito: Playwright añade su `env` al del proceso, y con CUENTAS_DB_* heredadas el host abriría y migraría la base, por defecto cuentas_claras.
 - Las pruebas MySQL necesitan CUENTAS_DB_* en el entorno (las pruebas .NET no leen .env) y fallan con un mensaje claro si faltan: no se saltan. Usa un usuario limitado a `cuentas\_test\_%`.

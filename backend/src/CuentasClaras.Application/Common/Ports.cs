@@ -30,8 +30,8 @@ public interface IIdGenerator
 }
 
 /// <summary>
-/// Zonas cuyas escrituras van en serie: cada una es una fila de app_locks. La fila «tickets» de la Despensa sigue en la base
-/// (no se borran datos), pero ya no la usa nadie.
+/// Zonas cuyas escrituras van en serie. Finance es la fila del hogar de la operación (<see cref="HouseholdScope"/>) en
+/// households: dos hogares no se esperan. Las filas de app_locks siguen en la base (no se borran datos), sin uso.
 /// </summary>
 public enum LockName
 {

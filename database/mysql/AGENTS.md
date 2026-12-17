@@ -25,7 +25,7 @@ El historial de MySQL empieza en 5. Las migraciones de SQLite se retiraron con e
 - Nunca se borran datos: `ALTER TABLE`, tablas nuevas o copias completas. Las tablas `pantry_*` de la Despensa retirada siguen aquí con sus datos; borrarlas sería la 009, que está [propuesta](../../docs/base-de-datos.md#tablas-retiradas-de-la-despensa) y no se escribe sin la autorización expresa de la persona.
 - El DDL de MySQL se confirma solo: la migración se anota sin `applied_at` antes de empezar y se completa al final. Si se queda a medias, la aplicación lo explica y no continúa.
 - Las categorías iniciales no están aquí: la API las siembra solo en una base nueva, desde `backend/src/CuentasClaras.Domain/Finance/DefaultCategories.cs` (las mismas que `shared/finance/categories.ts`).
-- `app_locks` no son datos de la persona: sus filas (`finance`, `tickets`) las crea la migración. La de `tickets` era de la Despensa y queda sin uso.
+- `app_locks` no son datos de la persona: sus filas (`finance`, `tickets`) las crea la migración y ya no se usan (el bloqueo de finanzas es la fila del hogar en `households`; la de `tickets` era de la Despensa). Tampoco `hogar-inicial` de `households` se borra: lo crea la 008.
 
 ## Trampas
 

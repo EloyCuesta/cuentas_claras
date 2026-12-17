@@ -151,7 +151,7 @@ internal sealed class MySqlTransactionContext(MySqlConnection connection, MySqlT
 {
     public MySqlConnection Connection { get; } = connection;
     public MySqlTransaction? Transaction { get; } = transaction;
-    /// <summary>Filas de app_locks ya tomadas en esta transacción.</summary>
+    /// <summary>Hogares ya bloqueados en esta transacción (su fila de households).</summary>
     public HashSet<string> Locks { get; } = [];
     /// <summary>Para nombrar los savepoints de las llamadas anidadas.</summary>
     public int Savepoints { get; set; }

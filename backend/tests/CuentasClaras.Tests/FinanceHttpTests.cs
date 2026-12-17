@@ -188,6 +188,8 @@ public sealed class FinanceHttpTests
     [Fact]
     public async Task Un_fallo_a_mitad_de_la_sustitucion_no_deja_nada_cambiado()
     {
+        // Sin pasar por el router: el hogar lo abre la prueba.
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var database = await TestDatabase.Create();
         var (opened, _) = await database.Open(Clock);
         await Movement(database, "mov-luz", "g-vivienda-luz");

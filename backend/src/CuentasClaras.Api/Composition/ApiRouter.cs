@@ -66,7 +66,10 @@ public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSess
                     throw new AppError("UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.");
                 var parameters = route.Parameters(path);
                 var query = QueryValues.Parse(pieces.Length > 1 ? pieces[1] : null);
-                await route.Handler(new ApiRequest(context, body?.RootElement ?? default, parameters, query));
+                // PROVISIONAL hasta la Tarea 4 del plan de hogares: las rutas con sesión trabajan en el hogar inicial, el
+                // único que hay. La Tarea 4 lo sustituye por el hogar de la sesión. Es el único sitio que abre el hogar.
+                using (route.Access == RouteAccess.Session ? HouseholdScope.Enter("hogar-inicial") : null)
+                    await route.Handler(new ApiRequest(context, body?.RootElement ?? default, parameters, query));
                 return;
             }
 

@@ -288,6 +288,10 @@ Lo contrario también se cuida:
 - **Por qué los datos se quedan**: borrarlos no tiene vuelta atrás y la persona no lo ha autorizado. Las siete tablas `pantry_*` y la fila `tickets` de `app_locks` siguen en la base, sin uso, y la copia completa de MySQL las incluye. Borrarlas es la migración 009 (era la 008 hasta que la de hogares ocupó ese número), [propuesta en base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
 - **El coste**: quien usaba la Despensa sin el código ya no puede usar nada de la app.
 
+## De los hogares (17 de diciembre de 2026)
+
+**El bloqueo de finanzas es la fila del hogar, y el almacén falla sin hogar.** Con varios hogares, una sola fila `finance` en `app_locks` haría esperar a todas las casas entre sí. Cada escritura bloquea su fila de `households` (`SELECT … FOR UPDATE`), así que dos hogares avanzan a la vez y el mismo hogar sigue en serie, con `[0, 2]` y sin 409 al generar vencimientos. El hogar viaja en `HouseholdScope` (AsyncLocal) en lugar de en cada puerto, para no cambiar las firmas de todos los casos de uso. A cambio, olvidarse de abrirlo no puede convertirse en leer los datos de todos: MySqlFinanceStore y el bloqueo lanzan «Sin hogar en esta operación.». Solo lo abre el transporte. Hasta que la sesión lleve su hogar, abre siempre `hogar-inicial`.
+
 ## Pendiente
 
 **Borrar las tablas de la Despensa retirada** (la migración 009), si la persona lo autoriza, después de una copia comprobada: la propuesta está en [base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).

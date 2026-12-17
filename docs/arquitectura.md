@@ -44,9 +44,10 @@ Un módulo no usa otro: Tickets no conoce Finance ni Finance a Tickets. Lo que p
 - **Una conexión por operación**, de principio a fin, que se confirma cuando termina `work`. Dentro, las consultas van en serie: una conexión no admite dos a la vez.
 - **Anidadas**: una llamada dentro de otra (un caso de uso que llama a otro) se une a la transacción de fuera, con un savepoint propio: si falla y quien la llama lo captura, solo se deshace lo de dentro.
 - **Bloqueos explícitos**, siempre lo primero, porque con REPEATABLE READ la primera lectura normal fija lo que verá la transacción:
-  - LockName finance: la fila `finance` de `app_locks` con `SELECT … FOR UPDATE`, en todo lo que escribe finanzas. Generar vencimientos desde dos conexiones a la vez da `[0, 2]`, sin 409.
+  - LockName finance: la fila del hogar de la operación en `households` (`SELECT id FROM households WHERE id = ? FOR UPDATE`), en todo lo que escribe finanzas. Dos escrituras del mismo hogar van en serie y dos hogares no se esperan. Generar vencimientos desde dos conexiones a la vez da `[0, 2]`, sin 409. Sin hogar abierto, o si su fila no existe, falla en vez de seguir sin bloquear.
+  - El hogar de la operación es `HouseholdScope` (`backend/src/CuentasClaras.Application/Common/HouseholdScope.cs`): lo abre el transporte (ApiRouter, en las rutas con sesión) y lo leen la unidad de trabajo y MySqlFinanceStore, que filtra cada SELECT, UPDATE y DELETE por `household_id` y lo escribe en cada INSERT. Sin hogar, el almacén falla en vez de leer o escribir «todo». Hasta que la sesión lleve su hogar, ApiRouter abre siempre `hogar-inicial`.
   - Las filas que se van a cambiar, cuando hace falta, con `SELECT … FOR UPDATE` en orden de id: por ejemplo, la compra de un gasto al revisar su detalle.
-  - La fila `tickets` de `app_locks` era de la Despensa retirada: sigue en la base, sin uso.
+  - Las filas `finance` y `tickets` de `app_locks` ya no se usan (la de `tickets` era de la Despensa retirada): siguen en la base.
   - Un bloqueo se suelta al confirmar o deshacer.
 - **Interbloqueo** (1213): InnoDB ya ha deshecho todo, y la unidad de trabajo repite la operación completa una sola vez, con otra conexión.
 - Lo que garantiza la base de datos: claves foráneas, CHECK, el índice único de vencimientos y la huella única del origen de las compras (`docs/base-de-datos.md`). Sus errores son el 409 genérico (MySqlErrors.IsConstraintViolation).

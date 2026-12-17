@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CuentasClaras.Application.Common;
 using CuentasClaras.Application.Finance;
 using CuentasClaras.Domain.Finance;
 using CuentasClaras.Infrastructure.Common.MySql;
@@ -299,6 +300,8 @@ public sealed class MovementHttpTests
     [Fact]
     public async Task Una_restauracion_que_falla_a_medias_no_cambia_nada()
     {
+        // Sin pasar por el router: el hogar lo abre la prueba.
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var database = await TestDatabase.Create();
         var (opened, _) = await database.Open(Clock);
         var store = new MySqlFinanceStore(opened);
