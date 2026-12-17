@@ -4,6 +4,7 @@ import { generationHorizon } from '#shared/finance/recurring.ts'
 import type { ISODate } from '#shared/common/types.ts'
 import type { Category, FinanceData, Movement, RecurringRule } from '#shared/finance/types.ts'
 import { ServerUnavailableError } from '../../api/client.ts'
+import type { Space } from '../../api/space.ts'
 import { reloadOnConflict, writeThenReload } from './confirmedWrite.ts'
 import type { FinanceRepository, PurchaseRepository } from './FinanceRepository.ts'
 import { FinanceContext, type FinanceActions, type FinanceContextValue } from './financeContext.ts'
@@ -24,10 +25,17 @@ async function readAll(repository: FinanceRepository, today: ISODate): Promise<L
   return { status: 'ready', data, lastBackupAt, today }
 }
 
-/** Lo que se hace al abrir la app: crear los vencimientos que falten y leer los datos. */
-async function openApp(repository: FinanceRepository): Promise<LoadState> {
+/** El repositorio del otro espacio: al abrir solo se generan sus vencimientos. */
+export type OtherSpaceRepository = Pick<FinanceRepository, 'generateOccurrences'>
+
+/**
+ * Lo que se hace al abrir la app: crear los vencimientos que falten en los dos espacios (así no se quedan sin
+ * generar en el que no se abre) y leer los datos del abierto.
+ */
+async function openApp(repository: FinanceRepository, other: OtherSpaceRepository | undefined): Promise<LoadState> {
   const today = todayISO()
-  await repository.generateOccurrences(generationHorizon(today))
+  const horizon = generationHorizon(today)
+  await Promise.all([repository.generateOccurrences(horizon), other?.generateOccurrences(horizon)])
   return readAll(repository, today)
 }
 
@@ -73,11 +81,18 @@ export type OpenNotice = { message: string; tone: ToastTone } | null
  * un FinanceRepository cualquiera.
  */
 export function FinanceProvider({
+  space,
   repository,
+  otherSpaceRepository,
   beforeOpen,
   children,
 }: {
+  /** El espacio abierto: solo se recarga con los avisos de otras pestañas del mismo. */
+  space: Space
+  /** El repositorio del espacio abierto. */
   repository: FinanceRepository & PurchaseRepository
+  /** El del otro espacio, para generar también allí los vencimientos al abrir y al cambiar de día. */
+  otherSpaceRepository?: OtherSpaceRepository
   /** Se ejecuta una sola vez antes de la primera carga (si falla, la app se abre igualmente). */
   beforeOpen?: () => Promise<OpenNotice>
   children: ReactNode
@@ -111,12 +126,12 @@ export function FinanceProvider({
   const start = useCallback(() => {
     generatedFor.current = todayISO()
     return prepare()
-      .then(() => openApp(repository))
+      .then(() => openApp(repository, otherSpaceRepository))
       .then(setState, (error: unknown) => {
         generatedFor.current = null
         setState({ status: 'error', message: describeStorageError(error) })
       })
-  }, [repository, prepare])
+  }, [repository, otherSpaceRepository, prepare])
 
   /**
    * Releer y cambiar los datos en pantalla comparten un contador de escrituras confirmadas (en el cierre: no se pinta):
@@ -138,11 +153,11 @@ export function FinanceProvider({
       },
       /** La relectura de después de escribir: avisa a las otras pestañas y trae lo que calculó el servidor. */
       refresh: async () => {
-        notifyOtherTabs()
+        notifyOtherTabs(space)
         await readIfCurrent()
       },
     }
-  }, [repository])
+  }, [repository, space])
   const { reload, applyLocal, refresh } = sync
 
   // Al abrir la app.
@@ -160,7 +175,7 @@ export function FinanceProvider({
   }, [start])
 
   // Si otra pestaña cambia datos, esta los vuelve a leer.
-  useEffect(() => onOtherTabChange(() => void reload()), [reload])
+  useEffect(() => onOtherTabChange(() => void reload(), space), [reload, space])
 
   const actions = useMemo<FinanceActions>(() => {
     /**

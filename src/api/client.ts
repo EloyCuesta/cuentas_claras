@@ -7,6 +7,8 @@
  * se convierten en excepciones con el mensaje del servidor.
  */
 
+import { getSpace, type Space } from './space.ts'
+
 const API_BASE = '/api'
 
 /** El servidor respondió con un error (validación, conflicto…). El mensaje ya está en español. */
@@ -48,7 +50,18 @@ function isEnvelope(value: unknown): value is Envelope {
   return typeof value === 'object' && value !== null && 'ok' in value && typeof value.ok === 'boolean'
 }
 
-export async function apiRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+/**
+ * Cada petición lleva el espacio (X-Cuentas-Espacio): el de `options.space` o, sin él, el abierto en la pestaña.
+ * Acceso y /hogar no lo miran: trabajan siempre en el hogar compartido.
+ */
+export async function apiRequest<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+  options?: { space?: Space },
+): Promise<T> {
+  const headers: Record<string, string> = { 'X-Cuentas-Espacio': options?.space ?? getSpace() }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
   let response: Response
   try {
     response = await fetch(`${API_BASE}${path}`, {
@@ -56,7 +69,7 @@ export async function apiRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', p
       // La cookie de sesión (HttpOnly) va sola en las peticiones al mismo origen; nada se guarda en el navegador.
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {

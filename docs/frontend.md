@@ -35,7 +35,8 @@ Finance usa Auth para SessionPanel (el panel «Hogar», HouseholdPanel, se lo pa
 ## Estado
 
 - **Sesión** (`src/features/auth/`): AuthProvider pregunta a `/api/auth/me` al abrir y da `role`, `login` y `logout` con `useAuth()`. Cualquier 401 de la API devuelve a la pantalla de entrada.
-- **Finanzas** (`src/features/finance/`): FinanceProvider solo se monta con sesión. Genera los vencimientos al abrir y al cambiar de día, lee todo, da los datos y las acciones con `useFinance()` y vuelve a leer tras cada escritura (en segundo plano: el cambio entra antes en pantalla, UX-01) y cuando otra pestaña avisa (BroadcastChannel).
+- **Espacio** (`src/api/space.ts`): «Personal» o «Hogar», el abierto en la pestaña. `useSpace()` (con `useSyncExternalStore`) lo da y `setSpace` lo cambia. Se guarda en localStorage (`cuentas-espacio`; si falta o no vale, Hogar) y se lee una vez al abrir la pestaña: después vive en memoria, así que cada pestaña sigue en el suyo. Sin localStorage, Hogar y en memoria. Al cambiarlo, AdminApp vuelve a montar FinanceProvider (`key={space}`) con el repositorio del espacio nuevo.
+- **Finanzas** (`src/features/finance/`): FinanceProvider solo se monta con sesión. Genera los vencimientos de los dos espacios al abrir y al cambiar de día, lee todo el espacio abierto, da los datos y las acciones con `useFinance()` y vuelve a leer tras cada escritura (en segundo plano: el cambio entra antes en pantalla, UX-01) y cuando otra pestaña del mismo espacio avisa (BroadcastChannel, con el mensaje `{ type: 'changed', space }`).
 - **Avisos**: ToastProvider (`src/ui/`) y `useToast()`, con acción opcional («Deshacer») y tres tonos: `success`, `warning` (algo quedó a medias pero no hay que repetirlo, con los colores de aviso) y `error`.
 - Patrón de los contextos: `xContext.ts` (el contexto y su hook) + `XProvider.tsx` (el componente), como pide `react/only-export-components`.
 
@@ -59,7 +60,7 @@ Finance usa Auth para SessionPanel (el panel «Hogar», HouseholdPanel, se lo pa
 
 ## Cliente de la API
 
-`src/api/client.ts`: `apiRequest(método, ruta, cuerpo)` desempaqueta el sobre `{ ok, data }` (`docs/api.md`) y lanza `ApiError` (con el mensaje del servidor, en español), o `ServerUnavailableError` si no hay servidor. `onUnauthorized` avisa de los 401 que no son de `/auth`. `describeStorageError` (`src/api/storageErrors.ts`) convierte cualquier error en un mensaje para la persona. La cookie de sesión es HttpOnly: la página no la ve.
+`src/api/client.ts`: `apiRequest(método, ruta, cuerpo, { space })` manda siempre la cabecera `X-Cuentas-Espacio` (la de `space` o, sin ella, la del espacio abierto), desempaqueta el sobre `{ ok, data }` (`docs/api.md`) y lanza `ApiError` (con el mensaje del servidor, en español), o `ServerUnavailableError` si no hay servidor. `onUnauthorized` avisa de los 401 que no son de `/auth`. `describeStorageError` (`src/api/storageErrors.ts`) convierte cualquier error en un mensaje para la persona. La cookie de sesión es HttpOnly: la página no la ve.
 
 ## Navegación
 
@@ -74,6 +75,7 @@ El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En l
 - Todo está en `src/styles.css`, en secciones numeradas: tokens, base, estructura, componentes, páginas, pantalla de entrada, escanear un ticket, artículos de un ticket, pantallas táctiles, utilidades y respuesta al pulsar. El orden importa por la cascada: las tres últimas van al final para que prevalezcan (lo pulsado manda sobre el reposo, el hover y lo elegido).
 - Con el dedo (`@media (pointer: coarse)`, la sección «Pantallas táctiles»), lo que se toca a menudo mide al menos 44 px: botones pequeños, enlaces con aspecto de botón, «Mes | Año», el nombre de un producto y lo que se pliega. Quedan fuera las 12 columnas del gráfico del año.
 - Compras y Productos comparten cabecera (`page-header--purchases`): el título con, en Compras, «Escanear ticket», y debajo «Compras | Productos» a todo el ancho. La cabecera reserva el alto de un botón aunque Productos no lo tenga, para que al cambiar de pestaña el título y el selector no se muevan; solo cambia lo de debajo. «Mes | Año» del Resumen sigue compacto dentro de su cabecera.
+- **«Personal | Hogar»** (SpaceSwitch, en `shell__top` con la marca): el interruptor de opciones, compacto. En el móvil va en la fila de la marca y, si no cabe, baja debajo; en el escritorio, debajo de la marca en el lateral. En Personal, el shell (`data-espacio="personal"`) lleva arriba un borde perforado fijo, en tinta, para que se sepa el espacio aunque el selector quede fuera de la vista; Hogar no lleva nada.
 - Los avisos breves salen abajo en el móvil, encima del botón «Añadir» y de la barra; en el escritorio, abajo a la derecha.
 - **Etiqueta colgante**. La clase `.label` dibuja el chaflán detrás de la fila. La cabeza `.label__head` lleva un ojal lleno para lo confirmado, hueco con rayado y corte discontinuo para lo pendiente, rojo si venció y medio lleno si conviven hechos y previsiones. Se acompaña siempre de texto. Las reglas y los nombres llevan chaflán sin ojal. Se mantienen separados los botones de editar y confirmar.
 - **Dónde va la etiqueta (UX-08)**:

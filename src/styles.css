@@ -359,6 +359,47 @@ button, a, summary, .segmented__option, .ticket-pick {
   text-decoration: none;
 }
 
+/* La marca y «Personal | Hogar». En el móvil, en una fila (si no caben, el selector baja a la siguiente); en el
+ * escritorio, uno encima del otro en el lateral. */
+.shell__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-block: 14px 6px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.shell__top .brand {
+  padding: 0;
+}
+
+/* El espacio abierto: el interruptor de opciones, más compacto. */
+.space-switch {
+  font-size: var(--step--1);
+}
+
+@media (pointer: fine) {
+  .space-switch .segmented__option span {
+    min-height: 34px;
+    padding: 4px 12px;
+  }
+}
+
+/* En Personal, un borde perforado arriba, fijo al desplazarse: se sabe en qué espacio se está aunque el selector
+ * quede fuera de la vista. Hogar, el de siempre, no lleva nada. */
+.shell[data-espacio='personal']::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 10px, transparent 10px 14px);
+  pointer-events: none;
+}
+
 /* Mayor especificidad que .btn para que no lo vuelva a mostrar. */
 .shell__side .shell__add,
 .shell__side .shell__note {
@@ -471,6 +512,17 @@ button, a, summary, .segmented__option, .ticket-pick {
   }
 
   .brand {
+    padding: 0 8px;
+  }
+
+  .shell__top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    padding: 0;
+  }
+
+  .shell__top .brand {
     padding: 0 8px;
   }
 
