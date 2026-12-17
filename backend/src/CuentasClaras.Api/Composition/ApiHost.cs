@@ -153,6 +153,7 @@ public static class ApiHost
         var hashes = new RandomAccountTokens();
         var passwords = new IdentityPasswordHasher();
         var mail = new FileEmailSender(settings.MailDir, services.Clock);
+        var householdData = new HouseholdDataEraser(services.Database);
         return new AuthUseCases(
             new CheckSession(sessions, accounts, hashes, services.Clock),
             new CheckInvitation(accounts, hashes, services.Clock),
@@ -163,8 +164,8 @@ public static class ApiHost
             new ResetPassword(accounts, sessions, passwords, hashes, services.Ids, services.Clock, unitOfWork),
             Invitations(services, settings, unitOfWork),
             new GetHousehold(accounts, services.Clock),
-            new RemoveMember(accounts, new HouseholdDataEraser(services.Database), unitOfWork),
-            new LeaveHousehold(accounts, new HouseholdDataEraser(services.Database), unitOfWork),
+            new RemoveMember(accounts, householdData, unitOfWork),
+            new LeaveHousehold(accounts, householdData, unitOfWork),
             new CancelInvitation(accounts, services.Clock, unitOfWork));
     }
 

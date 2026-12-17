@@ -25,12 +25,12 @@ internal static class SharedHousehold
     /// Una escritura que borra una cuenta y su espacio personal. Lee el hogar personal de la cuenta (<paramref name="personalOf"/>)
     /// fuera de la transacción para saber qué bloquear; dentro bloquea las filas de households (el compartido de la sesión y
     /// el personal) en orden de id, antes de leer nada más, y vuelve a leerlo. Si cambió entre una lectura y otra (alguien
-    /// creó o quitó el espacio) repite. <paramref name="work"/> recibe el hogar personal (null si no tiene).
+    /// creó el espacio) repite una vez. <paramref name="work"/> recibe el hogar personal (null si no tiene).
     /// </summary>
     public static async Task RunWithPersonal(
         IAccountStore accounts, IUnitOfWork unitOfWork, SessionInfo session, Func<Task<string?>> personalOf, Func<string?, Task> work)
     {
-        for (var attempt = 0; attempt < 3; attempt++)
+        for (var attempt = 0; attempt < 2; attempt++)
         {
             var personal = await personalOf();
             var done = await unitOfWork.Run(async () =>
@@ -48,7 +48,9 @@ internal static class SharedHousehold
             });
             if (done) return;
         }
-        throw new AppError("CONFLICT", "Vuelve a intentarlo: la cuenta ha cambiado mientras se borraba.");
+        // Basta un reintento: users.personal_household_id solo pasa de null a un hogar una vez (OpenSpace, bajo el bloqueo del
+        // hogar compartido) y vuelve a null solo al borrar la cuenta, así que la segunda lectura ya no cambia.
+        throw new InvalidOperationException("El hogar personal de la cuenta cambió dos veces mientras se bloqueaba.");
     }
 
     /// <summary>Borra la cuenta; si tenía hogar personal, sus datos y su fila (la cuenta antes: su clave foránea apunta al hogar).</summary>
