@@ -41,7 +41,7 @@ export function PurchasesPage({ month, years, onMonthChange, categoryId, onCateg
   const name = formatMonthYear(month.year, month.month)
   return (
     <div className="page purchases">
-      <header className="page-header">
+      <header className="page-header page-header--purchases">
         <h1 className="page-title" tabIndex={-1}>Compras</h1>
         <button type="button" className="btn btn--primary" onClick={onScan}><Icon name="upload" />Escanear ticket</button>
       </header>

@@ -74,10 +74,10 @@ export function ProductsPage() {
 
   return (
     <div className="page products">
-      <header className="page-header">
+      <header className="page-header page-header--purchases">
         <h1 className="page-title" tabIndex={-1}>Productos</h1>
-        <PurchasesSwitch current="productos" />
       </header>
+      <PurchasesSwitch current="productos" />
       {all.length === 0 ? (
         <EmptyState title="Todavía no hay artículos guardados">
           <p>Al confirmar un ticket en Compras se guardan sus artículos.</p>

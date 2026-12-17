@@ -2699,6 +2699,12 @@ button, a, summary, .segmented__option, .ticket-pick {
 .purchases .budget__status { font-size: var(--step-1); }
 .purchases .page-header > select { max-width: 100%; }
 
+/* Compras y Productos comparten cabecera: el título y, debajo, «Compras | Productos» a todo el ancho. La cabecera
+ * reserva el alto de un .btn (44 px, más su padding-top) aunque Productos no tenga botón, para que al cambiar de una a
+ * otra ni el título ni el selector se muevan. */
+.page-header--purchases { min-height: calc(4px + 44px); }
+.page-header--purchases + .period-switch { display: grid; }
+
 /* Productos (ProductsPage): los filtros son los de Movimientos, siempre abiertos; cada producto, una hoja con su
  * historial en filas de fecha, tienda, cantidad y precio. */
 .filters__panel.products__filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
