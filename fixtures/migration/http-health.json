@@ -24,7 +24,7 @@
               "ok": true,
               "data": {
                 "status": "ok",
-                "schemaVersion": 8
+                "schemaVersion": 10
               }
             },
             "headers": {

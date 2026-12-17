@@ -13,6 +13,7 @@ El backend .NET aplica los archivos SQL y mantiene el historial en `schema_migra
 | `migrations/006-compras.sql` | Versión 6. Vínculos privados de Finance sin importar tickets compartidos. |
 | `migrations/007-productos.sql` | Versión 7. El detalle privado de la compra (líneas y ajustes) y su revisión. |
 | `migrations/008-hogares.sql` | Versión 8. Hogares (`households`, con `hogar-inicial`), `household_id` en las tablas de finanzas y `users`, `account_tokens` y `sessions`. |
+| `migrations/010-espacios.sql` | Versión 10. `households.kind` y `users.personal_household_id` (el hogar personal de cada cuenta). Salta la 009, reservada a la propuesta de la Despensa (que pasaría a la 011). |
 
 El historial de MySQL empieza en 5. Las migraciones de SQLite se retiraron con el importador en RET-04.
 

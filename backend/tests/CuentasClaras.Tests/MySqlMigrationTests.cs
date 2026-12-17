@@ -30,9 +30,9 @@ public sealed class MySqlMigrationTests
     public void Incrusta_los_archivos_publicados_sin_cambios_y_la_primera_migracion_es_la_5()
     {
         Assert.Equal([(5, "esquema inicial", "005-esquema-inicial.sql"), (6, "compras", "006-compras.sql"),
-            (7, "productos", "007-productos.sql"), (8, "hogares", "008-hogares.sql")],
+            (7, "productos", "007-productos.sql"), (8, "hogares", "008-hogares.sql"), (10, "espacios", "010-espacios.sql")],
             MySqlMigrations.All.Select(migration => (migration.Version, migration.Name, migration.File)));
-        Assert.Equal(8, MySqlMigrations.LatestVersion);
+        Assert.Equal(10, MySqlMigrations.LatestVersion);
         // Las mismas huellas que server/common/mysql/migrations.test.ts (texto con saltos \n): un cambio va en una migración nueva.
         var hashes = MySqlMigrations.EmbeddedFiles().ToDictionary(file => file,
             file => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(MySqlMigrations.ReadEmbedded(file)))));
@@ -42,6 +42,7 @@ public sealed class MySqlMigrationTests
             ["migrations/006-compras.sql"] = "882b49270e011d3fd8bfd082587954ec0a3153848dfbf6c8cb464b9f27e69785",
             ["migrations/007-productos.sql"] = "5fa5fa8f7bd1dea848d9f7cf9c3360399b124734e43c5174e9c15c1bc9cf7317",
             ["migrations/008-hogares.sql"] = "ede6e5a99af5155216b510f2eb444364d88468035ad5d58f04d2e1f9c6b45439",
+            ["migrations/010-espacios.sql"] = "839dbcbffefd8c1d876075d9c5b896f4ec8820bd22cb4f964e56c6398b5da9fa",
             ["schema_migrations.sql"] = "3bcc3de7446105d332753e7131fadfa91827e3c5fd76d8117378196daca38d84",
         }, hashes);
         // Y son los del repositorio, no los de una compilación anterior.
@@ -88,13 +89,14 @@ public sealed class MySqlMigrationTests
     {
         await using var test = await TestDatabase.Create();
         var (_, version) = await test.Open();
-        Assert.Equal(8, version);
+        Assert.Equal(10, version);
         Assert.Equal(AllTables, await test.Tables());
         Assert.Equal((long)DefaultCategories.All.Count, await test.Scalar("SELECT COUNT(*) FROM categories"));
         Assert.Equal([(5, "esquema inicial", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z"),
             (6, "compras", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z"),
             (7, "productos", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z"),
-            (8, "hogares", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z")], await History(test));
+            (8, "hogares", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z"),
+            (10, "espacios", "2026-11-03T20:00:00.000Z", "2026-11-03T20:00:00.000Z")], await History(test));
         Assert.Equal(["finance", "tickets"], await test.Query("SELECT name FROM app_locks ORDER BY name", reader => reader.GetString(0)));
     }
 
@@ -151,7 +153,7 @@ public sealed class MySqlMigrationTests
     public async Task Dos_inicializaciones_sobre_una_copia_sintetica_conservan_sus_filas_y_su_historial()
     {
         await using var test = await TestDatabase.Create();
-        // Las filas sintéticas son de la versión 7 (INSERT sin household_id); la primera apertura completa la migra a la 8.
+        // Las filas sintéticas son de la versión 7 (INSERT sin household_id); la primera apertura la migra hasta la 10.
         var (old, _) = await test.Open(migrations: [.. MySqlMigrations.All.Take(3)]);
         foreach (var sql in SyntheticRows) await old.Run(sql, [], TestContext.Current.CancellationToken);
         await old.DisposeAsync();
@@ -165,7 +167,7 @@ public sealed class MySqlMigrationTests
         {
             var clock = new FixedClock(1_793_822_400_000 + reopen);
             var (database, version) = await test.Open(clock);
-            Assert.Equal(8, version);
+            Assert.Equal(10, version);
             var after = await Snapshot(test);
             Assert.Equal(before.History, after.History);
             Assert.Equal(before.Rows, after.Rows);
@@ -192,9 +194,9 @@ public sealed class MySqlMigrationTests
     {
         await using var test = await TestDatabase.Create();
         var opened = await Task.WhenAll(test.Open(), test.Open());
-        Assert.Equal([8, 8], opened.Select(result => result.SchemaVersion));
+        Assert.Equal([10, 10], opened.Select(result => result.SchemaVersion));
         Assert.Equal((long)DefaultCategories.All.Count, await test.Scalar("SELECT COUNT(*) FROM categories"));
-        Assert.Equal(4L, await test.Scalar("SELECT COUNT(*) FROM schema_migrations"));
+        Assert.Equal(5L, await test.Scalar("SELECT COUNT(*) FROM schema_migrations"));
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]
@@ -209,7 +211,7 @@ public sealed class MySqlMigrationTests
         Assert.False(opening.IsCompleted);
         Assert.Empty(await test.Tables());
         await MySqlCommands.Query(express, null, "SELECT RELEASE_LOCK(?)", [key], reader => reader.GetValue(0), TestContext.Current.CancellationToken);
-        Assert.Equal(8, (await opening).SchemaVersion);
+        Assert.Equal(10, (await opening).SchemaVersion);
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]
@@ -279,7 +281,7 @@ public sealed class MySqlMigrationTests
         var pantry = await Snapshot(test, [.. AppTables.Where(table => table.StartsWith("pantry_", StringComparison.Ordinal)).Append("app_locks")]);
         await old.DisposeAsync();
 
-        Assert.Equal(8, (await test.Open()).SchemaVersion);
+        Assert.Equal(10, (await test.Open()).SchemaVersion);
         Assert.Equal(before, await Rows());
         foreach (var table in HouseholdTables)
             Assert.Equal(0L, await test.Scalar($"SELECT COUNT(*) FROM {table} WHERE household_id <> 'hogar-inicial'"));
@@ -323,7 +325,7 @@ public sealed class MySqlMigrationTests
     {
         await using var test = await TestDatabase.Create();
         var (_, version) = await test.Open();
-        Assert.Equal(8, version);
+        Assert.Equal(10, version);
         Assert.Equal([("hogar-inicial", "Mi hogar")], await test.Query("SELECT id, name FROM households", reader => (reader.GetString(0), reader.GetString(1))));
         Assert.Equal(DefaultCategories.All.Select(category => category.Id).Order(StringComparer.Ordinal),
             await test.Query("SELECT id FROM categories WHERE household_id = 'hogar-inicial' ORDER BY id", reader => reader.GetString(0)));

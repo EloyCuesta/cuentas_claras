@@ -25,8 +25,8 @@ Desde la migración 8 las ocho tablas de finanzas son de un hogar: llevan `house
 | `recurring_rules` | finance | Pagos y cobros recurrentes. Las financiaciones son recurrentes con un número de cuotas (`installments`). |
 | `recurring_excluded_dates` | finance | Vencimientos eliminados que no deben volver a crearse. |
 | `meta` | finance | Datos auxiliares: fecha de la última copia y de la importación desde el navegador. Clave `(household_id, key)`. |
-| `households` | auth | Los hogares: id, nombre y cuándo se creó. La migración 8 crea `hogar-inicial`. Su fila es el bloqueo de las escrituras de finanzas de ese hogar (`docs/arquitectura.md`). Las tablas de finanzas de primer nivel (categorías, recurrentes, movimientos y meta) apuntan a su hogar; las demás llegan a él por su padre. |
-| `users` | auth | Las cuentas: el correo (`email`, que se guarda ya normalizado, igual que `email_key`) y su clave (`email_key`, única), nombre, el hash de la contraseña (ASP.NET Core Identity), `security_stamp`, si el correo está confirmado (`email_confirmed`, 0 o 1, obligatorio y sin valor por defecto: 1 para quien entra con una invitación recibida por correo), su hogar y su rol (`titular` o `miembro`). Un hogar por usuario. |
+| `households` | auth | Los hogares: id, nombre, tipo (`kind`: `compartido`, por defecto, o `personal`, el espacio privado de una cuenta, migración 10) y cuándo se creó. La migración 8 crea `hogar-inicial`, que es `compartido`. Su fila es el bloqueo de las escrituras de finanzas de ese hogar (`docs/arquitectura.md`). Las tablas de finanzas de primer nivel (categorías, recurrentes, movimientos y meta) apuntan a su hogar; las demás llegan a él por su padre. |
+| `users` | auth | Las cuentas: el correo (`email`, que se guarda ya normalizado, igual que `email_key`) y su clave (`email_key`, única), nombre, el hash de la contraseña (ASP.NET Core Identity), `security_stamp`, si el correo está confirmado (`email_confirmed`, 0 o 1, obligatorio y sin valor por defecto: 1 para quien entra con una invitación recibida por correo), su hogar compartido y su rol (`titular` o `miembro`), y su hogar personal (`personal_household_id`, migración 10: `NULL` hasta que lo tiene, único y con clave foránea a `households`). |
 | `account_tokens` | auth | Invitaciones y enlaces de recuperación de un solo uso: solo el SHA-256 del token, su propósito (`invitacion` o `recuperacion`), el correo normalizado, el hogar (`NULL` = un hogar nuevo), el rol que dará, quién lo creó (`NULL` si ya no existe), y cuándo caduca y se usó (milisegundos). Índice `(purpose, email_key)`. |
 | `sessions` | auth | Las sesiones: el SHA-256 del token de la cookie, el usuario (se borran con él), su hogar y cuándo caducan (milisegundos). |
 | `schema_migrations` | migraciones | Migraciones de MySQL aplicadas: versión, nombre, cuándo empezó y cuándo terminó (`applied_at` NULL = a medias). |
@@ -64,7 +64,7 @@ La Despensa se retiró el 16 de diciembre de 2026 ([decisiones](decisiones.md)).
 
 ### Propuesta: la migración 009 (pendiente)
 
-Era la 008; la de hogares ocupó ese número, y el historial no aplica una versión menor que la última aplicada.
+Era la 008; la de hogares ocupó ese número, y el historial no aplica una versión menor que la última aplicada. La 009 se deja libre a propósito (la 010 de espacios la salta; el ejecutor admite huecos), pero si la 010 se aplica antes, esta propuesta pasa a ser la 011.
 
 Borrarlas destruye datos, así que no se hace sin la autorización expresa de la persona. Si la da:
 
@@ -99,10 +99,11 @@ Están en `database/mysql/migrations/`, como archivos `.sql` que aplica igual el
 | 6 | `database/mysql/migrations/006-compras.sql` | Crea `purchases` vacía. Conserva movimientos y tickets anteriores. |
 | 7 | `database/mysql/migrations/007-productos.sql` | Añade `purchases.revision` (0 en las compras que ya había) y crea `purchase_lines` y `purchase_adjustments` vacías. Conserva las compras como solo la cabecera. |
 | 8 | `database/mysql/migrations/008-hogares.sql` | Crea `households` con `hogar-inicial`, añade `household_id` a las ocho tablas de finanzas (todas sus filas pasan al hogar inicial, sin cambiar nada más), rehace sus claves primarias, únicas y foráneas con el hogar, y crea `users`, `account_tokens` y `sessions` vacías. No toca las `pantry_*` ni `app_locks`. |
+| 10 | `database/mysql/migrations/010-espacios.sql` | Añade `households.kind` (`compartido` por defecto, con `CHECK`; todos los hogares que había lo son) y `users.personal_household_id` (`NULL`, único, con clave foránea a `households`). Solo esquema: no crea hogares personales ni toca filas. Salta la 009, reservada a la propuesta de la Despensa. |
 
 Reglas:
 - **Una migración publicada no se edita**: los cambios van en una migración nueva. `backend/tests/CuentasClaras.Tests/MySqlMigrationTests.cs` guarda la huella de cada archivo y falla si cambia.
-- Nunca se borran datos: `ALTER TABLE`, tablas nuevas o copias de datos. La única excepción es la propuesta de la 009 (arriba), y solo con la autorización expresa de la persona.
+- Nunca se borran datos: `ALTER TABLE`, tablas nuevas o copias de datos. La única excepción es la propuesta de la Despensa (arriba, la 009 o la 011), y solo con la autorización expresa de la persona.
 
 ### Cómo añadir una
 

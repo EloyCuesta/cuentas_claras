@@ -444,6 +444,9 @@ public sealed class AuthTests
         public Task<string?> GetHouseholdName(string id) => inner.GetHouseholdName(id);
         public Task InsertHousehold(string id, string name, string createdAt) => inner.InsertHousehold(id, name, createdAt);
         public Task InsertUser(AccountUser user, string createdAt) => inner.InsertUser(user, createdAt);
+        public Task<string?> GetPersonalHousehold(string userId) => inner.GetPersonalHousehold(userId);
+        public Task InsertPersonalHousehold(string userId, string householdId, string createdAt) => inner.InsertPersonalHousehold(userId, householdId, createdAt);
+        public Task DeleteHousehold(string id) => inner.DeleteHousehold(id);
         public Task UpdatePassword(string userId, string passwordHash, string newSecurityStamp) => inner.UpdatePassword(userId, passwordHash, newSecurityStamp);
         public Task<IReadOnlyList<AccountUser>> ListMembers(string householdId) => inner.ListMembers(householdId);
         public Task<bool> DeleteUser(string id) => inner.DeleteUser(id);

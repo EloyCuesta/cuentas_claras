@@ -185,6 +185,24 @@ public sealed class AccountAdaptersTests
     }
 
     [Fact, Trait("Categoria", TestDatabase.Category)]
+    public async Task Hogar_personal_se_crea_se_lee_y_se_borra()
+    {
+        var (test, database) = await Open();
+        await using var _ = test;
+        var store = new MySqlAccountStore(database);
+        await store.InsertUser(User("u1", "ana@x.es"), Now);
+        Assert.Null(await store.GetPersonalHousehold("u1"));
+        await store.InsertPersonalHousehold("u1", "p1", Now);
+        Assert.Equal("p1", await store.GetPersonalHousehold("u1"));
+        Assert.Equal([("Personal", "personal")], await test.Query("SELECT name, kind FROM households WHERE id = 'p1'",
+            reader => (reader.GetString(0), reader.GetString(1))));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.InsertPersonalHousehold("u1", "p2", Now));
+        Assert.True(await store.DeleteUser("u1"));
+        await store.DeleteHousehold("p1");
+        Assert.Equal(0L, await test.Scalar("SELECT COUNT(*) FROM households WHERE id = 'p1'"));
+    }
+
+    [Fact, Trait("Categoria", TestDatabase.Category)]
     public async Task Las_invitaciones_pendientes_son_las_libres_y_vigentes_de_ese_hogar_y_solo_su_hogar_las_borra()
     {
         var (test, database) = await Open();

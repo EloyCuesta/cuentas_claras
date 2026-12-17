@@ -45,6 +45,20 @@ public sealed class MySqlAccountStore(MySqlDatabase database) : IAccountStore
     public Task InsertHousehold(string id, string name, string createdAt) =>
         database.Run("INSERT INTO households (id, name, created_at) VALUES (?, ?, ?)", [id, name, createdAt]);
 
+    public async Task<string?> GetPersonalHousehold(string userId) =>
+        (await database.Rows("SELECT personal_household_id FROM users WHERE id = ?", [userId],
+            row => row.IsDBNull(0) ? null : MySqlRead.Text(row, "personal_household_id"))).FirstOrDefault();
+
+    public async Task InsertPersonalHousehold(string userId, string householdId, string createdAt)
+    {
+        if (await GetPersonalHousehold(userId) is not null)
+            throw new InvalidOperationException($"La cuenta {userId} ya tiene un hogar personal.");
+        await database.Run("INSERT INTO households (id, name, kind, created_at) VALUES (?, 'Personal', 'personal', ?)", [householdId, createdAt]);
+        await database.Run("UPDATE users SET personal_household_id = ? WHERE id = ?", [householdId, userId]);
+    }
+
+    public Task DeleteHousehold(string id) => database.Run("DELETE FROM households WHERE id = ?", [id]);
+
     public Task InsertUser(AccountUser user, string createdAt) => database.Run(
         $"INSERT INTO users ({UserColumns}, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [user.Id, user.Email, user.EmailKey, user.Name, user.PasswordHash, user.SecurityStamp, user.EmailConfirmed ? 1 : 0,

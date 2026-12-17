@@ -79,12 +79,12 @@ public sealed class MySqlHostTests
         await using (var api = await Running.Start(await ApiHost.CreateConfigured(new HostSettings(Port: 0), test.Variables(),
             ["--Logging:LogLevel:Default=Critical"], log, Token)))
         {
-            Assert.Equal($"[api] Base de datos MySQL: {test.Settings.Describe()} (esquema 8)", log.ToString().Trim());
+            Assert.Equal($"[api] Base de datos MySQL: {test.Settings.Describe()} (esquema 10)", log.ToString().Trim());
             Assert.DoesNotContain(test.Settings.Password, log.ToString());
             using var health = await api.Client.GetAsync("/api/health", Token);
             Assert.Equal(HttpStatusCode.OK, health.StatusCode);
             Assert.Equal("no-store", health.Headers.CacheControl?.ToString());
-            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":8}}", await health.Content.ReadAsStringAsync(Token));
+            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":10}}", await health.Content.ReadAsStringAsync(Token));
             // Se entra con una cuenta de la base.
             var (opened, _) = await test.Open();
             await using (opened) await TestApi.SeedAccount(opened);
@@ -94,8 +94,8 @@ public sealed class MySqlHostTests
             Assert.Equal(HttpStatusCode.OK, login.StatusCode);
             // La versión se lee en cada petición, no se recuerda la del arranque.
             await MySqlCommands.Execute(await test.Connect(), null,
-                "INSERT INTO schema_migrations (version, name, started_at, applied_at) VALUES (9, 'sintetica', 'x', 'x')", [], Token);
-            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":9}}",
+                "INSERT INTO schema_migrations (version, name, started_at, applied_at) VALUES (11, 'sintetica', 'x', 'x')", [], Token);
+            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":11}}",
                 await (await api.Client.GetAsync("/api/health", Token)).Content.ReadAsStringAsync(Token));
         }
         // Migró y sembró la base, con el historial de Express.
