@@ -312,6 +312,14 @@ Lo contrario también se cuida:
 
 **Un solo titular, y nada de sesiones con la contraseña antigua (revisión de la fase 2).** `npm run invitar -- --hogar-inicial` toma la fila del hogar y no crea otra invitación de titular si ya hay titular o una invitación de titular pendiente. Aceptar una invitación de titular a un hogar que ya existe toma también la fila del hogar y, si entretanto ya tiene titular, responde como una invitación no válida. Recuperar bloquea la cuenta (`FOR UPDATE`) antes de leer nada. El login comprueba la contraseña fuera de la transacción, porque el hash cuesta. Por eso, dentro de ella bloquea la cuenta y compara su `security_stamp` con el que leyó: si un restablecimiento la cambió entretanto, no abre sesión y responde como una contraseña equivocada.
 
+## Del ticket a Productos (17 de diciembre de 2026)
+
+**Añadir los productos después reutiliza PUT /api/compras/:id.** Guardar solo el total sigue siendo válido, y un gasto con ticket sin artículos (o de antes de ellos) dice «Sin productos guardados» y ofrece «Añadir productos». Se lee el ticket otra vez y los artículos se guardan con `updatePurchase`, con el `importId` y la revisión del gasto guardado: el servidor ya lo admitía, así que no cambian .NET, la API ni la base. Nunca toca el importe, la fecha ni la categoría, y no crea otro gasto, así que el presupuesto no cambia. Lo mismo al volver a escanear el mismo ticket y, si otra foto del mismo papel tiene otra huella, eligiendo «Añadir los productos a …» entre los gastos del mismo importe y fecha: antes, el único camino era «Es otra compra distinta», que duplicaba el gasto.
+
+**La misma huella sigue respondiendo 200 `existing`.** El criterio «no duplica» se cumple sin un 409: POST /api/compras con la huella de un gasto ya guardado devuelve ese gasto, como hasta ahora (`ConfirmPurchase.cs`). La revisión sí da 409 cuando otro dispositivo cambió la compra, y la web no pisa su cambio.
+
+**«Gasto guardado» en vez de «Compra registrada», y un aviso que no bloquea.** El aviso tras confirmar distingue el gasto de sus productos («Productos guardados (n)» o «Sin productos guardados» con el paso siguiente), para que guardar solo el total no parezca haber guardado los artículos. Si el ticket que se lee para añadir productos no cuadra con el gasto (tienda, fecha o total), se avisa pero se deja guardar: la persona puede haber corregido el gasto a mano.
+
 ## Pendiente
 
 ### Pendiente antes del registro público

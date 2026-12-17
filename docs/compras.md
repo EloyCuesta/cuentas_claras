@@ -185,3 +185,19 @@ En `42c7175` y `7b8f075`, `shared/finance/prices.ts` calcula el precio por unida
 El integrador verificó todo en Windows con MySQL 8.4 de ensayo y Chrome, y la sesión principal revisó cada tarea. Pasaron `npm run check` (1.469 pruebas en 49 archivos, antes 1.392), `npm run build`, `npm run build:dotnet` sin avisos, `npm run test:dotnet` (2.378, antes 2.323) y `npm run test:e2e` (129 aprobadas, 7 omisiones previstas, ninguna fallida). Las 11 pruebas de Compras pasaron en cada proyecto. El fallo intermitente de «vincula el gasto manual…» en el móvil se corrigió y pasó 5/5 repetido.
 
 **Sin comprobar en PRO-01 a PRO-04:** un móvil físico (solo Pixel 7 emulado), Safari e iOS, el OCR con tickets reales y la base de uso diario `cuentas_claras`. No hay e2e propio del 409 al agrupar: lo cubren las pruebas .NET. El banco de lectura no se repitió porque el lector no cambió.
+
+### 17 de diciembre de 2026 · Fase 3: del ticket a Productos
+
+El diagnóstico (con el OCR real y tickets sintéticos, en escritorio y Pixel 7 emulado) demostró cuatro fallos. Se reprodujeron la confirmación con el mismo aviso con y sin artículos, el gasto con ticket sin artículos que no ofrecía añadirlos, el mismo ticket escaneado otra vez que descartaba las líneas leídas, y otra foto del mismo papel (otra huella) que solo ofrecía «Es otra compra distinta» y duplicaba el gasto. No se reprodujeron la confirmación invisible, el OCR sin líneas, el guardado fallido ni el historial sin líneas.
+
+En `fde30b5` y en la ola de arreglos siguiente, todo en la web y sin cambios en .NET, la API ni la base:
+- **F1**: el aviso distingue «Gasto guardado» de «Productos guardados (n)», o de «Sin productos guardados» con el paso siguiente.
+- **F2**: en Compras, un gasto con ticket sin artículos dice «Sin productos guardados» y ofrece «Añadir productos». Se lee el ticket y se guardan sus artículos con PUT /api/compras/:id, con la revisión del gasto, sin crear otro gasto ni cambiar el presupuesto.
+- **F3**: volver a escanear el mismo ticket sin productos deja «Guardar los productos».
+- **F4**: otra foto del mismo ticket ofrece «Añadir los productos a …», con los campos del gasto desactivados.
+
+Si otra pestaña guarda antes, la segunda recibe el 409, no pisa su cambio y conserva lo escrito. El porqué está en [decisiones](decisiones.md#del-ticket-a-productos-17-de-diciembre-de-2026).
+
+Pasaron `npm run check` (987 pruebas, antes 981), `npm run test:dotnet` (1.493/1.493 sobre `fde30b5`) y `npm run test:e2e` (133 aprobadas y 7 omisiones previstas, antes 111). En `e2e/compras.spec.ts` hay 11 casos nuevos por proyecto, entre ellos los seis obligatorios. Cuatro de esos seis ya pasaban con el código de partida: tras recargar, el mismo ticket dos veces, dos pestañas en «Detalle de la compra» y otro hogar.
+
+**Sin comprobar:** un móvil físico, Safari e iOS, HTTPS, el OCR con tickets o fotos reales, el correo real y la base de uso diario `cuentas_claras`.

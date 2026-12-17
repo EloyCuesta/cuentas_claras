@@ -16,9 +16,9 @@ import { BudgetEditor } from './BudgetsPage.tsx'
 
 /**
  * El presupuesto y el historial leen los mismos movimientos. Lo pendiente se muestra aparte. «Compras | Productos»
- * lleva a los artículos (#productos); cada ticket con detalle dice cuántos artículos tiene.
+ * lleva a los artículos (#productos); cada ticket con detalle dice cuántos artículos tiene, y uno sin ellos ofrece añadirlos.
  */
-export function PurchasesPage({ month, years, onMonthChange, categoryId, onCategoryChange, onScan, onEdit, onDetail, notice }: {
+export function PurchasesPage({ month, years, onMonthChange, categoryId, onCategoryChange, onScan, onEdit, onDetail, onAddProducts, notice }: {
   month: YearMonth
   years: number[]
   onMonthChange: (month: YearMonth) => void
@@ -27,6 +27,7 @@ export function PurchasesPage({ month, years, onMonthChange, categoryId, onCateg
   onScan: () => void
   onEdit: (movement: Movement) => void
   onDetail: (movement: Movement) => void
+  onAddProducts: (movement: Movement) => void
   notice: string
 }) {
   const { data, today } = useFinance()
@@ -74,7 +75,8 @@ export function PurchasesPage({ month, years, onMonthChange, categoryId, onCateg
         <h2 className="section-title">Historial de compras</h2>
       </div>
       {history.length ? <MovementList movements={history} today={today} categories={map}
-        rules={new Map(data.recurring.map(r => [r.id, r]))} onEdit={onEdit} onPay={onEdit} onDetail={onDetail} />
+        rules={new Map(data.recurring.map(r => [r.id, r]))} onEdit={onEdit} onPay={onEdit} onDetail={onDetail}
+        onAddProducts={onAddProducts} />
         : <p className="muted">Sin compras en {name}. Aquí verás los tickets y los gastos pagados a mano.</p>}
     </div>
   )

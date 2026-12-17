@@ -8,6 +8,7 @@ export interface ControlProps {
   required?: true
   'aria-describedby'?: string
   'aria-invalid'?: true
+  disabled?: boolean
 }
 
 interface FieldProps {

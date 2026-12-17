@@ -6,6 +6,7 @@ import type { Movement, RecurringRule } from '#shared/finance/types.ts'
 import { Amount } from '../../../ui/Amount.tsx'
 import { PayButton } from './DueList.tsx'
 import { Icon } from '../../../ui/Icon.tsx'
+import { lacksProducts } from '../purchases.ts'
 
 function statusText(movement: Movement, today: ISODate): { text: string; late: boolean } {
   if (movement.status === 'realizado') {
@@ -28,6 +29,7 @@ function MovementItem({
   onEdit,
   onPay,
   onDetail,
+  onAddProducts,
 }: {
   movement: Movement
   today: ISODate
@@ -36,9 +38,11 @@ function MovementItem({
   onEdit: (movement: Movement) => void
   onPay: (movement: Movement) => void
   onDetail?: (movement: Movement) => void
+  onAddProducts?: (movement: Movement) => void
 }) {
   const pending = movement.status === 'pendiente'
   const detail = onDetail && movement.purchase?.detail ? onDetail : undefined
+  const add = onAddProducts && lacksProducts(movement) ? onAddProducts : undefined
   const status = statusText(movement, today)
   const installment =
     movement.installmentNumber && rule?.installments ? `Cuota ${movement.installmentNumber} de ${rule.installments}` : 'Recurrente'
@@ -55,6 +59,7 @@ function MovementItem({
             <span>{categoryPath(movement.categoryId, categories)}</span>
             {movement.purchase && <span className="move__tag">Ticket de {movement.purchase.storeName}</span>}
             {detail && <span>{articles(movement.purchase!.detail!.lines.length)}</span>}
+            {add && <span>Sin productos guardados</span>}
             {movement.recurringId && (
               <span className="move__tag">
                 <Icon name="repeat" size={14} />
@@ -65,18 +70,24 @@ function MovementItem({
         </span>
         <Amount cents={movement.amountCents} type={movement.type} pending={pending} />
       </button>
-      {(pending || detail) && (
+      {(pending || detail || add) && (
         <div className="move__actions">
           {pending && <PayButton movement={movement} onPay={onPay} />}
           {detail && <button type="button" className="btn btn--small" onClick={() => detail(movement)}
             aria-label={`Ver artículos: ${movement.concept}`}>Ver artículos</button>}
+          {add && <button type="button" className="btn btn--small" onClick={() => add(movement)}
+            aria-label={`Añadir productos: ${movement.concept}`}>Añadir productos</button>}
         </div>
       )}
     </li>
   )
 }
 
-/** Movimientos agrupados por mes (de la fecha de pago o la prevista). Con `onDetail` (Compras), un gasto con artículos dice cuántos tiene y ofrece «Ver artículos». */
+/**
+ * Movimientos agrupados por mes (de la fecha de pago o la prevista). Con `onDetail` (Compras), un gasto con artículos
+ * dice cuántos tiene y ofrece «Ver artículos»; con `onAddProducts`, uno con ticket y sin ellos dice «Sin productos
+ * guardados» y ofrece «Añadir productos».
+ */
 export function MovementList({
   movements,
   today,
@@ -85,6 +96,7 @@ export function MovementList({
   onEdit,
   onPay,
   onDetail,
+  onAddProducts,
 }: {
   movements: Movement[]
   today: ISODate
@@ -93,6 +105,7 @@ export function MovementList({
   onEdit: (movement: Movement) => void
   onPay: (movement: Movement) => void
   onDetail?: (movement: Movement) => void
+  onAddProducts?: (movement: Movement) => void
 }) {
   const groups: { key: string; title: string; items: Movement[] }[] = []
   for (const movement of movements) {
@@ -121,6 +134,7 @@ export function MovementList({
                 onEdit={onEdit}
                 onPay={onPay}
                 onDetail={onDetail}
+                onAddProducts={onAddProducts}
               />
             ))}
           </ul>

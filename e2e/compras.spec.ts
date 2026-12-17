@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from './test.ts'
-import { resetDatabase, signIn } from './auth.ts'
+import { expect, test, type Locator, type Page } from './test.ts'
+import { invite, lastMailLink, resetDatabase, signIn } from './auth.ts'
 import { categories, movement, NOW } from '../shared/testing/factories.ts'
 import { serializeBackup } from '../shared/finance/backup.ts'
 import type { FinanceData, PurchaseLine } from '../shared/finance/types.ts'
@@ -185,7 +185,7 @@ test('un total dudoso exige comprobarlo y sin Supermercado se elige la categorí
   await expect(page.getByText(/PAN BARRA.*15,00/)).toBeVisible()
   await expect(page.getByText('Las imágenes no se guardan.')).toBeVisible()
   await confirm(page)
-  await expect(page.getByText(/Compra registrada/)).toBeVisible()
+  await expect(page.getByText(/Gasto guardado/)).toBeVisible()
   expect((await accounts(page)).movements).toMatchObject([{ amountCents: 5000, categoryId: outside }])
 })
 
@@ -198,7 +198,7 @@ test('guarda los artículos con la compra y los revisa después sin tocar el gas
   await buy.getByRole('button', { name: /PAN BARRA/ }).click()
   await buy.getByLabel('Producto').fill('Pan de barra')
   await confirm(page)
-  await expect(page.getByText(/Compra registrada/)).toBeVisible()
+  await expect(page.getByText(/Gasto guardado/)).toBeVisible()
   const [saved] = (await accounts(page)).movements
   expect(saved.purchase).toMatchObject({ revision: 0, detail: { adjustments: [],
     lines: [{ rawName: 'PAN BARRA', alias: 'Pan de barra', quantity: 1, unit: 'ud', amountCents: 5000 }] } })
@@ -239,7 +239,7 @@ test('sin «Guardar los artículos» solo se guarda la cabecera', async ({ page 
   await scan(page, text)
   await page.getByRole('checkbox', { name: 'Guardar los artículos' }).uncheck()
   await confirm(page)
-  await expect(page.getByText(/Compra registrada/)).toBeVisible()
+  await expect(page.getByText(/Gasto guardado/)).toBeVisible()
   const [saved] = (await accounts(page)).movements
   expect(saved.purchase?.detail).toBeUndefined()
   await expect(page.getByRole('button', { name: /Ver artículos/ })).toHaveCount(0)
@@ -274,7 +274,7 @@ test('Productos: artículos del OCR real, detalle corregido, filtros, precios, c
   await expect(page.getByLabel('Total pagado')).toHaveValue('52,51', { timeout: 60000 })
   await expect(page.getByRole('checkbox', { name: 'Guardar los artículos' })).toBeChecked()
   await confirm(page)
-  await expect(page.getByText(/Compra registrada/)).toBeVisible()
+  await expect(page.getByText(/Gasto guardado/)).toBeVisible()
   const [ticket] = (await accounts(page)).movements
   const lines = ticket.purchase!.detail!.lines
   expect(lines).toEqual(expect.arrayContaining([
@@ -395,4 +395,361 @@ test('restaurar una copia de antes de los artículos avisa y deja Productos vac�
   await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible()
   await expect(page.getByText('Todavía no hay artículos guardados')).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+// Del ticket a Productos (Fase 3): el gasto y sus productos, guardar solo el total y añadirlos después sin duplicar.
+/** Lidl, 28/10/2026, 57,51 €, 16 artículos con el OCR real. */
+const A_IMG = 'fixtures/tickets/ticket-torrelavega-sintetico.png'
+/** Lidl, 21/11/2026, 12,37 €, 9 artículos con el OCR real. */
+const B_IMG = 'fixtures/tickets/ticket-lidl-plus-cupones-sintetico.png'
+type ImageFile = string | { name: string; mimeType: string; buffer: Buffer }
+
+/** Con el escáner abierto: elige la imagen, la lee con el OCR real y espera el diálogo siguiente. */
+async function readImage(page: Page, file: ImageFile, title = 'Confirmar compra') {
+  await page.getByTestId('ticket-input').setInputFiles(file)
+  await page.getByRole('button', { name: 'Leer', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: title })
+  await expect(dialog).toBeVisible({ timeout: 60000 })
+  return dialog
+}
+
+async function scanImage(page: Page, file: ImageFile) {
+  await page.getByRole('button', { name: 'Escanear ticket' }).click()
+  return readImage(page, file)
+}
+
+/** Otra foto del mismo papel: la imagen A vuelta a codificar en JPEG en el navegador (otros bytes, otra huella). */
+async function otherPhoto(page: Page): Promise<ImageFile> {
+  const jpeg = await page.evaluate(async (png) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${png}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    canvas.getContext('2d')!.drawImage(image, 0, 0)
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95))
+    const bytes = new Uint8Array(await blob!.arrayBuffer())
+    let text = ''
+    for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+    return btoa(text)
+  }, (await readFile(A_IMG)).toString('base64'))
+  return { name: 'otra-foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') }
+}
+
+/** El ticket A solo con el total («Guardar los artículos» desmarcada): un gasto con ticket y sin productos. */
+async function saveTotalOnly(page: Page) {
+  const buy = await scanImage(page, A_IMG)
+  await buy.getByRole('checkbox', { name: 'Guardar los artículos' }).uncheck()
+  await confirm(page)
+  await expect(buy).toBeHidden()
+}
+
+/** Las escrituras de Compras (sin la lectura): «PUT /api/compras/<id>», «POST /api/compras»… */
+function purchaseWrites(page: Page): string[] {
+  const writes: string[] = []
+  page.on('request', request => {
+    const { pathname } = new URL(request.url())
+    if (pathname.startsWith('/api/compras') && pathname !== '/api/compras/leer' && request.method() !== 'GET') {
+      writes.push(`${request.method()} ${pathname}`)
+    }
+  })
+  return writes
+}
+
+const budgetRegion = (page: Page) => page.getByRole('region', { name: 'Presupuesto de compras' })
+const ticketRow = (page: Page, store: string) => page.getByRole('listitem').filter({ hasText: `Ticket de ${store}` })
+const productsSaved = (page: Page) => page.getByText('Productos guardados', { exact: true })
+
+test('tras confirmar, el aviso distingue el gasto guardado de los productos guardados y dice el paso siguiente', async ({ page }) => {
+  test.setTimeout(150000)
+  await page.clock.setFixedTime(new Date('2026-11-28T12:00:00+01:00'))
+  await prepare(page, { categories: food(30000), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  const notice = page.getByRole('status').filter({ hasText: 'Gasto guardado' })
+  await saveTotalOnly(page)
+  await expect(notice).toHaveText('Gasto guardado · Sin productos guardados · Lidl · 57,51 €. Para añadirlos, pulsa «Añadir productos» en la compra.')
+  await expect(notice).toBeInViewport()
+  await scanImage(page, B_IMG)
+  await confirm(page)
+  await expect(notice).toHaveText('Gasto guardado · Productos guardados (9) · Lidl · 12,37 €')
+  await expect(notice).toBeInViewport()
+})
+
+test('guardar solo el total y añadir los productos después no duplica el gasto ni cambia el presupuesto', async ({ page }) => {
+  test.setTimeout(150000)
+  await prepare(page, { categories: food(30000), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  await saveTotalOnly(page)
+  await expect(budgetRegion(page)).toContainText('57,51 € de 300,00 €')
+  const [saved] = (await accounts(page)).movements
+  expect(saved.purchase?.detail).toBeUndefined()
+  const row = ticketRow(page, 'Lidl')
+  await expect(row).toContainText('Sin productos guardados')
+  const writes = purchaseWrites(page)
+  await row.getByRole('button', { name: 'Añadir productos: Lidl' }).click()
+  const add = await readImage(page, await otherPhoto(page), 'Añadir productos')
+  await expect(add).toContainText('Lidl · 28/10/2026 · Gasto de 57,51 €')
+  await expect(add).toContainText('Cambiar los artículos no cambia el gasto ni el presupuesto.')
+  await expect(add.getByText(/Este ticket no parece/)).toHaveCount(0)
+  await expect(add.getByRole('list', { name: 'Artículos' }).getByRole('listitem')).toHaveCount(16)
+  await add.getByRole('button', { name: 'Guardar los productos' }).click()
+  await expect(productsSaved(page)).toBeVisible()
+  await expect(add).toBeHidden()
+  expect(writes).toEqual([`PUT /api/compras/${saved.id}`])
+  const movements = (await accounts(page)).movements
+  expect(movements).toHaveLength(1)
+  expect(movements[0]).toMatchObject({ id: saved.id, amountCents: 5751, paidDate: saved.paidDate, categoryId: saved.categoryId,
+    purchase: { importId: saved.purchase!.importId, sourceFingerprint: saved.purchase!.sourceFingerprint, revision: 1 } })
+  expect(movements[0].purchase!.detail!.lines).toHaveLength(16)
+  await expect(budgetRegion(page)).toContainText('57,51 € de 300,00 €')
+  await expect(row).toContainText('16 artículos')
+  await expect(row.getByRole('button', { name: /Añadir productos/ })).toHaveCount(0)
+})
+
+/** Una compra de antes de los artículos: el vínculo con el ticket, sin detalle ni revisión. */
+const { detail: _oldDetail, revision: _oldRevision, ...oldHeader } = mercadona.purchase!
+const oldPurchase = movement({ id: 'antigua', concept: 'Compra en Mercadona', amountCents: 599, paidDate: '2026-10-15', purchase: oldHeader })
+
+test('una compra antigua sin artículos dice «Sin productos guardados»', async ({ page }) => {
+  await prepare(page, { categories: categories(), recurring: [], movements: [
+    oldPurchase, movement({ concept: 'Pan suelto', amountCents: 120, paidDate: '2026-10-14' }),
+  ] })
+  await page.goto('/#compras')
+  const row = ticketRow(page, 'Mercadona')
+  await expect(row).toContainText('Sin productos guardados')
+  await expect(row.getByRole('button', { name: 'Añadir productos: Compra en Mercadona' })).toBeVisible()
+  await expect(row.getByText(/\d+ artículos?$/)).toHaveCount(0)
+  await expect(row.getByRole('button', { name: /Ver artículos/ })).toHaveCount(0)
+  const manual = page.getByRole('listitem').filter({ hasText: 'Pan suelto' })
+  await expect(manual).toBeVisible()
+  await expect(manual).not.toContainText('Sin productos guardados')
+  await expect(manual.getByRole('button', { name: /Añadir productos/ })).toHaveCount(0)
+  expect((await accounts(page)).movements.find(m => m.id === 'antigua')!.purchase!.detail).toBeUndefined()
+})
+
+test('guardar artículos desde dos pestañas: la segunda recibe el aviso de cambio y no pisa', async ({ page }) => {
+  const october = { ...mercadona, paidDate: '2026-10-15' }
+  await prepare(page, { categories: categories(), recurring: [], movements: [october] })
+  const second = await page.context().newPage()
+  await second.clock.setFixedTime(new Date('2026-10-28T12:00:00+01:00'))
+  const dialogs: Locator[] = []
+  for (const [tab, alias] of [[page, 'Leche de la pestaña 1'], [second, 'Leche de la pestaña 2']] as const) {
+    await tab.goto('/#compras')
+    await ticketRow(tab, 'Mercadona').getByRole('button', { name: 'Ver artículos: Compra en Mercadona' }).click()
+    const detail = tab.getByRole('dialog', { name: 'Detalle de la compra' })
+    await detail.getByRole('button', { name: /LECHE SEMIDESNATADA/ }).click()
+    await detail.getByLabel('Producto', { exact: true }).fill(alias)
+    dialogs.push(detail)
+  }
+  await dialogs[0]!.getByRole('button', { name: 'Guardar artículos' }).click()
+  await expect(page.getByText('Artículos guardados')).toBeVisible()
+  const save = dialogs[1]!.getByRole('button', { name: 'Guardar artículos' })
+  await save.click()
+  await expect(dialogs[1]!.getByRole('alert')).toHaveText('Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.')
+  await expect(save).toBeDisabled()
+  const movements = (await accounts(page)).movements
+  expect(movements).toHaveLength(1)
+  expect(movements[0]).toMatchObject({ id: 'mercadona', amountCents: 599, purchase: { revision: 1 } })
+  expect(movements[0].purchase!.detail!.lines[0]).toMatchObject({ rawName: 'LECHE SEMIDESNATADA', alias: 'Leche de la pestaña 1' })
+  await second.close()
+})
+
+test('añadir productos desde dos pestañas: la segunda recibe el aviso de cambio y no pisa', async ({ page }) => {
+  await prepare(page, { categories: categories(), recurring: [], movements: [oldPurchase] })
+  const second = await page.context().newPage()
+  await second.clock.setFixedTime(new Date('2026-10-28T12:00:00+01:00'))
+  const dialogs: Locator[] = []
+  for (const [tab, alias] of [[page, 'Pan de la pestaña 1'], [second, 'Pan de la pestaña 2']] as const) {
+    await tab.goto('/#compras')
+    await ticketRow(tab, 'Mercadona').getByRole('button', { name: 'Añadir productos: Compra en Mercadona' }).click()
+    await tab.getByText('O pega el texto del ticket').click()
+    await tab.getByLabel('Texto del ticket').fill(text)
+    await tab.getByRole('button', { name: 'Leer el texto' }).click()
+    const add = tab.getByRole('dialog', { name: 'Añadir productos' })
+    // El ticket pegado es de otro día y otro total: se avisa, pero no se bloquea.
+    await expect(add.getByText('Este ticket no parece el de este gasto: Mercadona, 50,00 € el 28/10/2026.')).toBeVisible()
+    await add.getByRole('button', { name: /PAN BARRA/ }).click()
+    await add.getByLabel('Producto', { exact: true }).fill(alias)
+    dialogs.push(add)
+  }
+  await dialogs[0]!.getByRole('button', { name: 'Guardar los productos' }).click()
+  await expect(productsSaved(page)).toBeVisible()
+  const save = dialogs[1]!.getByRole('button', { name: 'Guardar los productos' })
+  await save.click()
+  await expect(dialogs[1]!.getByRole('alert')).toHaveText('Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.')
+  await expect(save).toBeDisabled()
+  await expect(dialogs[1]!.getByLabel('Producto', { exact: true })).toHaveValue('Pan de la pestaña 2')
+  const movements = (await accounts(page)).movements
+  expect(movements).toHaveLength(1)
+  expect(movements[0]).toMatchObject({ id: 'antigua', amountCents: 599, paidDate: '2026-10-15',
+    purchase: { revision: 1, detail: { lines: [{ rawName: 'PAN BARRA', alias: 'Pan de la pestaña 1' }] } } })
+  await second.close()
+})
+
+test('volver a escanear el mismo ticket sin productos deja guardarlos sin crear otro gasto', async ({ page }) => {
+  test.setTimeout(150000)
+  await prepare(page, { categories: food(30000), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  await saveTotalOnly(page)
+  const [saved] = (await accounts(page)).movements
+  const writes = purchaseWrites(page)
+  const again = await scanImage(page, A_IMG)
+  await expect(again.getByText('Este ticket ya está apuntado. Lidl, 57,51 € el 28/10/2026.')).toBeVisible()
+  await expect(again.getByText('Sin productos guardados.', { exact: true })).toBeVisible()
+  await expect(again.getByRole('list', { name: 'Artículos' }).getByRole('listitem')).toHaveCount(16)
+  await expect(again.getByRole('button', { name: 'Ver compra' })).toHaveCount(0)
+  await again.getByRole('button', { name: 'Guardar los productos' }).click()
+  await expect(productsSaved(page)).toBeVisible()
+  await expect(again).toBeHidden()
+  expect(writes).toEqual([`PUT /api/compras/${saved.id}`])
+  const movements = (await accounts(page)).movements
+  expect(movements).toHaveLength(1)
+  expect(movements[0]).toMatchObject({ id: saved.id, amountCents: 5751, purchase: { revision: 1 } })
+  expect(movements[0].purchase!.detail!.lines).toHaveLength(16)
+  await expect(budgetRegion(page)).toContainText('57,51 € de 300,00 €')
+  // Con los productos ya guardados, volver a escanearlo solo deja ver la compra.
+  const third = await scanImage(page, A_IMG)
+  await expect(third.getByText(/Este ticket ya está apuntado/)).toBeVisible()
+  await expect(third.getByRole('button', { name: 'Guardar los productos' })).toHaveCount(0)
+  await third.getByRole('button', { name: 'Ver compra' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Compra ya registrada' }))
+    .toHaveText('Compra ya registrada · Productos guardados (16) · Lidl · 57,51 €')
+})
+
+test('volver a escanear el mismo ticket desde dos pestañas: la segunda recibe el aviso de cambio y conserva lo escrito', async ({ page }) => {
+  await prepare(page, { categories: categories(), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  await scan(page, text)
+  await page.getByRole('checkbox', { name: 'Guardar los artículos' }).uncheck()
+  await confirm(page)
+  await expect(page.getByRole('dialog', { name: 'Confirmar compra' })).toBeHidden()
+  const [saved] = (await accounts(page)).movements
+  const second = await page.context().newPage()
+  await second.clock.setFixedTime(new Date('2026-10-28T12:00:00+01:00'))
+  await second.goto('/#compras')
+  const dialogs: Locator[] = []
+  for (const [tab, alias] of [[page, 'Pan de la pestaña 1'], [second, 'Pan de la pestaña 2']] as const) {
+    await scan(tab, text)
+    const again = tab.getByRole('dialog', { name: 'Confirmar compra' })
+    await expect(again.getByText('Sin productos guardados.', { exact: true })).toBeVisible()
+    await again.getByRole('button', { name: /PAN BARRA/ }).click()
+    await again.getByLabel('Producto', { exact: true }).fill(alias)
+    dialogs.push(again)
+  }
+  await dialogs[0]!.getByRole('button', { name: 'Guardar los productos' }).click()
+  await expect(productsSaved(page)).toBeVisible()
+  const save = dialogs[1]!.getByRole('button', { name: 'Guardar los productos' })
+  await save.click()
+  await expect(dialogs[1]!.getByRole('alert')).toHaveText('Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.')
+  await expect(save).toBeDisabled()
+  await expect(dialogs[1]!.getByLabel('Producto', { exact: true })).toHaveValue('Pan de la pestaña 2')
+  await expect(dialogs[1]!.getByRole('button', { name: 'Ver compra' })).toHaveCount(0)
+  const movements = (await accounts(page)).movements
+  expect(movements).toHaveLength(1)
+  expect(movements[0]).toMatchObject({ id: saved.id, amountCents: 5000, purchase: { revision: 1 } })
+  expect(movements[0].purchase!.detail!.lines[0]).toMatchObject({ rawName: 'PAN BARRA', alias: 'Pan de la pestaña 1' })
+  await second.close()
+})
+
+test('otra foto del mismo ticket ofrece añadir los productos al gasto que ya tiene el total', async ({ page }) => {
+  test.setTimeout(150000)
+  await prepare(page, { categories: food(30000), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  await saveTotalOnly(page)
+  const [saved] = (await accounts(page)).movements
+  const writes = purchaseWrites(page)
+  const buy = await scanImage(page, await otherPhoto(page))
+  const choice = buy.getByLabel(/Ya hay gastos/)
+  await expect(choice.getByRole('option', { name: 'Es otra compra distinta' })).toBeAttached()
+  await choice.selectOption({ label: 'Añadir los productos a Lidl · Alimentación › Supermercado' })
+  // El gasto ya existe: su total, tienda, fecha y categoría no se cambian desde aquí.
+  for (const field of [buy.getByLabel('Total pagado'), buy.getByLabel('Tienda'), buy.getByLabel('Fecha de pago'),
+    buy.getByLabel('Categoría', { exact: true })]) await expect(field).toBeDisabled()
+  await buy.getByRole('button', { name: 'Guardar los productos' }).click()
+  await expect(productsSaved(page)).toBeVisible()
+  await expect(buy).toBeHidden()
+  expect(writes).toEqual([`PUT /api/compras/${saved.id}`])
+  const movements = (await accounts(page)).movements
+  expect(movements).toHaveLength(1)
+  expect(movements[0]).toMatchObject({ id: saved.id, amountCents: 5751, purchase: { revision: 1 } })
+  expect(movements[0].purchase!.detail!.lines).toHaveLength(16)
+  await expect(budgetRegion(page)).toContainText('57,51 € de 300,00 €')
+})
+
+test('tras recargar, los artículos están en la compra y en Productos', async ({ page }) => {
+  test.setTimeout(150000)
+  await page.clock.setFixedTime(new Date('2026-11-28T12:00:00+01:00'))
+  await prepare(page, { categories: categories(), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  const buy = await scanImage(page, B_IMG)
+  await confirm(page)
+  await expect(buy).toBeHidden()
+  await page.reload()
+  const row = ticketRow(page, 'Lidl')
+  await expect(row).toContainText('9 artículos')
+  await row.getByRole('button', { name: 'Ver artículos: Lidl' }).click()
+  const detail = page.getByRole('dialog', { name: 'Detalle de la compra' })
+  await expect(detail.getByRole('list', { name: 'Artículos' }).getByRole('listitem')).toHaveCount(9)
+  await expect(detail.getByRole('button', { name: /CAFE CON LECHE/ })).toBeVisible()
+  await detail.getByRole('button', { name: 'Cancelar' }).click()
+  await page.getByRole('navigation', { name: 'Compras o productos' }).getByRole('link', { name: 'Productos' }).click()
+  await expect(page.getByRole('region', { name: 'CAFE CON LECHE', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'CAFE CON LECHE', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Totales de lo filtrado' })).toContainText(/Total de los tickets\s*12,37\s€/)
+})
+
+test('confirmar el mismo ticket dos veces no crea otro gasto', async ({ page }) => {
+  test.setTimeout(150000)
+  await prepare(page, { categories: food(30000), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  const buy = await scanImage(page, A_IMG)
+  await confirm(page)
+  await expect(buy).toBeHidden()
+  const [saved] = (await accounts(page)).movements
+  const again = await scanImage(page, A_IMG)
+  await expect(again.getByText('Este ticket ya está apuntado. Lidl, 57,51 € el 28/10/2026.')).toBeVisible()
+  await expect(again.getByRole('button', { name: 'Confirmar compra' })).toHaveCount(0)
+  await again.getByRole('button', { name: 'Ver compra' }).click()
+  await expect(page.getByText(/Compra ya registrada/)).toBeVisible()
+  expect((await accounts(page)).movements).toEqual([saved])
+  await expect(budgetRegion(page)).toContainText('57,51 € de 300,00 €')
+})
+
+test('otro hogar no ve esos artículos', async ({ page, browser }) => {
+  test.setTimeout(120000)
+  await prepare(page, { categories: categories(), movements: [], recurring: [] })
+  await page.goto('/#compras')
+  await scan(page, text)
+  const buy = page.getByRole('dialog', { name: 'Confirmar compra' })
+  await buy.getByRole('button', { name: /PAN BARRA/ }).click()
+  await buy.getByLabel('Producto', { exact: true }).fill('Pan del hogar A')
+  await confirm(page)
+  await expect(buy).toBeHidden()
+  await page.goto('/#productos')
+  await expect(page.getByRole('region', { name: 'Pan del hogar A', exact: true })).toBeVisible()
+
+  await invite('otro@ejemplo.es')
+  const { token } = await lastMailLink('otro@ejemplo.es', 'invitacion')
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = test.info().project.use
+  const context = await browser.newContext({
+    viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL, locale: 'es-ES', timezoneId: 'Europe/Madrid',
+  })
+  const other = await context.newPage()
+  await other.clock.setFixedTime(new Date('2026-10-28T12:00:00+01:00'))
+  await other.goto(`/#invitacion/${token}`)
+  await other.getByLabel('Nombre', { exact: true }).fill('Otra persona')
+  await other.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-ensayo-b')
+  await other.getByRole('button', { name: 'Crear cuenta' }).click()
+  await expect(other.getByRole('navigation').first()).toBeVisible()
+  await other.goto('/#productos')
+  await expect(other.getByText('Todavía no hay artículos guardados')).toBeVisible()
+  await expect(other.getByText(/Pan del hogar A|PAN BARRA/)).toHaveCount(0)
+  await other.goto('/#compras')
+  await expect(other.getByRole('heading', { name: 'Compras', level: 1 })).toBeVisible()
+  await expect(other.getByText(/Ticket de/)).toHaveCount(0)
+  const response = await other.request.get('/api/data')
+  expect((await response.json()).data.movements).toEqual([])
+  await context.close()
 })

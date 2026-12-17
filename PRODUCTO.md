@@ -18,7 +18,7 @@ Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los 
 1. Apuntar un gasto o un ingreso, y marcar pagado un pendiente (con «Deshacer»).
 2. Ver el mes y el año: lo real frente a lo previsto, por categoría, con presupuestos.
 3. Recurrentes: sus vencimientos aparecen solos, sin duplicarse.
-4. Con sesión, confirmar el total pagado o vincular el ticket a un gasto ya apuntado, sin exigir el detalle de los productos (hecho). Guardar los artículos es opcional y sirve para comparar precios en Productos (hecho).
+4. Con sesión, confirmar el total pagado o vincular el ticket a un gasto ya apuntado, sin exigir el detalle de los productos (hecho). Guardar los artículos es opcional y sirve para comparar precios en Productos (hecho); un gasto con ticket guardado sin ellos dice «Sin productos guardados» y deja añadirlos después sin crear otro gasto (hecho).
 5. Copias: descargar y restaurar las finanzas (JSON) y la copia completa de MySQL.
 
 ## Requisitos observables

@@ -6,6 +6,7 @@ import {
   ProductsPage,
   PurchaseDialog,
   PurchaseDetailDialog,
+  confirmedNotice,
   type PurchaseResult,
   PaymentDialog,
   BudgetsPage,
@@ -17,7 +18,6 @@ import {
   useFinance,
 } from './features/finance/index.ts'
 import { formatDate, parseISODate, todayISO } from '#shared/common/dates.ts'
-import { formatEuros } from '#shared/common/money.ts'
 import { EMPTY_FILTERS, type MovementFilters } from '#shared/finance/filters.ts'
 import type { YearMonth } from '#shared/finance/period.ts'
 import { effectiveDate } from '#shared/finance/summary.ts'
@@ -50,7 +50,7 @@ const navRouteOf = (route: Route): Route =>
 const mobileNavRouteOf = (route: Route): Route => (route === 'presupuestos' ? 'resumen' : navRouteOf(route))
 
 type Editor =
-  | { kind: 'purchase' }
+  | { kind: 'purchase'; target?: Movement }
   | { kind: 'purchase-detail'; movement: Movement }
   | { kind: 'movement'; movement: Movement | null; type: MovementType }
   | { kind: 'payment'; movement: Movement }
@@ -72,15 +72,17 @@ export default function App() {
     return () => window.removeEventListener('hashchange', clear)
   }, [])
   const scan = () => setEditor({ kind: 'purchase' })
-  const confirmed = ({ result, movement }: PurchaseResult) => {
+  // Tras confirmar un ticket o añadir sus productos: Compras en el mes del gasto, con el aviso arriba.
+  const showPurchase = (movement: Movement, message: string) => {
     setEditor(null)
     setMonth(parseISODate(movement.paidDate!)!)
     setPurchaseCategory(movement.categoryId)
-    const message = result === 'created' ? 'Compra registrada' : result === 'linked' ? 'Ticket vinculado sin sumar otra vez' : 'Compra ya registrada'
-    setNotice(`${message} · ${movement.purchase?.storeName} · ${formatEuros(movement.amountCents)}`)
+    setNotice(message)
     navigate('compras')
     window.scrollTo({ top: 0 })
   }
+  const confirmed = ({ result, movement }: PurchaseResult) => showPurchase(movement, confirmedNotice(result, movement))
+  const productsSaved = (movement: Movement) => showPurchase(movement, 'Productos guardados')
   const firstRender = useRef(true)
 
   const years = useMemo(
@@ -144,7 +146,8 @@ export default function App() {
         onMonthChange={value => { setNotice(''); setMonth(value) }}
         onCategoryChange={id => { setNotice(''); setPurchaseCategory(id) }}
         onEdit={movement => { setNotice(''); openEdit(movement) }}
-        onDetail={movement => { setNotice(''); setEditor({ kind: 'purchase-detail', movement }) }} />
+        onDetail={movement => { setNotice(''); setEditor({ kind: 'purchase-detail', movement }) }}
+        onAddProducts={target => { setNotice(''); setEditor({ kind: 'purchase', target }) }} />
       break
     case 'productos':
       page = <ProductsPage />
@@ -238,7 +241,8 @@ export default function App() {
       {editor?.kind === 'movement' && (
         <MovementDialog movement={editor.movement} initialType={editor.type} onScan={scan} onClose={() => setEditor(null)} />
       )}
-      {editor?.kind === 'purchase' && <PurchaseDialog onClose={() => setEditor(null)} onSaved={confirmed} />}
+      {editor?.kind === 'purchase' && <PurchaseDialog target={editor.target} onClose={() => setEditor(null)} onSaved={confirmed}
+        onProductsSaved={productsSaved} />}
       {editor?.kind === 'purchase-detail' && <PurchaseDetailDialog movement={editor.movement} onClose={() => setEditor(null)} />}
       {editor?.kind === 'payment' && <PaymentDialog movement={editor.movement} onClose={() => setEditor(null)} />}
     </div>
