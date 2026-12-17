@@ -15,6 +15,7 @@ import { focusFirstError } from '../../../ui/helpers.ts'
 import { describeStorageError } from '../../../api/storageErrors.ts'
 import { purchaseReader } from '../api.ts'
 import { useFinance } from '../financeContext.ts'
+import { purchaseSpaceNote } from '../spaces.ts'
 import type { PurchaseResult } from '../FinanceRepository.ts'
 import { firstLineErrorId, lacksProducts, purchaseMatches, supermarket, ticketMismatch } from '../purchases.ts'
 import { PurchaseLinesEditor } from './PurchaseLinesEditor.tsx'
@@ -134,7 +135,7 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onProductsSaved, onC
   images: string[]
   restart: () => void
 }) {
-  const { data, today, actions } = useFinance()
+  const { space, data, today, actions } = useFinance()
   const { ticket, importId, sourceFingerprint } = draft
   const [amount, setAmount] = useState(ticket.totalCents === null ? '' : centsToInput(ticket.totalCents))
   const [store, setStore] = useState(ticket.storeName)
@@ -225,6 +226,7 @@ function ConfirmPurchase({ draft, images, restart, onSaved, onProductsSaved, onC
     <Dialog title="Confirmar compra" onClose={() => { if (!saving.current && !products.saving.current) onClose() }}>
       <form className="dialog__form" onSubmit={submit} noValidate>
         <div className="dialog__body">
+          <p className="muted small" data-testid="compra-espacio">{purchaseSpaceNote(space)}</p>
           {existing ? <>
             <p role="status">Este ticket ya está apuntado. {existing.concept}, {formatEuros(existing.amountCents)}
               {' '}el {formatDate(existing.paidDate)}.</p>

@@ -26,6 +26,8 @@ const spaceSwitch = (page: Page): Locator => page.getByRole('radiogroup', { name
 async function openSpace(page: Page, label: 'Personal' | 'Hogar') {
   const radio = spaceSwitch(page).getByRole('radio', { name: label })
   await radio.check()
+  // El shell se vuelve a montar con el espacio nuevo: su marca `data-espacio` lo delata.
+  await expect(page.locator('.shell')).toHaveAttribute('data-espacio', label === 'Personal' ? 'personal' : 'hogar')
   await expect(radio).toBeChecked()
   await expect(page.getByRole('navigation').first()).toBeVisible()
 }
@@ -86,20 +88,20 @@ test('apuntar en personal no aparece en el hogar ni para otra persona', async ({
   await page.goto('/#movimientos')
   await openSpace(page, 'Personal')
   await addExpense(page, 'Regalo personal de A')
-  await expect(page.getByText('Regalo personal de A')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Regalo personal de A').first()).toBeVisible()
 
   // En el Hogar de A no está.
   await openSpace(page, 'Hogar')
   await expect(page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
-  await expect(page.getByText('Regalo personal de A')).toHaveCount(0)
+  await expect(page.getByRole('main').getByText('Regalo personal de A')).toHaveCount(0)
 
   // Bea no lo ve ni en el Hogar ni en su Personal, ni por la API.
   await b.page.goto('/#movimientos')
   await expect(b.page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
-  await expect(b.page.getByText('Regalo personal de A')).toHaveCount(0)
+  await expect(b.page.getByRole('main').getByText('Regalo personal de A')).toHaveCount(0)
   await openSpace(b.page, 'Personal')
   await expect(b.page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
-  await expect(b.page.getByText('Regalo personal de A')).toHaveCount(0)
+  await expect(b.page.getByRole('main').getByText('Regalo personal de A')).toHaveCount(0)
   for (const space of ['hogar', 'personal'] as const) {
     expect((await storedIn(b.page, space)).map((m) => m.concept)).not.toContain('Regalo personal de A')
   }
@@ -132,11 +134,11 @@ test('añadir desde hogar con el campo en personal lo guarda en personal', async
   await addExpense(page, 'Libro para mí', 'Personal')
   await expect(page.getByText('Guardado en Personal.')).toBeVisible()
   // No entra en la pantalla del Hogar, ni en el servidor del Hogar.
-  await expect(page.getByText('Libro para mí')).toHaveCount(0)
+  await expect(page.getByRole('main').getByText('Libro para mí')).toHaveCount(0)
   expect((await storedIn(page, 'hogar')).map((m) => m.concept)).not.toContain('Libro para mí')
 
   await openSpace(page, 'Personal')
-  await expect(page.getByText('Libro para mí')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Libro para mí').first()).toBeVisible()
 })
 
 test('pasar un gasto con ticket de hogar a personal', async ({ page }) => {
@@ -175,7 +177,7 @@ test('pasar un gasto con ticket de hogar a personal', async ({ page }) => {
   await openSpace(page, 'Personal')
   await page.goto('/#compras')
   await expect(page.getByRole('heading', { name: 'Compras', level: 1 })).toBeVisible()
-  await expect(page.getByText('Tienda del Hogar').first()).toBeVisible()
+  await expect(page.getByRole('main').getByText('Tienda del Hogar').first()).toBeVisible()
 })
 
 test('editar el importe y el espacio a la vez guarda los dos cambios', async ({ page }) => {
@@ -229,4 +231,23 @@ test('los avisos de quitar y salir hablan de las cuentas personales', async ({ p
   await leave.getByRole('button', { name: 'Cancelar' }).click()
   await expect(leave).toBeHidden()
   await b.context.close()
+})
+
+test('el escáner solo sale con el espacio abierto y la copia lleva el espacio en el nombre', async ({ page }) => {
+  await page.goto('/#movimientos')
+  await page.getByRole('button', { name: 'Añadir movimiento' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Nuevo movimiento' })
+  const scan = dialog.getByRole('button', { name: 'Escanear ticket' })
+  await expect(scan).toBeVisible()
+  await dialog.getByRole('group', { name: 'Espacio' }).getByRole('radio', { name: 'Personal' }).check()
+  await expect(scan).toHaveCount(0)
+  await dialog.getByRole('group', { name: 'Espacio' }).getByRole('radio', { name: 'Hogar' }).check()
+  await expect(scan).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+
+  await openSpace(page, 'Personal')
+  await page.goto('/#ajustes')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Descargar copia (JSON)' }).click()
+  expect((await download).suggestedFilename()).toBe('cuentas-claras-personal-copia-2026-10-28.json')
 })

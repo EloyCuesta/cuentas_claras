@@ -330,6 +330,8 @@ Lo contrario también se cuida:
 
 **Quitar a alguien o salir borra también su espacio personal.** Opción elegida (la 1): lo personal no se conserva ni se traspasa. Se borran la cuenta, sus sesiones, su hogar personal y todo lo que apuntó en él; lo que apuntó en el Hogar se queda, porque es de la casa. Se descartó conservarlo (quedaría un hogar sin nadie que lo vea, con datos privados de alguien que ya no está). Es todo o nada, en la transacción de quitar o salir: bloquea las filas de `households` del compartido y del personal en orden de id, borra la cuenta (su `personal_household_id` apunta al hogar), después las finanzas del personal (IHouseholdData, que Composition implementa con `EraseHousehold`, porque Auth no conoce Finance) y su fila.
 
+**Límite conocido: restaurar una copia no mira el otro espacio.** Restaurar una copia sustituye los datos del espacio abierto y no comprueba si sus tickets ya están apuntados en el otro espacio de la cuenta, así que un mismo ticket puede acabar en los dos. Confirmar una compra y pasar un movimiento sí lo comprueban. La copia lleva el espacio en el nombre del archivo (`cuentas-claras-personal-copia-…` o `…-hogar-…`) y la confirmación dice qué espacio sustituye.
+
 ## Pendiente
 
 ### Pendiente antes del registro público

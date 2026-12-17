@@ -86,6 +86,7 @@ Tablas `categories`, `movements`, `recurring_rules`, `recurring_excluded_dates` 
 - `backend/tests/CuentasClaras.Tests/ArchitectureTests.cs` exige `RouteAccess.Session` en toda ruta salvo salud y acceso, y que ninguna viva ya bajo /api/despensa.
 
 ## Trampas y decisiones
+- Restaurar una copia no comprueba si sus tickets ya están en el otro espacio de la cuenta (`docs/decisiones.md`, espacios): confirmar una compra y pasar un movimiento sí.
 - GenerateOccurrences lo llama la web al abrirse y al cambiar de día: varias pestañas a la vez no duplican nada.
 - Restaurar e importar insertan sin traducir los choques: uno ahí sale como el 409 genérico, no como «vencimiento duplicado».
 - `movements` tiene dos claves únicas (id, y recurrente + fecha): guardar un movimiento actualiza por id y, si no había, inserta. Con `ON DUPLICATE KEY UPDATE`, un vencimiento repetido sobrescribiría el otro movimiento en vez de dar 409. En `purchases` se inserta sin sobrescribir otras compras.

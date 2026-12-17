@@ -287,7 +287,7 @@ export function MovementDialog({
               />
             </div>}
           </div>
-          {isNew && isExpense && <button type="button" className="link-btn" disabled={busy} onClick={onScan}>
+          {isNew && isExpense && target === space && <button type="button" className="link-btn" disabled={busy} onClick={onScan}>
             Escanear ticket
           </button>}
           <Field id="mov-concept" label="Concepto" error={errors.concept}>

@@ -174,7 +174,7 @@ Cada cuenta tiene dos espacios, que se eligen con «Personal | Hogar», arriba, 
 
 La primera vez se abre el Hogar, y cada dispositivo recuerda el último elegido. *Ajustes* dice de qué espacio son las copias y las categorías de la página: las del espacio abierto.
 
-En el formulario de un gasto o ingreso, «Espacio» empieza en el abierto. Puedes cambiarlo para apuntar algo en el otro sin cambiar de pantalla («Guardado en Personal.»), con las categorías de ese espacio. Al editar uno ya guardado, cambiarlo lo pasa al otro espacio con la categoría que elijas, con su ticket y sus artículos si los tiene. Un vencimiento de un recurrente no se pasa: el recurrente se crea de nuevo en el otro espacio. Un ticket escaneado se guarda en el espacio abierto, y el mismo ticket no entra en tus dos espacios.
+En el formulario de un gasto o ingreso, «Espacio» empieza en el abierto. Puedes cambiarlo para apuntar algo en el otro sin cambiar de pantalla («Guardado en Personal.»), con las categorías de ese espacio. Al editar uno ya guardado, cambiarlo lo pasa al otro espacio con la categoría que elijas, con su ticket y sus artículos si los tiene. Un vencimiento de un recurrente no se pasa: el recurrente se crea de nuevo en el otro espacio. Un ticket escaneado se guarda en el espacio abierto (el diálogo lo dice, y «Escanear ticket» solo sale si «Espacio» es el abierto), las copias de seguridad llevan el espacio en el nombre del archivo y al restaurar se dice qué espacio se sustituye, y el mismo ticket no entra en tus dos espacios.
 
 ## Apuntar un gasto o un ingreso
 

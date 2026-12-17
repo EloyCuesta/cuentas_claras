@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { movement } from '#shared/testing/factories.ts'
 import {
+  backupFileName,
   editedBesidesCategory,
   forgetSpaceFocus,
   moveMovementTo,
+  purchaseSpaceNote,
+  restoreSpaceNote,
   requestSpaceFocus,
   saveAndMove,
   saveMovementIn,
@@ -13,6 +16,15 @@ import {
 } from './spaces.ts'
 
 describe('espacios en el formulario y en los ajustes', () => {
+  it('el_escáner_la_copia_y_la_restauración_dicen_el_espacio', () => {
+    expect(purchaseSpaceNote('personal')).toBe('Se guarda en tu espacio Personal.')
+    expect(purchaseSpaceNote('hogar')).toBe('Se guarda en el espacio Hogar.')
+    expect(backupFileName('personal', '2026-10-28')).toBe('cuentas-claras-personal-copia-2026-10-28.json')
+    expect(backupFileName('hogar', '2026-10-28')).toBe('cuentas-claras-hogar-copia-2026-10-28.json')
+    expect(restoreSpaceNote('personal')).toBe('Sustituirá los datos de tu espacio Personal.')
+    expect(restoreSpaceNote('hogar')).toBe('Sustituirá los datos del espacio Hogar.')
+  })
+
   it('el_aviso_dice_el_espacio_donde_se_guardó', () => {
     expect(savedInNotice('personal')).toBe('Guardado en Personal.')
     expect(savedInNotice('hogar')).toBe('Guardado en Hogar.')

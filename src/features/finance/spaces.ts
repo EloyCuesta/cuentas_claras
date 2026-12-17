@@ -15,6 +15,17 @@ export const settingsSpaceNote = (space: Space): string =>
     ? 'Las copias y las categorías de esta página son de tu espacio Personal.'
     : 'Las copias y las categorías de esta página son del espacio Hogar.'
 
+/** El escáner de tickets guarda siempre en el espacio abierto: la línea del diálogo «Confirmar compra». */
+export const purchaseSpaceNote = (space: Space): string =>
+  space === 'personal' ? 'Se guarda en tu espacio Personal.' : 'Se guarda en el espacio Hogar.'
+
+/** El nombre del archivo de la copia: distingue la de Personal de la de Hogar. */
+export const backupFileName = (space: Space, today: string): string => `cuentas-claras-${space}-copia-${today}.json`
+
+/** Lo que dice la confirmación de «Restaurar copia»: qué espacio se sustituye. */
+export const restoreSpaceNote = (space: Space): string =>
+  space === 'personal' ? 'Sustituirá los datos de tu espacio Personal.' : 'Sustituirá los datos del espacio Hogar.'
+
 export interface SaveInDeps {
   /** El espacio abierto. */
   open: Space

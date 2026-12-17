@@ -14,7 +14,7 @@ public sealed class HouseholdDataEraser(MySqlDatabase database) : IHouseholdData
 {
     public async Task Erase(string householdId)
     {
-        using var scope = HouseholdScope.Enter(householdId);
+        using var scope = HouseholdScope.Enter(householdId, "personal");
         await new MySqlFinanceStore(database).EraseHousehold();
     }
 }
