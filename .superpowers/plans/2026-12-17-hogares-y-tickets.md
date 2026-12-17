@@ -293,6 +293,28 @@ Marco fijo:
   - `guardar artículos desde dos pestañas: la segunda recibe el aviso de cambio y no pisa`;
   - `otro hogar no ve esos artículos`.
 
+### Adenda a la Tarea 11 (aprobada por la persona el 17 dic 2026, tras el diagnóstico de la Tarea 10)
+Rama `ticket-a-productos` desde `main` (415cf49), sin worktree; commits locales, nada de merge ni push. Diagnóstico: `.superpowers/sdd/2026-12-17-hogares-y-tickets/task-10-report.md`.
+
+**Lo demostrado:** (a) el aviso tras confirmar es «Compra registrada · Lidl · X €» con y sin artículos; (b) un gasto con ticket sin artículos no lo dice ni ofrece añadirlos; (c) volver a escanear la misma imagen da «Este ticket ya está apuntado…» y descarta las líneas leídas; (d) otra foto del mismo ticket (otra huella) solo ofrece «Es otra compra distinta» y duplica el gasto. No reproducidos: confirmación invisible, OCR sin líneas, guardado fallido, historial sin líneas.
+
+**Decisiones aprobadas:**
+- Todo el arreglo es en la web: sin cambios en .NET, la API ni la base. Añadir productos usa `PUT /api/compras/:id` con `importId` y `revision` del gasto guardado (ya lo admite el servidor) y nunca toca importe, fecha ni categoría.
+- «Compra registrada» deja de usarse: el aviso pasa a «Gasto guardado». Las aserciones de `e2e/compras.spec.ts` que buscaban `/Compra registrada/` se cambian a `/Gasto guardado/` (no se debilitan).
+- Criterio 6 = «no duplica»: la misma huella sigue respondiendo 200 `existing` (no 409).
+- F4 entra.
+- Si el ticket leído no cuadra con el gasto (tienda, fecha o total), aviso **no bloqueante**: «Este ticket no parece el de este gasto: Lidl, 57,51 € el 28/10/2026.».
+
+**Arreglos** (cada uno empieza por su e2e en rojo en `e2e/compras.spec.ts`, en `app-escritorio` y `app-movil`):
+- **F1 — El aviso distingue gasto y productos.** e2e `tras confirmar, el aviso distingue el gasto guardado de los productos guardados y dice el paso siguiente`. Textos (`created`): con artículos «Gasto guardado · Productos guardados (16) · Lidl · 57,51 €»; sin artículos «Gasto guardado · Sin productos guardados · Lidl · 57,51 €. Para añadirlos, pulsa «Añadir productos» en la compra.». `linked` y `existing` conservan «Ticket vinculado sin sumar otra vez» y «Compra ya registrada», con el mismo sufijo de productos. Archivos: `src/App.tsx` y, si conviene, un ayudante puro en `src/features/finance/purchases.ts` con su test.
+- **F2 — «Añadir productos» en un gasto con ticket sin artículos.** En Compras la fila dice «Sin productos guardados» y tiene el botón «Añadir productos» (nombre accesible «Añadir productos: Lidl»). Abre el escáner para ese gasto: título «Añadir productos», cabecera «Lidl · 28/10/2026 · Gasto de 57,51 €», «Cambiar los artículos no cambia el gasto ni el presupuesto.», botón principal «Guardar los productos», aviso final «Productos guardados»; ante 409, el mensaje del servidor como en «Detalle de la compra». Archivos: `MovementList.tsx`, `PurchasesPage.tsx`, `src/App.tsx`, `PurchaseDialog.tsx`.
+- **F3 — Reescanear el mismo ticket sin productos deja guardarlos.** Tras «Este ticket ya está apuntado. Lidl, 57,51 € el 28/10/2026.» sigue «Sin productos guardados.», los artículos leídos y «Guardar los productos»; aviso «Productos guardados». Si el existente ya tiene artículos, nada cambia («Ver compra»). e2e `volver a escanear el mismo ticket sin productos deja guardarlos sin crear otro gasto`.
+- **F4 — Otra foto del mismo ticket.** `purchaseMatches` propone además los gastos con ticket **sin** `detail` de esa fecha e importe; opción «Añadir los productos a Lidl · Alimentación › Supermercado» (se mantiene «Es otra compra distinta»), que lleva al mismo guardado que F2. e2e `otra foto del mismo ticket ofrece añadir los productos al gasto que ya tiene el total`.
+
+**e2e obligatorios** (además de los de F1–F4): los seis de arriba. Según el diagnóstico hoy fallan `guardar solo el total y añadir los productos después no duplica el gasto ni cambia el presupuesto` y `una compra antigua sin artículos dice «Sin productos guardados»`; los otros cuatro deberían pasar ya.
+
+**Documentación:** `src/features/finance/AGENTS.md` (textos, roles, PurchaseDialog en modo añadir y rama `existing`, MovementList, e2e), `e2e/AGENTS.md`, `docs/decisiones.md` (añadir productos reutiliza el PUT; la huella `existing` sigue en 200), `README.md` (cómo añadir los productos después).
+
 ### Tarea 12: Verificación final y revisión
 - [ ] `npm run check`, `npm run build:dotnet && npm run test:dotnet` y `npm run test:e2e`, completos, con el número de tests frente al de partida.
 - [ ] `verificador-calidad`, de solo lectura, sobre las Tareas 10 y 11 y el recorrido completo en móvil simulado y escritorio.
