@@ -10,11 +10,14 @@ namespace CuentasClaras.Api.Composition;
 
 /// <summary>
 /// Ordena el transporte como server/app.ts de Express: JSON, salud y acceso, y después las rutas de los módulos, cada
-/// una con la sesión que declara (desde que se retiró la Despensa, todas).
+/// una con la sesión que declara (desde que se retiró la Despensa, todas). La sesión se resuelve una vez por petición, y
+/// una ruta con sesión trabaja en el hogar de esa sesión (HouseholdScope): es el único sitio que abre el hogar.
 /// </summary>
 public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSession, CheckHealth health,
-    ApiRouteTable routes, Func<Exception, bool>? isConstraintViolation = null)
+    ApiRouteTable routes, Func<Exception, bool>? isConstraintViolation = null, bool secureCookie = false)
 {
+    private const string SignInFirst = "Inicia sesión para ver esta sección.";
+
     public async Task Handle(HttpContext context)
     {
         context.Response.Headers.CacheControl = "no-store";
@@ -30,26 +33,40 @@ public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSess
             if (path.EndsWith('/')) path = path[..^1];
             var method = HttpMethods.IsHead(request.Method) ? "GET" : request.Method;
             var token = SessionCookie.Read(request.Headers.Cookie.ToString());
+            // Una sola consulta de la sesión por petición, y solo si hace falta.
+            SessionInfo? session = null;
+            var resolved = false;
+            async Task<SessionInfo?> Session()
+            {
+                if (!resolved)
+                {
+                    session = await checkSession.Execute(token);
+                    resolved = true;
+                }
+                return session;
+            }
 
             if (Matches(method, path, "POST", "/api/auth/login"))
             {
-                var code = ReadCode(body);
+                var (email, password) = ReadCredentials(body);
                 var ip = ClientIp.Resolve(context.Connection.RemoteIpAddress, request.Headers["X-Forwarded-For"].ToString());
-                var newToken = login.Execute(code, ip, token);
-                context.Response.Headers.Append("Set-Cookie", SessionCookie.Set(newToken));
-                await ApiResponse.Data(context, new { rol = "admin" });
+                var newToken = await login.Execute(email, password, ip, token);
+                var opened = await checkSession.Execute(newToken)
+                    ?? throw new InvalidOperationException("La sesión recién abierta no aparece en la base de datos.");
+                context.Response.Headers.Append("Set-Cookie", SessionCookie.Set(newToken, secureCookie));
+                await ApiResponse.Data(context, AuthResponses.Me(opened));
                 return;
             }
             if (Matches(method, path, "POST", "/api/auth/logout"))
             {
-                logout.Execute(token);
-                context.Response.Headers.Append("Set-Cookie", SessionCookie.Clear);
+                await logout.Execute(token);
+                context.Response.Headers.Append("Set-Cookie", SessionCookie.Clear(secureCookie));
                 await ApiResponse.Data(context, null);
                 return;
             }
             if (Matches(method, path, "GET", "/api/auth/me"))
             {
-                await ApiResponse.Data(context, new { rol = checkSession.Execute(token) ? "admin" : "invitado" });
+                await ApiResponse.Data(context, AuthResponses.Me(await Session()));
                 return;
             }
             if (Matches(method, path, "GET", "/api/health"))
@@ -61,20 +78,23 @@ public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSess
 
             if (routes.Find(method, path) is { } route)
             {
-                // Las finanzas van detrás de requireAdmin: sin sesión, 401 antes de mirar nada más.
-                if (route.Access == RouteAccess.Session && !checkSession.Execute(token))
-                    throw new AppError("UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.");
+                // Las rutas con sesión: sin ella, 401 antes de mirar nada más.
+                var info = route.Access == RouteAccess.Session
+                    ? await Session() ?? throw new AppError("UNAUTHORIZED", SignInFirst)
+                    : null;
                 var parameters = route.Parameters(path);
                 var query = QueryValues.Parse(pieces.Length > 1 ? pieces[1] : null);
-                await route.Handler(new ApiRequest(context, body?.RootElement ?? default, parameters, query));
+                // El hogar sale siempre de la sesión, nunca de lo que envía el cliente.
+                using (info is not null ? HouseholdScope.Enter(info.HouseholdId) : null)
+                    await route.Handler(new ApiRequest(context, body?.RootElement ?? default, parameters, query, info));
                 return;
             }
 
             var isApi = path.Equals("/api", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
             // Como requireAdmin en Express: lo que no es una ruta pública conocida pide sesión antes de decir que no existe.
-            if (isApi && !checkSession.Execute(token))
-                throw new AppError("UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.");
+            if (isApi && await Session() is null)
+                throw new AppError("UNAUTHORIZED", SignInFirst);
 
             await ApiResponse.Error(context, 404, "NOT_FOUND", $"No existe {request.Method} {originalUrl}.");
         }
@@ -88,16 +108,18 @@ public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSess
         }
     }
 
-    private static string ReadCode(JsonDocument? body)
+    /// <summary>
+    /// <c>{ correo, contrasena }</c>. Lo que no es texto llega a Login vacío, y Login responde «Escribe tu correo y tu
+    /// contraseña.» sin contarlo como intento.
+    /// </summary>
+    private static (string Email, string Password) ReadCredentials(JsonDocument? body)
     {
         if (body is null || body.RootElement.ValueKind != JsonValueKind.Object)
             throw new AppError("VALIDATION", "Falta el cuerpo de la petición en JSON.");
-        if (!body.RootElement.TryGetProperty("codigo", out var value) || value.ValueKind != JsonValueKind.String)
-            throw new AppError("VALIDATION", "Escribe el código de acceso.");
-        var code = value.GetString()!;
-        if (code.Length == 0 || code.Length > Login.MaxCodeLength)
-            throw new AppError("VALIDATION", "Escribe el código de acceso.");
-        return code;
+        return (Text(body.RootElement, "correo"), Text(body.RootElement, "contrasena"));
+
+        static string Text(JsonElement body, string name) =>
+            body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
     }
 
     private static bool Matches(string method, string path, string expectedMethod, string pattern)

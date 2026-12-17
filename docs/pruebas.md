@@ -141,20 +141,27 @@ Las de MySQL crean bases `cuentas_test_*` con `backend/tests/CuentasClaras.Tests
 - Migraciones: base nueva con su historial y las categorías del contrato `http-testing.json`, dos inicializaciones sobre una copia sintética (filas, historial y CHECKSUM TABLE iguales), sin sembrar, dos arranques a la vez, la clave de GET_LOCK de Express, versión más nueva, migración a medias y tablas ajenas. Las huellas de los .sql incrustados son las del test de Express.
 - Unidad de trabajo, con dos conexiones cuando hace falta: todo o nada, confirmación al final, anidadas con savepoint, bloqueo con nombre, bloqueo primero, fila de bloqueo ausente, interbloqueo reintentado una vez y filas bloqueadas en orden de id.
 - Tipos desde C#: la sesión de cada conexión, parámetros (nunca una fecha de .NET), céntimos hasta MAX_CENTS y negativos, milésimas, DATE sin desplazamiento, nulos, claves con mayúsculas/tildes/espacios, índices únicos, restricciones y JSON como texto exacto.
-- Host configurado: la salud responde la versión leída de MySQL en cada petición, el código se valida antes de conectar, y un usuario rechazado o una base inexistente se explican sin la contraseña.
+- Host configurado (`backend/tests/CuentasClaras.Tests/MySqlHostTests.cs`): la salud responde la versión leída de MySQL en cada petición, sin `CUENTAS_DB_USER` arranca sin cuentas y la salud no inventa una versión, y MySQL caído, un usuario rechazado o una base inexistente se explican sin la contraseña.
 
 Las funcionalidades (desde FIN-01) se prueban como se probaban en Express, con `backend/tests/CuentasClaras.Tests/TestApi.cs`: Kestrel en un puerto libre sobre una base `cuentas_test_*` ya migrada, reloj e ids fijos y la cookie como un navegador. Cada módulo tiene sus pruebas HTTP con los mensajes de Express (`FinanceHttpTests.cs` y `TicketReadHttpTests.cs`, con dos conexiones donde importa) y `HttpContractTests.cs` ejecuta los corpus `http-health` y `http-finance` sin tocar sus expectativas (salvo la versión del esquema que devuelve la salud en `http-health.json`, que sube con cada migración nueva: a 6 en COM-02 y a 7 en PRO-01, y los pasos de la Despensa que se quitaron del escenario de importación al retirarla), con una base por escenario, y el inventario de rutas exige que cada paso de esos corpus vaya a una ruta que .NET tiene. Los corpus http-pantry y http-tickets se retiraron con la Despensa. `http-testing.json` no se ejecuta: .NET no tiene la ruta de reinicio.
 
+El aislamiento entre hogares (plan de hogares, Tarea 6) lo prueba `backend/tests/CuentasClaras.Tests/IsolationHttpTests.cs`. Monta dos hogares sintéticos, A y B, con datos en las ocho tablas de Finance, cuentas, una invitación y sesiones, y con ids repetidos a propósito (cat-propia, mov-1, rec-1). Los textos de B llevan «ZETA». Cada ruta del inventario (`ApiHost.HostRoutes` y `ApiHost.ModuleRoutes`) tiene una sonda: la petición de A que apunta a lo de B. Si aparece una ruta sin sonda, la prueba del inventario falla; cerrar sesión tiene su propia prueba. Por cada sonda se comprueba:
+- que ninguna fila de B cambia, con una instantánea SQL antes y después;
+- que la respuesta no contiene nada de B;
+- con un id de B, que la respuesta es exactamente la misma que con un id que no existe.
+También se prueban el ticket con la huella de B (se registra en A sin 409), importar en A vacío, restaurar A, el hogar, quitar a alguien de otro hogar y las sondas tras cerrar sesión.
+
 `playwright.dotnet.config.ts` tiene dos partes, sin reutilizar procesos:
-- Acceso (proyectos acceso-escritorio y acceso-movil): API en 3202 con CUENTAS_DB_USER vacío, para que el host no abra ninguna base, y Vite en 4175 con la página de `e2e/dotnet/`, que monta AuthProvider, LoginDialog y SessionPanel y llama a .NET mediante el proxy del mismo origen. Cuatro recorridos combinan escritorio/móvil y claro/oscuro.
-- La app completa (proyectos app-escritorio y app-movil): API en 3203 sobre la base `cuentas_test_e2e_dotnet`, con las CUENTAS_DB_* del entorno o de .env y el nombre de la base forzado, y la web real construida en la carpeta dist-dotnet y servida por `vite preview` en 4176. Ejecuta todos los `e2e/*.spec.ts` (desde TIC-04) y las pruebas solo de .NET de la carpeta e2e/dotnet/app; los tickets, con el OCR real (el worker Node de TIC-02). Antes de cada prueba, `resetDatabase` vacía la base con SQL directo (`e2e/dotnet/database.ts`), nunca por la API; al terminar, la base se borra. Ya no se simula ninguna ruta en el navegador: el host .NET las tiene todas.
+- Acceso (proyectos acceso-escritorio y acceso-movil): Vite en 4175 con la página de `e2e/dotnet/`, que monta AuthProvider, LoginDialog y SessionPanel y llama mediante el proxy del mismo origen al host de la app (3203), porque entrar necesita la cuenta de ensayo de su base (desde la Tarea 7 de hogares; antes, un host sin base en 3202). Cada recorrido empieza con la base vaciada. Cuatro recorridos combinan escritorio/móvil y claro/oscuro.
+- La app completa (proyectos app-escritorio y app-movil): API en 3203 sobre la base `cuentas_test_e2e_dotnet`, con las CUENTAS_DB_* del entorno o de .env y el nombre de la base forzado, y la web real construida en la carpeta dist-dotnet y servida por `vite preview` en 4176. Ejecuta todos los `e2e/*.spec.ts` (desde TIC-04) y las pruebas solo de .NET de la carpeta e2e/dotnet/app; los tickets, con el OCR real (el worker Node de TIC-02). Antes de cada prueba, `resetDatabase` vacía la base con SQL directo (`e2e/dotnet/database.ts`), nunca por la API: deja el hogar inicial con sus 27 categorías y la cuenta de ensayo, y borra los hogares, cuentas, invitaciones y enlaces que hayan creado las pruebas. Al terminar, la base se borra. Sus correos van a la carpeta test-results/buzon-e2e (CUENTAS_BUZON_DIR), de donde las pruebas leen los enlaces; las invitaciones se crean con la orden `invitar` del host compilado (lo que hace `npm run invitar`, con `--no-build`) contra esa base. Ya no se simula ninguna ruta en el navegador: el host .NET las tiene todas.
+
+La cuenta de las e2e es la de `fixtures/e2e-cuenta.json`: un correo y una contraseña inventados, con su hash ya calculado, que `resetDatabase` deja como titular del hogar inicial. Las otras personas de las pruebas se crean con invitaciones del buzón y se borran en el siguiente `resetDatabase`.
 
 `npm run test:e2e:dotnet` necesita, por tanto, la solución compilada, MySQL y el usuario de pruebas. Es el destino de `npm run test:e2e`, que compila antes la solución.
 
 Para arrancar la API de ensayo después de compilar, en una terminal propia y contra una base de pruebas que exista (el host no la crea):
 
 ```powershell
-$env:CUENTAS_CODIGO = 'codigo-local-de-ensayo'
 $env:CUENTAS_HOST = '127.0.0.1'
 $env:CUENTAS_PORT = '3201'
 $env:CUENTAS_DB_USER = 'cuentas_pruebas'
@@ -181,7 +188,7 @@ Además:
 - **Concurrencia**, con dos conexiones: vencimientos generados a la vez (`[0, 2]`, sin 409), guardar un recurrente mientras se genera, la misma compra confirmada desde dos móviles a la vez (un solo pago) y revisar y agrupar artículos a la vez (pasa uno).
 - **Tipos de MySQL**: céntimos hasta el máximo, milésimas, fechas DATE, JSON como texto exacto, colaciones (mayúsculas, tildes y espacios finales) y nombres de 40 caracteres con tildes.
 - **Finanzas**: la importación de los datos del navegador (una sola vez, sin mezclar y conservando la copia), la regla del día 31, las cuotas que quedan, el formato del CSV, la proyección de recurrentes y las plantillas mensual y anual.
-- **Código de acceso**: arranque sin código, rutas protegidas (401), cookie y caducidad de la sesión, cierre de sesión, sesiones que no sobreviven a un reinicio, y el bloqueo por intentos, por dispositivo y sin poder eludirlo con cabeceras inventadas.
+- **Acceso con cuentas**: arranque sin CUENTAS_CODIGO, rutas protegidas (401), el correo normalizado, la misma respuesta para un correo que no existe, cookie (con `Secure` si se pide) y caducidad de la sesión, cierre de sesión, sesiones en MySQL que sobreviven a un reinicio, y el bloqueo por intentos, por dispositivo y por correo, sin poder eludirlo con cabeceras inventadas. TestApi entra con la cuenta de ensayo de `fixtures/e2e-cuenta.json`, que siembra en el hogar inicial.
 - **Tablas de la Despensa retirada**: las copias e importaciones financieras no tocan las pantry_* que conserva la base (CHECKSUM TABLE).
 - **Tickets**:
   - el OCR de verdad con las imágenes de prueba;
@@ -189,6 +196,8 @@ Además:
   - varias capturas seguidas, otras tiendas y los nombres parecidos;
   - leer sin guardar nada, con sesión, la huella del origen y la validación de las imágenes y las franjas.
 - **En el navegador**:
-  - sin el código solo se ve la pantalla de entrada, sin pedir datos financieros ni ejecutar la migración del navegador, y `#despensa` lleva allí o, con sesión, al Resumen;
-  - entrar con el código, cerrar sesión y sesión caducada;
+  - sin sesión solo se ve la pantalla de entrada, sin pedir datos financieros ni ejecutar la migración del navegador, y `#despensa` lleva allí o, con sesión, al Resumen;
+  - entrar con correo y contraseña, una contraseña mal, cerrar sesión y sesión caducada;
+  - crear la cuenta con una invitación del buzón, una invitación usada o caducada, y recuperar la contraseña con el enlace del buzón;
+  - hogares en dos navegadores: no ven lo del otro, invitar desde Ajustes, quitar a un miembro con la app abierta (vuelve a la entrada en su siguiente acción) y salir del hogar;
   - escanear un ticket desde Compras, confirmar la compra y no poder registrarla dos veces.

@@ -52,3 +52,6 @@ dist-dotnet
 
 # Capturas y medidas de la interfaz (e2e/medidas-interfaz.spec.ts, con CUENTAS_MEDIDAS_DIR)
 .medidas-interfaz
+
+# Correos de la aplicación escritos a archivos (CUENTAS_BUZON_DIR): invitaciones y enlaces con tokens
+.buzon/

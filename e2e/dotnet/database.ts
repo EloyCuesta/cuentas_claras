@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import mysql from 'mysql2/promise'
 import { DEFAULT_CATEGORIES } from '../../shared/finance/categories.ts'
 
@@ -7,6 +8,16 @@ import { DEFAULT_CATEGORIES } from '../../shared/finance/categories.ts'
  * preparan y la vacían desde aquí, con SQL directo y fuera de la API. Nunca toca otra base.
  */
 export const DOTNET_E2E_DATABASE = 'cuentas_test_e2e_dotnet'
+
+/** La cuenta de ensayo de `fixtures/e2e-cuenta.json` (datos inventados): su correo, su contraseña y el hash de Identity. */
+export interface E2eAccount {
+  correo: string
+  contrasena: string
+  hash: string
+}
+
+/** Se lee desde la raíz del repositorio, donde Playwright ejecuta las pruebas. */
+export const E2E_ACCOUNT: E2eAccount = JSON.parse(readFileSync('fixtures/e2e-cuenta.json', 'utf8')) as E2eAccount
 
 interface DatabaseConfig {
   host: string
@@ -64,33 +75,62 @@ const TABLES = [
   'purchase_adjustments', 'purchase_lines', 'purchases', 'movements', 'recurring_excluded_dates', 'recurring_rules', 'categories', 'meta',
 ] as const
 
-/**
- * Lo que hacía POST /api/test/reset de Express: la base como recién creada (las categorías iniciales y nada más), en
- * una transacción con el bloqueo de finanzas. Comprueba antes que la conexión está en la base del ensayo.
- */
-export async function resetDotnetDatabase(): Promise<void> {
-  const settings = config()
-  const connection = await mysql.createConnection({ ...settings, multipleStatements: false })
+/** Una conexión a la base del ensayo, comprobando antes que lo es: nunca otra. */
+async function withE2eDatabase<T>(work: (connection: mysql.Connection) => Promise<T>): Promise<T> {
+  const connection = await mysql.createConnection({ ...config(), multipleStatements: false })
   try {
     const [rows] = await connection.query<mysql.RowDataPacket[]>('SELECT DATABASE() AS name')
-    if (rows[0]?.name !== DOTNET_E2E_DATABASE) throw new Error(`[e2e .NET] La conexión no está en ${DOTNET_E2E_DATABASE}: no se vacía nada.`)
+    if (rows[0]?.name !== DOTNET_E2E_DATABASE) throw new Error(`[e2e .NET] La conexión no está en ${DOTNET_E2E_DATABASE}: no se toca nada.`)
+    return await work(connection)
+  } finally {
+    await connection.end()
+  }
+}
+
+/**
+ * Lo que hacía POST /api/test/reset de Express: la base como recién creada, en una transacción con el bloqueo de
+ * finanzas, que es la fila del hogar inicial. Vacía la base entera a propósito: en el ensayo solo queda el hogar inicial
+ * con sus 27 categorías y la cuenta de ensayo (E2E_ACCOUNT) como su titular, con su contraseña de siempre y sin tocar sus
+ * sesiones. Los hogares, las cuentas, las invitaciones y los enlaces que hayan creado las pruebas se borran.
+ */
+export async function resetDotnetDatabase(): Promise<void> {
+  await withE2eDatabase(async (connection) => {
     await connection.beginTransaction()
     try {
-      await connection.query("SELECT name FROM app_locks WHERE name = 'finance' FOR UPDATE")
+      await connection.query("SELECT id FROM households WHERE id = 'hogar-inicial' FOR UPDATE")
+      // Primero lo de las cuentas que crean las pruebas (sus sesiones se van con ellas), después las finanzas de todos
+      // los hogares y, al final, los hogares que no son el inicial.
+      await connection.query('DELETE FROM account_tokens')
+      await connection.query("DELETE FROM users WHERE id <> 'usuario-e2e'")
       for (const table of TABLES) await connection.query(`DELETE FROM ${table}`)
+      await connection.query("DELETE FROM households WHERE id <> 'hogar-inicial'")
       // DEFAULT_CATEGORIES pone cada principal antes que sus subcategorías (clave foránea parent_id).
       for (const category of DEFAULT_CATEGORIES) {
         await connection.execute(
-          'INSERT INTO categories (id, name, type, parent_id, order_index, budget_cents) VALUES (?, ?, ?, ?, ?, ?)',
+          // Todas las filas son del hogar inicial, el que crea la migración 008.
+          "INSERT INTO categories (household_id, id, name, type, parent_id, order_index, budget_cents) VALUES ('hogar-inicial', ?, ?, ?, ?, ?, ?)",
           [category.id, category.name, category.type, category.parentId, category.order, category.budgetCents],
         )
       }
+      // La cuenta de ensayo, con su hash fijo: si ya está, se le devuelve la contraseña de siempre.
+      await connection.execute(
+        'INSERT INTO users (id, email, email_key, name, password_hash, security_stamp, email_confirmed, household_id, role, created_at) ' +
+          "VALUES ('usuario-e2e', ?, ?, 'Persona de prueba', ?, 'sello-e2e', 1, 'hogar-inicial', 'titular', '2026-12-17T10:00:00.000Z') AS nueva " +
+          'ON DUPLICATE KEY UPDATE password_hash = nueva.password_hash, name = nueva.name, household_id = nueva.household_id, role = nueva.role',
+        [E2E_ACCOUNT.correo, E2E_ACCOUNT.correo, E2E_ACCOUNT.hash],
+      )
+      await connection.query("UPDATE households SET name = 'Mi hogar' WHERE id = 'hogar-inicial'")
       await connection.commit()
     } catch (error) {
       await connection.rollback()
       throw error
     }
-  } finally {
-    await connection.end()
-  }
+  })
+}
+
+/** Hace caducar las invitaciones pendientes de ese correo (como si hubieran pasado sus 7 días). */
+export async function expireInvitations(email: string): Promise<void> {
+  await withE2eDatabase(async (connection) => {
+    await connection.execute("UPDATE account_tokens SET expires_at = 1 WHERE purpose = 'invitacion' AND email_key = ?", [email])
+  })
 }

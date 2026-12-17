@@ -8,6 +8,11 @@
     <PackageReference Include="MySqlConnector" Version="[2.6.2]" />
   </ItemGroup>
   <ItemGroup>
+    <!-- El hash de contraseñas de ASP.NET Core Identity (PasswordHasher, en Microsoft.Extensions.Identity.Core), del
+         framework compartido y sin paquete: solo lo usa Auth (ArchitectureTests). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- El esquema compartido con Express: los mismos archivos y el mismo historial, incrustados tal cual. -->
     <EmbeddedResource Include="../../../database/mysql/schema_migrations.sql" LogicalName="database/mysql/schema_migrations.sql" />
     <EmbeddedResource Include="../../../database/mysql/migrations/*.sql" LogicalName="database/mysql/migrations/%(Filename)%(Extension)" />

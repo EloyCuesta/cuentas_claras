@@ -285,12 +285,50 @@ Lo contrario también se cuida:
 **Retirar la Despensa.** La persona pidió quitar la Despensa compartida por completo. Desde la primera fase de Compras, el recorrido tras comprar es Compras y Productos ([plan de Compras](compras.md)); la Despensa había quedado como vía compartida aparte, y la persona ya no la quiere en la app. Se eligió borrar el módulo Pantry y dejar Tickets en la lectura que usa Compras. Las otras dos opciones se descartaron: pasar la lectura a Finance mezclaba el OCR con las finanzas y rompía la frontera entre módulos, y solo ocultarla dejaba rutas públicas y código huérfano.
 - **Lo que se quitó**: la vista sin código de la Despensa y `#despensa` (sin el código solo queda la pantalla de entrada; un `#despensa` antiguo lleva allí o, con sesión, al Resumen); las rutas /api/despensa/*, que ahora son rutas desconocidas (401 sin sesión, 404 con ella); el módulo Pantry de .NET; guardar un ticket compartido, emparejar sus líneas con productos y lo aprendido; el ritmo, el repaso y la lista; shared/pantry/ y sus corpus. Solo la salud y el acceso siguen siendo públicos.
 - **Lo que se conservó**: la lectura de un ticket (POST /api/compras/leer, con sesión) con la misma respuesta (`suggestions`, `duplicate` y `possibleDuplicate` siguen, vacíos) y la huella del origen, que Compras guarda en `purchases.source_fingerprint` y no puede cambiar. Las pruebas del escáner pasaron a Compras.
-- **Por qué los datos se quedan**: borrarlos no tiene vuelta atrás y la persona no lo ha autorizado. Las siete tablas `pantry_*` y la fila `tickets` de `app_locks` siguen en la base, sin uso, y la copia completa de MySQL las incluye. Borrarlas es la migración 008, [propuesta en base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
+- **Por qué los datos se quedan**: borrarlos no tiene vuelta atrás y la persona no lo ha autorizado. Las siete tablas `pantry_*` y la fila `tickets` de `app_locks` siguen en la base, sin uso, y la copia completa de MySQL las incluye. Borrarlas es la migración 009 (era la 008 hasta que la de hogares ocupó ese número), [propuesta en base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
 - **El coste**: quien usaba la Despensa sin el código ya no puede usar nada de la app.
+
+## De los hogares (17 de diciembre de 2026)
+
+**El bloqueo de finanzas es la fila del hogar, y el almacén falla sin hogar.** Con varios hogares, una sola fila `finance` en `app_locks` haría esperar a todas las casas entre sí. Cada escritura bloquea su fila de `households` (`SELECT … FOR UPDATE`), así que dos hogares avanzan a la vez y el mismo hogar sigue en serie, con `[0, 2]` y sin 409 al generar vencimientos. El hogar viaja en `HouseholdScope` (AsyncLocal) en lugar de en cada puerto, para no cambiar las firmas de todos los casos de uso. A cambio, olvidarse de abrirlo no puede convertirse en leer los datos de todos: MySqlFinanceStore y el bloqueo lanzan «Sin hogar en esta operación.». Solo lo abre el transporte. Hasta que la sesión lleve su hogar, abre siempre `hogar-inicial`. (La Tarea 4 lo sustituyó: desde entonces lo abre con el hogar de la sesión; ver «Cuentas de usuario en vez del código».)
+
+**Cuentas de usuario en vez del código (Tarea 4 del plan de hogares).** Sustituye a «Un código para toda la casa, no usuarios», de arriba. Se entra con correo y contraseña; `CUENTAS_CODIGO` ya no se lee y, si sigue en el entorno, el arranque solo lo avisa. Las sesiones pasan de la memoria a MySQL (`sessions`, por el SHA-256 del token): cerrar sesión, cambiar la contraseña o quitar a alguien cortan el acceso al momento, y reiniciar no echa a nadie. La cookie sigue siendo `cc_sesion` con 64 caracteres hexadecimales, para no cambiar su lector; `Secure` se añade con `CUENTAS_COOKIE_SECURE=1`, porque en casa la app sigue yendo por HTTP. El hogar de cada operación sale de la sesión y lo abre ApiRouter; el cliente nunca lo manda.
+
+**El correo se compara por su clave.** `users.email_key` es el correo sin espacios en los extremos, en NFC y en minúsculas invariantes (AccountEmail, en Domain): «Ana@X.es » encuentra la cuenta «ana@x.es». Se prefirió a `UpperInvariantLookupNormalizer` de Identity porque Application y Domain no pueden usar Identity, y la clave en minúsculas se lee mejor en la base.
+
+**Intentos por IP y por correo, y la misma respuesta para un correo que no existe.** Siguen en memoria, con dos claves por intento y los mismos 5 fallos en 15 minutos: así no se prueba una contraseña desde muchas IP ni muchas cuentas desde una. El precio es que alguien puede bloquear 15 minutos la cuenta de otro fallando con su correo; en una app de casa se acepta. Un correo que no existe responde 401 «El correo o la contraseña no son correctos.», compara un hash para tardar lo mismo y cuenta como intento. El 429 dice «Demasiados intentos fallidos. Vuelve a intentarlo dentro de N min.», sin hablar de código.
+
+**Identity sin UserManager (Tarea 5).** De ASP.NET Core Identity solo se usa el hash de contraseñas (PasswordHasher), desde Infrastructure/Auth. La validación de la contraseña (de 12 a 200 caracteres) es propia de IdentityPasswordHasher: no usa PasswordValidator, que exigiría dígitos, mayúsculas y símbolos. UserManager pide sus propios almacenes y transacciones, que no caben en el UnitOfWork, y Application no puede depender de Identity. Las cuentas, los hogares y los tokens son SQL explícito, como el resto.
+
+**Tokens aleatorios guardados como hash.** Las invitaciones (7 días), las recuperaciones (1 hora) y las sesiones son 32 bytes aleatorios; la base solo guarda su SHA-256. No salen de DataProtection: guardados en MySQL se pueden revocar (pedir otra recuperación invalida la anterior) y garantizar de un solo uso, porque cada operación bloquea el token (`FOR UPDATE`) antes de leer nada más: dos aceptaciones a la vez crean una sola cuenta.
+
+**El hogar, ambiental.** HouseholdScope (AsyncLocal) en vez de un parámetro en cada caso de uso de Finance: lo abre ApiRouter con el hogar de la sesión, y sin él el almacén y el bloqueo fallan cerrados. Las rutas del hogar (miembros e invitaciones) reciben además la sesión entera (`ApiRequest.Session`), porque necesitan saber quién es el titular.
+
+**El correo, a archivos.** IEmailSender escribe cada correo en CUENTAS_BUZON_DIR (por defecto `.buzon/`, fuera de git): no hay SMTP ni nada sale a Internet. Las pruebas leen los enlaces de ahí. Para enviarlos de verdad hará falta un adaptador SMTP (pendiente antes del registro público). `npm run invitar` crea la primera invitación (`--hogar-inicial`: titular del hogar que dejó la migración 8, solo si aún no tiene titular).
+
+**Entre hogares, 404.** Lo que es de otro hogar responde exactamente igual que lo que no existe: quitar a alguien de otro hogar da «Esa persona ya no está en el hogar.», y una invitación de otro hogar, «Esa invitación ya no existe.». Así no se revela qué hay en otras casas. Lo que se prohíbe por el papel (un miembro que intenta invitar o quitar) sí da 403 FORBIDDEN, porque es dentro del propio hogar.
+
+**Recuperar responde siempre igual.** `POST /api/auth/recuperar` da `null` exista o no el correo, y solo escribe correo si existe. Tiene su propio límite (5 peticiones en 15 minutos por dispositivo y por correo, «Demasiadas peticiones…»), aparte de los intentos de entrar. Las invitaciones no comprueban si el correo ya tiene cuenta: lo dice el registro (409), para no delatar a nadie de otro hogar al invitar.
+
+**Un solo titular, y nada de sesiones con la contraseña antigua (revisión de la fase 2).** `npm run invitar -- --hogar-inicial` toma la fila del hogar y no crea otra invitación de titular si ya hay titular o una invitación de titular pendiente. Aceptar una invitación de titular a un hogar que ya existe toma también la fila del hogar y, si entretanto ya tiene titular, responde como una invitación no válida. Recuperar bloquea la cuenta (`FOR UPDATE`) antes de leer nada. El login comprueba la contraseña fuera de la transacción, porque el hash cuesta. Por eso, dentro de ella bloquea la cuenta y compara su `security_stamp` con el que leyó: si un restablecimiento la cambió entretanto, no abre sesión y responde como una contraseña equivocada.
 
 ## Pendiente
 
-**Borrar las tablas de la Despensa retirada** (la migración 008), si la persona lo autoriza, después de una copia comprobada: la propuesta está en [base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
+### Pendiente antes del registro público
+
+Hoy la app es de una casa: solo se entra con invitación, los correos se quedan en el buzón y va por HTTP en la red de casa. Antes de abrir el registro a cualquiera falta decidir y hacer:
+- **Borrar una cuenta o un hogar**: qué se borra (la cuenta, sus sesiones y tokens; con el hogar, también sus finanzas y compras), una copia previa que la persona pueda descargar, y qué pasa con los miembros cuando el titular borra el hogar.
+- **Transferir la titularidad** a otro miembro: hoy el titular no puede salir del hogar.
+- **Verificar el correo** con el registro abierto (hoy lo confirma la invitación) y **cambiar el correo** de una cuenta.
+- **Enviar los correos de verdad**: un adaptador SMTP de IEmailSender, con SPF y DKIM en el dominio para que no acaben en spam.
+- **HTTPS** y `CUENTAS_COOKIE_SECURE=1`.
+- **Alojamiento y copias**: dónde vive el servidor y cómo se hacen y prueban las copias de MySQL.
+- **Límites contra el abuso del registro**: cuántas cuentas, hogares e invitaciones por dispositivo y por correo, más allá de los de entrar y recuperar.
+- **Textos de privacidad**: qué se guarda, para qué y cómo borrarlo.
+
+### Otros pendientes
+
+**Borrar las tablas de la Despensa retirada** (la migración 009), si la persona lo autoriza, después de una copia comprobada: la propuesta está en [base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).
 
 
 **Retirar la migración de los datos del navegador** (IndexedDB → la base de datos del servidor), en un PR aparte, cuando se confirme que ningún navegador (el móvil, por ejemplo) tiene datos antiguos sin pasar. Se ganaría:

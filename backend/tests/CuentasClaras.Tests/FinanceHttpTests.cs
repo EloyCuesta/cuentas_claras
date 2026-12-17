@@ -23,14 +23,14 @@ public sealed class FinanceHttpTests
 
     private static async Task Movement(TestDatabase database, string id, string categoryId, string type = "gasto") =>
         await database.Execute(
-            "INSERT INTO movements (id, concept, amount_cents, type, category_id, status, paid_date, due_date, notes, recurring_id, occurrence_date, installment_number, created_at, updated_at) " +
-            "VALUES (?, ?, 1234, ?, ?, 'realizado', '2026-10-01', NULL, '', NULL, NULL, NULL, 'antes', 'antes')",
+            "INSERT INTO movements (household_id, id, concept, amount_cents, type, category_id, status, paid_date, due_date, notes, recurring_id, occurrence_date, installment_number, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', ?, ?, 1234, ?, ?, 'realizado', '2026-10-01', NULL, '', NULL, NULL, NULL, 'antes', 'antes')",
             id, $"Concepto {id}", type, categoryId);
 
     private static async Task Rule(TestDatabase database, string id, string categoryId) =>
         await database.Execute(
-            "INSERT INTO recurring_rules (id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at) " +
-            "VALUES (?, 'Cuota', 5000, 'gasto', ?, 'mensual', '2026-01-31', NULL, NULL, '', 'antes', 'antes')", id, categoryId);
+            "INSERT INTO recurring_rules (household_id, id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', ?, 'Cuota', 5000, 'gasto', ?, 'mensual', '2026-01-31', NULL, NULL, '', 'antes', 'antes')", id, categoryId);
 
     private static async Task<(TestDatabase Database, TestApi Api)> Start()
     {
@@ -56,7 +56,7 @@ public sealed class FinanceHttpTests
         Assert.True(JsonElement.DeepEquals(
             JsonSerializer.SerializeToElement(new { id = "g-vivienda-luz", name = "Luz", type = "gasto", parentId = "g-vivienda", order = 1, budgetCents = (long?)null }), luz),
             luz.ToString());
-        await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
+        await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Inicia sesión para ver esta sección.", guest: true);
     }
 
     [Fact]
@@ -188,6 +188,8 @@ public sealed class FinanceHttpTests
     [Fact]
     public async Task Un_fallo_a_mitad_de_la_sustitucion_no_deja_nada_cambiado()
     {
+        // Sin pasar por el router: el hogar lo abre la prueba.
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var database = await TestDatabase.Create();
         var (opened, _) = await database.Open(Clock);
         await Movement(database, "mov-luz", "g-vivienda-luz");
@@ -290,7 +292,7 @@ public sealed class FinanceHttpTests
             "El campo «value» debe ser un texto de 100 caracteres como máximo.");
         await api.Fails("PUT", "/api/meta/lastBackupAt", new { value = 42 }, 400, "VALIDATION",
             "El campo «value» debe ser un texto de 100 caracteres como máximo.");
-        await api.Fails("GET", "/api/meta/lastBackupAt", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
+        await api.Fails("GET", "/api/meta/lastBackupAt", null, 401, "UNAUTHORIZED", "Inicia sesión para ver esta sección.", guest: true);
     }
 
     [Fact]
@@ -301,7 +303,7 @@ public sealed class FinanceHttpTests
         await using var __ = api;
         await api.Fails("GET", "/api/meta/%E0%A4%A", null, 500, "INTERNAL", "Error interno del servidor. Revisa la consola donde se ejecuta npm run dev.");
         await api.Fails("DELETE", "/api/categories/%C3", null, 500, "INTERNAL", "Error interno del servidor. Revisa la consola donde se ejecuta npm run dev.");
-        await api.Fails("GET", "/api/meta/%E0%A4%A", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
+        await api.Fails("GET", "/api/meta/%E0%A4%A", null, 401, "UNAUTHORIZED", "Inicia sesión para ver esta sección.", guest: true);
     }
 
     /// <summary>Falla al borrar, después de reasignar: la transacción tiene que deshacer la reasignación.</summary>

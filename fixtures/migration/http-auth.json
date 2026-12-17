@@ -1,6 +1,6 @@
 {
   "format": "cuentas-claras-http-v1",
-  "provenance": "Datos inventados para BASE-01; respuestas de Express/SQLite de la rama hexagonal, sin datos personales.",
+  "provenance": "Datos inventados: el contrato de acceso con cuentas de usuario (plan de hogares, Tarea 4), que sustituye al del código de BASE-01. Cada escenario empieza con la cuenta de ensayo de fixtures/e2e-cuenta.json, titular del hogar inicial «Mi hogar».",
   "scenarios": [
     {
       "name": "entrar, consultar sesión y cerrar conserva cookie y acceso",
@@ -9,8 +9,7 @@
         "today": "2026-11-01",
         "login": false,
         "testMode": false,
-        "ids": [],
-        "accessCode": "codigo-de-prueba"
+        "ids": []
       },
       "steps": [
         {
@@ -47,7 +46,7 @@
               "ok": false,
               "error": {
                 "code": "UNAUTHORIZED",
-                "message": "Hace falta el código de acceso para ver esta sección."
+                "message": "Inicia sesión para ver esta sección."
               }
             },
             "headers": {
@@ -70,7 +69,7 @@
               "ok": false,
               "error": {
                 "code": "UNAUTHORIZED",
-                "message": "Hace falta el código de acceso para ver esta sección."
+                "message": "Inicia sesión para ver esta sección."
               }
             },
             "headers": {
@@ -82,12 +81,13 @@
           }
         },
         {
-          "name": "validar código vacío",
+          "name": "validar correo y contraseña vacíos",
           "request": {
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": ""
+              "correo": "",
+              "contrasena": ""
             }
           },
           "expected": {
@@ -96,7 +96,7 @@
               "ok": false,
               "error": {
                 "code": "VALIDATION",
-                "message": "Escribe el código de acceso."
+                "message": "Escribe tu correo y tu contraseña."
               }
             },
             "headers": {
@@ -108,12 +108,13 @@
           }
         },
         {
-          "name": "iniciar sesión",
+          "name": "iniciar sesión con mayúsculas y espacios en el correo",
           "request": {
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "codigo-de-prueba"
+              "correo": "  Prueba@Ejemplo.TEST ",
+              "contrasena": "contraseña-de-prueba"
             }
           },
           "expected": {
@@ -121,7 +122,15 @@
             "body": {
               "ok": true,
               "data": {
-                "rol": "admin"
+                "rol": "miembro",
+                "usuario": {
+                  "nombre": "Persona de prueba",
+                  "correo": "prueba@ejemplo.test"
+                },
+                "hogar": {
+                  "nombre": "Mi hogar",
+                  "esTitular": true
+                }
               }
             },
             "headers": {
@@ -133,7 +142,7 @@
           }
         },
         {
-          "name": "consultar como administrador",
+          "name": "consultar como miembro",
           "request": {
             "method": "GET",
             "path": "/api/auth/me"
@@ -143,7 +152,15 @@
             "body": {
               "ok": true,
               "data": {
-                "rol": "admin"
+                "rol": "miembro",
+                "usuario": {
+                  "nombre": "Persona de prueba",
+                  "correo": "prueba@ejemplo.test"
+                },
+                "hogar": {
+                  "nombre": "Mi hogar",
+                  "esTitular": true
+                }
               }
             },
             "headers": {
@@ -248,8 +265,7 @@
         "today": "2026-11-01",
         "login": false,
         "testMode": false,
-        "ids": [],
-        "accessCode": "codigo-de-prueba"
+        "ids": []
       },
       "steps": [
         {
@@ -258,7 +274,8 @@
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "codigo-de-prueba"
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-de-prueba"
             }
           },
           "expected": {
@@ -266,7 +283,15 @@
             "body": {
               "ok": true,
               "data": {
-                "rol": "admin"
+                "rol": "miembro",
+                "usuario": {
+                  "nombre": "Persona de prueba",
+                  "correo": "prueba@ejemplo.test"
+                },
+                "hogar": {
+                  "nombre": "Mi hogar",
+                  "esTitular": true
+                }
               }
             },
             "headers": {
@@ -289,7 +314,15 @@
             "body": {
               "ok": true,
               "data": {
-                "rol": "admin"
+                "rol": "miembro",
+                "usuario": {
+                  "nombre": "Persona de prueba",
+                  "correo": "prueba@ejemplo.test"
+                },
+                "hogar": {
+                  "nombre": "Mi hogar",
+                  "esTitular": true
+                }
               }
             },
             "headers": {
@@ -335,7 +368,7 @@
               "ok": false,
               "error": {
                 "code": "UNAUTHORIZED",
-                "message": "Hace falta el código de acceso para ver esta sección."
+                "message": "Inicia sesión para ver esta sección."
               }
             },
             "headers": {
@@ -355,8 +388,7 @@
         "today": "2026-11-01",
         "login": false,
         "testMode": false,
-        "ids": [],
-        "accessCode": "codigo-de-prueba"
+        "ids": []
       },
       "steps": [
         {
@@ -365,7 +397,8 @@
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "incorrecto"
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-equivocada"
             }
           },
           "expected": {
@@ -374,7 +407,7 @@
               "ok": false,
               "error": {
                 "code": "UNAUTHORIZED",
-                "message": "El código no es correcto."
+                "message": "El correo o la contraseña no son correctos."
               }
             },
             "headers": {
@@ -391,7 +424,8 @@
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "incorrecto"
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-equivocada"
             }
           },
           "expected": {
@@ -400,7 +434,7 @@
               "ok": false,
               "error": {
                 "code": "UNAUTHORIZED",
-                "message": "El código no es correcto."
+                "message": "El correo o la contraseña no son correctos."
               }
             },
             "headers": {
@@ -417,7 +451,8 @@
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "incorrecto"
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-equivocada"
             }
           },
           "expected": {
@@ -426,7 +461,7 @@
               "ok": false,
               "error": {
                 "code": "UNAUTHORIZED",
-                "message": "El código no es correcto."
+                "message": "El correo o la contraseña no son correctos."
               }
             },
             "headers": {
@@ -443,7 +478,8 @@
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "incorrecto"
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-equivocada"
             }
           },
           "expected": {
@@ -452,7 +488,7 @@
               "ok": false,
               "error": {
                 "code": "UNAUTHORIZED",
-                "message": "El código no es correcto."
+                "message": "El correo o la contraseña no son correctos."
               }
             },
             "headers": {
@@ -469,7 +505,8 @@
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "incorrecto"
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-equivocada"
             }
           },
           "expected": {
@@ -478,7 +515,7 @@
               "ok": false,
               "error": {
                 "code": "UNAUTHORIZED",
-                "message": "El código no es correcto."
+                "message": "El correo o la contraseña no son correctos."
               }
             },
             "headers": {
@@ -490,12 +527,13 @@
           }
         },
         {
-          "name": "el código correcto tampoco entra bloqueado",
+          "name": "la contraseña correcta tampoco entra bloqueada",
           "request": {
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "codigo-de-prueba"
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-de-prueba"
             }
           },
           "expected": {
@@ -504,7 +542,7 @@
               "ok": false,
               "error": {
                 "code": "TOO_MANY_ATTEMPTS",
-                "message": "Demasiados intentos con un código incorrecto. Vuelve a intentarlo dentro de 15 min."
+                "message": "Demasiados intentos fallidos. Vuelve a intentarlo dentro de 15 min."
               }
             },
             "headers": {
@@ -522,7 +560,8 @@
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "codigo-de-prueba"
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-de-prueba"
             }
           },
           "expected": {
@@ -531,7 +570,7 @@
               "ok": false,
               "error": {
                 "code": "TOO_MANY_ATTEMPTS",
-                "message": "Demasiados intentos con un código incorrecto. Vuelve a intentarlo dentro de 1 min."
+                "message": "Demasiados intentos fallidos. Vuelve a intentarlo dentro de 1 min."
               }
             },
             "headers": {
@@ -549,7 +588,8 @@
             "method": "POST",
             "path": "/api/auth/login",
             "body": {
-              "codigo": "codigo-de-prueba"
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-de-prueba"
             }
           },
           "expected": {
@@ -557,13 +597,87 @@
             "body": {
               "ok": true,
               "data": {
-                "rol": "admin"
+                "rol": "miembro",
+                "usuario": {
+                  "nombre": "Persona de prueba",
+                  "correo": "prueba@ejemplo.test"
+                },
+                "hogar": {
+                  "nombre": "Mi hogar",
+                  "esTitular": true
+                }
               }
             },
             "headers": {
               "cache-control": "no-store",
               "content-type": "application/json; charset=utf-8",
               "set-cookie": "cc_sesion=<token>; HttpOnly; SameSite=Strict; Path=/api; Max-Age=43200",
+              "retry-after": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "un correo que no existe responde igual que una contraseña equivocada",
+      "setup": {
+        "now": "2026-11-01T08:00:00.000Z",
+        "today": "2026-11-01",
+        "login": false,
+        "testMode": false,
+        "ids": []
+      },
+      "steps": [
+        {
+          "name": "correo que no existe",
+          "request": {
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": {
+              "correo": "nadie@ejemplo.test",
+              "contrasena": "contraseña-de-prueba"
+            }
+          },
+          "expected": {
+            "status": 401,
+            "body": {
+              "ok": false,
+              "error": {
+                "code": "UNAUTHORIZED",
+                "message": "El correo o la contraseña no son correctos."
+              }
+            },
+            "headers": {
+              "cache-control": "no-store",
+              "content-type": "application/json; charset=utf-8",
+              "set-cookie": null,
+              "retry-after": null
+            }
+          }
+        },
+        {
+          "name": "contraseña equivocada",
+          "request": {
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": {
+              "correo": "prueba@ejemplo.test",
+              "contrasena": "contraseña-equivocada"
+            }
+          },
+          "expected": {
+            "status": 401,
+            "body": {
+              "ok": false,
+              "error": {
+                "code": "UNAUTHORIZED",
+                "message": "El correo o la contraseña no son correctos."
+              }
+            },
+            "headers": {
+              "cache-control": "no-store",
+              "content-type": "application/json; charset=utf-8",
+              "set-cookie": null,
               "retry-after": null
             }
           }

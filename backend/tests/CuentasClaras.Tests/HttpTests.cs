@@ -14,17 +14,20 @@ using Microsoft.AspNetCore.Builder;
 
 namespace CuentasClaras.Tests;
 
-/// <summary>Contratos sobre Kestrel real, puertos libres y datos sintéticos: nunca abre una base de datos.</summary>
+/// <summary>
+/// Contratos sobre Kestrel real, puertos libres y datos sintéticos. Sin base de datos, salvo las de la categoría MySql: entrar
+/// necesita las cuentas y las sesiones, que viven en MySQL (bases cuentas_test_*).
+/// </summary>
 public sealed class HttpTests
 {
-    private const string Code = "codigo-de-prueba";
     private const string InvalidJson = "El cuerpo de la petición no es JSON válido.";
     private const string TooLarge = "Los datos enviados son demasiado grandes.";
     private const string MissingBody = "Falta el cuerpo de la petición en JSON.";
-    private const string MissingCode = "Escribe el código de acceso.";
+    private const string MissingCredentials = "Escribe tu correo y tu contraseña.";
+    private const string SignInFirst = "Inicia sesión para ver esta sección.";
 
-    [Fact]
-    public async Task Reproduce_los_tres_escenarios_y_22_peticiones_del_corpus_auth_sin_regenerar_expectativas()
+    [Fact, Trait("Categoria", TestDatabase.Category)]
+    public async Task Reproduce_los_cuatro_escenarios_y_24_peticiones_del_corpus_auth_sin_regenerar_expectativas()
     {
         using var fixture = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "http-auth.json"), TestContext.Current.CancellationToken));
@@ -35,7 +38,10 @@ public sealed class HttpTests
             var setup = scenario.GetProperty("setup");
             var clock = new HttpClock(DateTimeOffset.Parse(setup.GetProperty("now").GetString()!,
                 CultureInfo.InvariantCulture).ToUnixTimeMilliseconds());
-            await using var api = await RunningApi.Start(clock: clock);
+            await using var database = await TestDatabase.Create();
+            var (opened, _) = await database.Open(clock);
+            await TestApi.SeedAccount(opened);
+            await using var api = await TestApi.Start(opened, clock, login: false);
             string? cookie = null;
             foreach (var step in scenario.GetProperty("steps").EnumerateArray())
             {
@@ -64,7 +70,8 @@ public sealed class HttpTests
                 count++;
             }
         }
-        Assert.Equal(22, count);
+        Assert.Equal(4, fixture.RootElement.GetProperty("scenarios").GetArrayLength());
+        Assert.Equal(24, count);
     }
 
     [Theory]
@@ -79,22 +86,27 @@ public sealed class HttpTests
         await AssertError(response, 400, "VALIDATION", InvalidJson);
     }
 
-    [Theory]
-    [InlineData("{}", MissingCode)]
+    [Theory, Trait("Categoria", TestDatabase.Category)]
+    [InlineData("{}", MissingCredentials)]
     // Como readBody de Express: un array es JSON válido, pero no el objeto que se espera.
     [InlineData("[]", MissingBody)]
-    [InlineData("{\"codigo\":42}", MissingCode)]
-    [InlineData("{\"codigo\":\"\"}", MissingCode)]
-    public async Task Cuerpo_sin_codigo_valido_no_cuenta_como_intento(string body, string message)
+    [InlineData("{\"correo\":42,\"contrasena\":\"contraseña-de-prueba\"}", MissingCredentials)]
+    [InlineData("{\"correo\":\"prueba@ejemplo.test\",\"contrasena\":\"\"}", MissingCredentials)]
+    [InlineData("{\"correo\":\"   \",\"contrasena\":\"contraseña-de-prueba\"}", MissingCredentials)]
+    // El contrato del código ya no vale: pide el correo y la contraseña.
+    [InlineData("{\"codigo\":\"codigo-de-prueba\"}", MissingCredentials)]
+    public async Task Cuerpo_sin_correo_y_contraseña_validos_no_cuenta_como_intento(string body, string message)
     {
-        await using var api = await RunningApi.Start();
+        await using var database = await TestDatabase.Create();
+        var (opened, _) = await database.Open();
+        await using var api = await TestApi.Start(opened, login: false);
         for (var i = 0; i < 6; i++)
         {
             using var invalid = await api.Client.PostAsync("/api/auth/login", JsonContent(body), TestContext.Current.CancellationToken);
             await AssertError(invalid, 400, "VALIDATION", message);
         }
-        using var login = await api.Login();
-        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        await TestApi.SeedAccount(opened);
+        await api.SignInAs(TestApi.Email, TestApi.Password);
     }
 
     [Theory]
@@ -115,8 +127,9 @@ public sealed class HttpTests
     }
 
     [Fact]
-    public async Task Finanzas_protegidas_y_reset_inexistente_incluso_con_sesion()
+    public async Task Una_ruta_financiera_sin_sesion_da_401_Inicia_sesion()
     {
+        // Sin base de datos: sin cookie, el router responde 401 sin consultar nada.
         await using var api = await RunningApi.Start();
         var routes = new[] { "GET /api/data", "PUT /api/data", "POST /api/import", "PUT /api/movements/m1",
             "DELETE /api/movements/m1", "PUT /api/categories/c1", "DELETE /api/categories/c1",
@@ -127,68 +140,164 @@ public sealed class HttpTests
             var parts = route.Split(' ');
             using var message = new HttpRequestMessage(new HttpMethod(parts[0]), parts[1]);
             using var response = await api.Client.SendAsync(message, TestContext.Current.CancellationToken);
-            await AssertError(response, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.");
+            await AssertError(response, 401, "UNAUTHORIZED", SignInFirst);
         }
-        using var login = await api.Login();
-        api.Client.DefaultRequestHeaders.Add("Cookie", Header(login, "set-cookie")!.Split(';')[0]);
+    }
+
+    [Fact, Trait("Categoria", TestDatabase.Category)]
+    public async Task Con_sesion_no_hay_ruta_de_reinicio_y_una_ruta_desconocida_da_404()
+    {
+        await using var database = await TestDatabase.Create();
+        var (opened, _) = await database.Open();
+        await using var api = await TestApi.Start(opened);
+        api.Client.DefaultRequestHeaders.Add("Cookie", api.Cookie);
         using var reset = await api.Client.PostAsync("/api/test/reset", null, TestContext.Current.CancellationToken);
         await AssertError(reset, 404, "NOT_FOUND", "No existe POST /api/test/reset.");
         using var unknown = await api.Client.GetAsync("/api/no-existe?origen=ensayo", TestContext.Current.CancellationToken);
         await AssertError(unknown, 404, "NOT_FOUND", "No existe GET /api/no-existe?origen=ensayo.");
     }
 
-    [Fact]
+    [Fact, Trait("Categoria", TestDatabase.Category)]
     public async Task Las_rutas_de_la_despensa_ya_no_existen()
     {
-        // Sin base de datos: una ruta desconocida pide sesión y no llega a MySQL, así que no puede dar 500.
-        await using var api = await RunningApi.Start();
+        // Sin sesión, una ruta desconocida pide sesión antes de decir que no existe.
+        await using var database = await TestDatabase.Create();
+        var (opened, _) = await database.Open();
+        await using var api = await TestApi.Start(opened);
         using var products = await api.Client.GetAsync("/api/despensa/productos", TestContext.Current.CancellationToken);
-        await AssertError(products, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.");
+        await AssertError(products, 401, "UNAUTHORIZED", SignInFirst);
         using var read = await api.Client.PostAsync("/api/despensa/tickets/leer",
             JsonContent(JsonSerializer.Serialize(new { texto = "LIDL" })), TestContext.Current.CancellationToken);
-        await AssertError(read, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.");
-        using var login = await api.Login();
-        api.Client.DefaultRequestHeaders.Add("Cookie", Header(login, "set-cookie")!.Split(';')[0]);
+        await AssertError(read, 401, "UNAUTHORIZED", SignInFirst);
+        api.Client.DefaultRequestHeaders.Add("Cookie", api.Cookie);
         using var known = await api.Client.GetAsync("/api/despensa/productos", TestContext.Current.CancellationToken);
         await AssertError(known, 404, "NOT_FOUND", "No existe GET /api/despensa/productos.");
     }
 
-    [Fact]
-    public async Task Login_renueva_la_sesion_y_reiniciar_la_pierde()
+    [Fact, Trait("Categoria", TestDatabase.Category)]
+    public async Task Login_renueva_la_sesion_y_reiniciar_no_la_pierde()
     {
+        await using var database = await TestDatabase.Create();
+        var (opened, _) = await database.Open();
         string latestCookie;
-        await using (var api = await RunningApi.Start())
+        await using (var api = await TestApi.Start(opened))
         {
-            using var first = await api.Login();
-            var firstCookie = Header(first, "set-cookie")!.Split(';')[0];
-            api.Client.DefaultRequestHeaders.Add("Cookie", firstCookie);
-            using var second = await api.Login();
-            latestCookie = Header(second, "set-cookie")!.Split(';')[0];
+            var firstCookie = api.Cookie!;
+            // Entrar con la cookie anterior la sustituye.
+            using var again = await api.Send("POST", "/api/auth/login",
+                JsonSerializer.Serialize(new { correo = TestApi.Email, contrasena = TestApi.Password }));
+            Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+            latestCookie = Header(again, "set-cookie")!.Split(';')[0];
             Assert.NotEqual(firstCookie, latestCookie);
-            using var oldSession = await api.Client.GetAsync("/api/auth/me", TestContext.Current.CancellationToken);
-            Assert.Contains("\"rol\":\"invitado\"", await oldSession.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            api.Cookie = firstCookie;
+            Assert.Equal("invitado", (await api.Data("GET", "/api/auth/me")).GetProperty("rol").GetString());
         }
-        await using var restarted = await RunningApi.Start();
-        restarted.Client.DefaultRequestHeaders.Add("Cookie", latestCookie);
-        using var lostSession = await restarted.Client.GetAsync("/api/auth/me", TestContext.Current.CancellationToken);
-        Assert.Contains("\"rol\":\"invitado\"", await lostSession.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        // Las sesiones viven en MySQL: otro host sobre la misma base sigue viendo la última.
+        await using var restarted = await TestApi.Start(opened, login: false);
+        restarted.Cookie = latestCookie;
+        Assert.Equal("miembro", (await restarted.Data("GET", "/api/auth/me")).GetProperty("rol").GetString());
+    }
+
+    [Fact, Trait("Categoria", TestDatabase.Category)]
+    public async Task Me_devuelve_usuario_y_hogar()
+    {
+        await using var database = await TestDatabase.Create();
+        var (opened, _) = await database.Open();
+        await using var api = await TestApi.Start(opened);
+        var me = await api.Data("GET", "/api/auth/me");
+        var expected = JsonSerializer.SerializeToElement(new
+        {
+            rol = "miembro", usuario = new { nombre = TestApi.Name, correo = TestApi.Email }, hogar = new { nombre = "Mi hogar", esTitular = true },
+        });
+        Assert.True(JsonElement.DeepEquals(expected, me), me.ToString());
+        // Un miembro que no es titular.
+        await TestApi.SeedAccount(opened, "ana@ejemplo.test", id: "usuario-ana", role: "miembro", name: "Ana");
+        await api.SignInAs("ana@ejemplo.test", TestApi.Password);
+        var member = await api.Data("GET", "/api/auth/me");
+        Assert.Equal("Ana", member.GetProperty("usuario").GetProperty("nombre").GetString());
+        Assert.False(member.GetProperty("hogar").GetProperty("esTitular").GetBoolean());
+        // HEAD conserva las cabeceras sin cuerpo.
+        using var head = await api.Send("HEAD", "/api/auth/me");
+        Assert.Equal(200, (int)head.StatusCode);
+    }
+
+    [Fact, Trait("Categoria", TestDatabase.Category)]
+    public async Task Tras_logout_la_cookie_vieja_da_401()
+    {
+        await using var database = await TestDatabase.Create();
+        var (opened, _) = await database.Open();
+        await using var api = await TestApi.Start(opened);
+        var old = api.Cookie;
+        await api.Data("GET", "/api/data");
+        await api.Data("POST", "/api/auth/logout");
+        // Quien guardó la cookie la sigue enviando: la sesión ya no existe en la base.
+        api.Cookie = old;
+        await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", SignInFirst);
+        Assert.Equal("invitado", (await api.Data("GET", "/api/auth/me")).GetProperty("rol").GetString());
+        Assert.Equal(0L, await database.Scalar("SELECT COUNT(*) FROM sessions"));
+    }
+
+    [Fact, Trait("Categoria", TestDatabase.Category)]
+    public async Task La_cookie_lleva_Secure_solo_con_CUENTAS_COOKIE_SECURE()
+    {
+        Assert.False(HostSettings.FromEnvironment(_ => null).CookieSecure);
+        Assert.False(HostSettings.FromEnvironment(name => name == "CUENTAS_COOKIE_SECURE" ? "0" : null).CookieSecure);
+        Assert.True(HostSettings.FromEnvironment(name => name == "CUENTAS_COOKIE_SECURE" ? "1" : null).CookieSecure);
+        Assert.Equal("CUENTAS_COOKIE_SECURE solo puede ser 1 (la cookie solo viaja por HTTPS) o 0.",
+            Assert.Throws<ArgumentException>(() => HostSettings.FromEnvironment(name => name == "CUENTAS_COOKIE_SECURE" ? "true" : null)).Message);
+
+        await using var database = await TestDatabase.Create();
+        var (opened, _) = await database.Open();
+        await TestApi.SeedAccount(opened);
+        foreach (var secure in new[] { false, true })
+        {
+            await using var api = await TestApi.Start(opened, login: false, settings: new HostSettings(Port: 0, CookieSecure: secure));
+            using var login = await api.Send("POST", "/api/auth/login",
+                JsonSerializer.Serialize(new { correo = TestApi.Email, contrasena = TestApi.Password }));
+            var suffix = secure ? "; Secure" : "";
+            Assert.Matches($"^cc_sesion=[0-9a-f]{{64}}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=43200{suffix}$", Header(login, "set-cookie")!);
+            api.Cookie = Header(login, "set-cookie")!.Split(';')[0];
+            using var logout = await api.Send("POST", "/api/auth/logout");
+            Assert.Equal($"cc_sesion=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0{suffix}", Header(logout, "set-cookie"));
+        }
     }
 
     [Fact]
+    public void La_configuracion_lee_el_buzon_y_la_url_publica()
+    {
+        var defaults = HostSettings.FromEnvironment(_ => null);
+        Assert.Equal(".buzon", defaults.MailDir);
+        Assert.Equal("http://localhost:5173", defaults.PublicUrl);
+        var custom = HostSettings.FromEnvironment(name => name switch
+        {
+            "CUENTAS_BUZON_DIR" => "D:/correo", "CUENTAS_URL_PUBLICA" => "https://casa.ejemplo.test/", _ => null,
+        });
+        Assert.Equal("D:/correo", custom.MailDir);
+        Assert.Equal("https://casa.ejemplo.test", custom.PublicUrl);
+        foreach (var url in new[] { "casa.ejemplo.test", "ftp://casa.ejemplo.test", "/relativa" })
+            Assert.Equal("CUENTAS_URL_PUBLICA debe ser una dirección completa que empiece por http:// o https://.",
+                Assert.Throws<ArgumentException>(() => HostSettings.FromEnvironment(name => name == "CUENTAS_URL_PUBLICA" ? url : null)).Message);
+    }
+
+    [Fact, Trait("Categoria", TestDatabase.Category)]
     public async Task Proxy_local_no_permite_esquivar_el_bloqueo_inventando_saltos_anteriores()
     {
-        await using var api = await RunningApi.Start();
+        await using var database = await TestDatabase.Create();
+        var (opened, _) = await database.Open();
+        await TestApi.SeedAccount(opened);
+        await using var api = await TestApi.Start(opened, login: false);
+        // Cinco correos distintos: el bloqueo que se prueba es el de la IP, no el de la cuenta.
         for (var i = 0; i < 5; i++)
         {
-            using var request = LoginRequest("incorrecto", $"203.0.113.{i + 1}, 192.0.2.10");
+            using var request = LoginRequest($"nadie{i}@ejemplo.test", "contraseña-equivocada", $"203.0.113.{i + 1}, 192.0.2.10");
             using var response = await api.Client.SendAsync(request, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
-        using var blockedRequest = LoginRequest(Code, "198.51.100.7, 192.0.2.10");
+        using var blockedRequest = LoginRequest(TestApi.Email, TestApi.Password, "198.51.100.7, 192.0.2.10");
         using var blocked = await api.Client.SendAsync(blockedRequest, TestContext.Current.CancellationToken);
         Assert.Equal(429, (int)blocked.StatusCode);
         Assert.Equal("900", Header(blocked, "retry-after"));
-        using var otherRequest = LoginRequest(Code, "192.0.2.11");
+        using var otherRequest = LoginRequest(TestApi.Email, TestApi.Password, "192.0.2.11");
         using var other = await api.Client.SendAsync(otherRequest, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, other.StatusCode);
     }
@@ -223,9 +332,8 @@ public sealed class HttpTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData("abc")]
-    [InlineData("     ")]
-    public async Task Proceso_real_rechaza_codigo_invalido_antes_de_escuchar(string? code)
+    [InlineData("codigo-que-ya-no-se-usa")]
+    public async Task Arranca_sin_CUENTAS_CODIGO(string? code)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -233,34 +341,49 @@ public sealed class HttpTests
             RedirectStandardError = true, RedirectStandardOutput = true,
         };
         start.ArgumentList.Add(typeof(CuentasClaras.Api.Program).Assembly.Location);
-        start.Environment.Remove("CUENTAS_CODIGO");
+        // Sin CUENTAS_DB_*: el host no abre ninguna base (con las heredadas abriría la suya, por defecto cuentas_claras).
+        foreach (var name in new[] { "CUENTAS_CODIGO", "CUENTAS_DB_HOST", "CUENTAS_DB_PORT", "CUENTAS_DB_USER", "CUENTAS_DB_PASSWORD", "CUENTAS_DB_NAME" })
+            start.Environment.Remove(name);
         if (code is not null) start.Environment["CUENTAS_CODIGO"] = code;
         start.Environment["CUENTAS_HOST"] = "127.0.0.1";
         start.Environment["CUENTAS_PORT"] = "0";
         using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-        var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var output = new StringBuilder();
+        var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        process.OutputDataReceived += (_, line) =>
+        {
+            if (line.Data is null) return;
+            lock (output) output.AppendLine(line.Data);
+            if (line.Data.Contains("Now listening", StringComparison.Ordinal)) listening.TrySetResult();
+        };
+        process.BeginOutputReadLine();
+        var errors = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(15));
-            await process.WaitForExitAsync(timeout.Token);
-            Assert.Equal(1, process.ExitCode);
-            // En Windows el error sale en la página de códigos de la consola (850, 437…), no en UTF-8: se busca un texto ASCII.
-            Assert.Contains("CUENTAS_CODIGO", await error);
-            Assert.DoesNotContain("Now listening", await output);
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            await listening.Task.WaitAsync(timeout.Token);
+            string text;
+            lock (output) text = output.ToString();
+            // El aviso es ASCII: en Windows la consola no escribe en UTF-8.
+            const string warning = "[api] CUENTAS_CODIGO ya no se usa: el acceso es con cuentas de usuario.";
+            if (code is null) Assert.DoesNotContain(warning, text);
+            else Assert.Contains(warning, text);
+            Assert.DoesNotContain(code ?? "codigo-que-ya-no-se-usa", text);
         }
         finally
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(CancellationToken.None);
         }
+        Assert.DoesNotContain("CUENTAS_CODIGO", await errors);
     }
 
-    private static HttpRequestMessage LoginRequest(string code, string forwarded)
+    private static HttpRequestMessage LoginRequest(string email, string password, string forwarded)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent(JsonSerializer.Serialize(new { codigo = code })),
+            Content = JsonContent(JsonSerializer.Serialize(new { correo = email, contrasena = password })),
         };
         request.Headers.Add("X-Forwarded-For", forwarded);
         return request;
@@ -324,7 +447,7 @@ public sealed class HttpTests
 
         public static async Task<RunningApi> Start(IClock? clock = null, IStorageHealth? storage = null)
         {
-            var app = ApiHost.Create(new HostSettings(Code, Port: 0), clock, storage,
+            var app = ApiHost.Create(new HostSettings(Port: 0), clock, storage,
                 ["--Logging:LogLevel:Default=Critical"]);
             try
             {
@@ -341,9 +464,6 @@ public sealed class HttpTests
                 throw;
             }
         }
-
-        public Task<HttpResponseMessage> Login() => Client.PostAsync("/api/auth/login",
-            JsonContent(JsonSerializer.Serialize(new { codigo = Code })), TestContext.Current.CancellationToken);
 
         public async ValueTask DisposeAsync()
         {

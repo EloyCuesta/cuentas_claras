@@ -37,8 +37,8 @@ public sealed class ArchitectureTests
     }
 
     private static readonly Assembly[] Assemblies = [
-        typeof(AccessCode).Assembly, typeof(Login).Assembly,
-        typeof(InMemorySessionStore).Assembly, typeof(ApiHost).Assembly,
+        typeof(AccessPolicy).Assembly, typeof(Login).Assembly,
+        typeof(InMemoryAttemptStore).Assembly, typeof(ApiHost).Assembly,
     ];
     private static readonly Dictionary<string, string[]> References = new()
     {
@@ -63,8 +63,9 @@ public sealed class ArchitectureTests
                 .Select(item => Path.GetFileNameWithoutExtension(item.Attribute("Include")!.Value)
                     .Replace("CuentasClaras.", "")).Order().ToArray();
             Assert.Equal(allowed!.Order(), actual);
-            if (layer is "Domain" or "Application")
-                Assert.Empty(xml.Descendants("FrameworkReference"));
+            // Identity llega del framework compartido de ASP.NET Core, sin paquete, y solo a Infrastructure (para Auth).
+            var frameworks = xml.Descendants("FrameworkReference").Select(item => item.Attribute("Include")!.Value).ToArray();
+            Assert.Equal(layer == "Infrastructure" ? ["Microsoft.AspNetCore.App"] : [], frameworks);
             // El único paquete de ejecución es el proveedor MySQL autorizado en DATA-01, con versión exacta y solo en Infrastructure.
             var packages = xml.Descendants("PackageReference")
                 .Select(item => $"{item.Attribute("Include")!.Value} {item.Attribute("Version")?.Value}").ToArray();
@@ -78,6 +79,20 @@ public sealed class ArchitectureTests
         var users = Assemblies.Where(assembly => assembly.GetReferencedAssemblies().Any(reference => reference.Name == "MySqlConnector"))
             .Select(assembly => assembly.GetName().Name);
         Assert.Equal(["CuentasClaras.Infrastructure"], users);
+    }
+
+    [Fact]
+    public void Identity_solo_lo_usa_Infrastructure_Auth()
+    {
+        const string identity = "Microsoft.Extensions.Identity.Core";
+        var users = Assemblies.Where(assembly => assembly.GetReferencedAssemblies().Any(reference => reference.Name == identity))
+            .Select(assembly => assembly.GetName().Name);
+        Assert.Equal(["CuentasClaras.Infrastructure"], users);
+        var types = Assemblies.SelectMany(assembly => assembly.GetTypes())
+            .Where(type => CompiledDependencies.Of(type).Any(target => target.Assembly.GetName().Name == identity))
+            .Select(type => type.FullName!).ToArray();
+        Assert.Contains(typeof(IdentityPasswordHasher).FullName!, types);
+        Assert.All(types, name => Assert.StartsWith("CuentasClaras.Infrastructure.Auth.", name));
     }
 
     [Fact]
@@ -155,6 +170,10 @@ public sealed class ArchitectureTests
     [InlineData("CuentasClaras.Application.Tickets.TicketReadRequest", "CuentasClaras.Domain.Tickets.TicketText", true)]
     [InlineData("CuentasClaras.Application.Tickets.TicketReadRequest", "CuentasClaras.Domain.Finance.Category", false)]
     [InlineData("CuentasClaras.Api.Tickets.Routes", "CuentasClaras.Domain.Tickets.TicketText", false)]
+    [InlineData("CuentasClaras.Infrastructure.Auth.IdentityPasswordHasher", "Microsoft.AspNetCore.Identity.PasswordHasher`1", true)]
+    [InlineData("CuentasClaras.Infrastructure.Finance.Store", "Microsoft.AspNetCore.Identity.PasswordHasher`1", false)]
+    [InlineData("CuentasClaras.Api.Composition.ApiHost", "Microsoft.AspNetCore.Identity.PasswordHasher`1", false)]
+    [InlineData("CuentasClaras.Application.Auth.Login", "Microsoft.AspNetCore.Identity.IPasswordHasher`1", false)]
     public void La_politica_detecta_infracciones_aunque_el_modulo_aun_no_este_portado(
         string source, string target, bool allowed) => Assert.Equal(allowed, Violation(source, target) is null);
 
@@ -178,8 +197,8 @@ public sealed class ArchitectureTests
     public void El_lector_encuentra_dependencias_que_no_aparecen_en_las_firmas_publicas()
     {
         var dependencies = CompiledDependencies.Of(typeof(DependencyProbe));
-        Assert.Contains(typeof(InMemorySessionStore), dependencies);
-        Assert.Contains(typeof(AccessCode), dependencies);
+        Assert.Contains(typeof(InMemoryAttemptStore), dependencies);
+        Assert.Contains(typeof(AccountEmail), dependencies);
         Assert.Contains(typeof(Login), dependencies);
     }
 
@@ -190,6 +209,9 @@ public sealed class ArchitectureTests
         var layer = origin[1];
         if (target.StartsWith("MySqlConnector.", StringComparison.Ordinal) && layer != "Infrastructure")
             return "solo Infrastructure usa el driver MySQL";
+        if (target.StartsWith("Microsoft.AspNetCore.Identity.", StringComparison.Ordinal) &&
+            !source.StartsWith("CuentasClaras.Infrastructure.Auth.", StringComparison.Ordinal))
+            return "Identity solo en Infrastructure/Auth";
         if (layer is "Domain" or "Application")
         {
             if (target.StartsWith("System.IO.", StringComparison.Ordinal) ||
@@ -226,8 +248,8 @@ public sealed class ArchitectureTests
     {
         private static object Probe()
         {
-            var store = new InMemorySessionStore();
-            store.Delete(AccessCode.Validate("ensayo"));
+            var store = new InMemoryAttemptStore();
+            store.Delete(AccountEmail.Key("ensayo"));
             return new Dictionary<string, Login[]>();
         }
     }

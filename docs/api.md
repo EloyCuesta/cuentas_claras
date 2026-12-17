@@ -17,20 +17,22 @@ Todas las respuestas de la API, también los errores 400/413 del lector JSON, ll
 | --- | --- | --- |
 | `VALIDATION` | 400 | Datos no válidos, cuerpo que no es JSON, o una imagen de ticket que no se puede leer |
 | `VALIDATION` | 413 | Cuerpo descomprimido de más de 30 MiB en `/api/compras/leer`, o de más de 20 MiB en las demás rutas |
-| `UNAUTHORIZED` | 401 | Cualquier ruta sin sesión salvo la salud y el acceso (también la lectura de tickets y las rutas que no existen), o código incorrecto |
-| `NOT_FOUND` | 404 | Ruta o dato que no existe |
+| `UNAUTHORIZED` | 401 | Cualquier ruta sin sesión salvo la salud y el acceso (también la lectura de tickets y las rutas que no existen), o correo o contraseña incorrectos |
+| `FORBIDDEN` | 403 | Lo que solo puede hacer el titular del hogar (invitar, quitar a alguien, cancelar una invitación) |
+| `NOT_FOUND` | 404 | Ruta o dato que no existe (también lo de otro hogar) |
 | `CONFLICT` | 409 | Vencimiento duplicado, categoría en uso o que cambia de tipo, importación con datos ya existentes, un ticket ya confirmado con otros datos o una coincidencia sin resolver al confirmar una compra, un gasto con ticket que ya no se puede vincular o cambiar así, y revisar o agrupar los artículos de una compra que ha cambiado en otro dispositivo (su revisión). También cualquier restricción de la base de datos que salte («Los datos no encajan con los que ya están guardados…») |
-| `TOO_MANY_ATTEMPTS` | 429 | Demasiados códigos incorrectos desde este dispositivo (con `Retry-After`) |
+| `TOO_MANY_ATTEMPTS` | 429 | Demasiados intentos fallidos al entrar, o demasiadas peticiones de recuperación (con `Retry-After`) |
 | `INTERNAL` | 500 | Error inesperado; el detalle sale en la consola del servidor |
 
 Los casos de uso lanzan `AppError(código, mensaje)` (`backend/src/CuentasClaras.Application/Common/AppError.cs`) y ApiResponse lo convierte en la respuesta.
 
 ## Acceso
 
-- **Públicas** (cualquiera de casa, sin código): salud y acceso.
-- **Con sesión** se accede a las finanzas y a la lectura de tickets de Compras (`RouteAccess.Session`). El lector JSON puede responder 400 o 413 antes de comprobar la sesión. Después, cualquier ruta privada o desconocida de `/api` devuelve 401 sin sesión. Con sesión, una ruta desconocida da 404: también las de la Despensa retirada (/api/despensa/…), que sin sesión dan 401.
-- La sesión es una cookie `cc_sesion` (`HttpOnly; SameSite=Strict; Path=/api`, 12 horas) con un token aleatorio. Las sesiones viven en memoria: reiniciar el servidor las borra.
-- Tras 5 códigos incorrectos desde la misma IP, 429 durante 15 minutos. La IP es la del cliente; X-Forwarded-For solo se cree si la petición llega desde loopback (el proxy de Vite del propio equipo).
+- **Públicas** (sin sesión): salud y acceso.
+- **Con sesión** se accede a las finanzas y a la lectura de tickets de Compras (`RouteAccess.Session`). El lector JSON puede responder 400 o 413 antes de comprobar la sesión. Después, cualquier ruta privada o desconocida de `/api` devuelve 401 «Inicia sesión para ver esta sección.» sin sesión. Con sesión, una ruta desconocida da 404: también las de la Despensa retirada (/api/despensa/…), que sin sesión dan 401.
+- Se entra con una cuenta de usuario: correo y contraseña. Cada cuenta es de un hogar, y todo lo que se ve y se cambia con sesión es de ese hogar.
+- La sesión es una cookie `cc_sesion` (`HttpOnly; SameSite=Strict; Path=/api`, 12 horas, y `Secure` si `CUENTAS_COOKIE_SECURE=1`) con un token aleatorio. Las sesiones viven en MySQL (solo el SHA-256 del token): reiniciar el servidor no echa a nadie, y cerrar sesión la borra al momento.
+- Tras 5 fallos desde la misma IP o con el mismo correo, 429 «Demasiados intentos fallidos. Vuelve a intentarlo dentro de N min.» durante 15 minutos, con `Retry-After`. Un correo que no existe responde lo mismo que una contraseña equivocada: 401 «El correo o la contraseña no son correctos.». La IP es la del cliente; X-Forwarded-For solo se cree si la petición llega desde loopback (el proxy de Vite del propio equipo).
 - Las pruebas de navegador vacían únicamente su base de ensayo mediante el [ayudante de pruebas](../e2e/AGENTS.md). El host no ofrece una ruta de reinicio.
 
 ## Índice de rutas
@@ -38,9 +40,18 @@ Los casos de uso lanzan `AppError(código, mensaje)` (`backend/src/CuentasClaras
 | Método y ruta | Qué hace | Módulo |
 | --- | --- | --- |
 | GET /api/health | Estado y versión del esquema (sin datos ni rutas de archivos) | health |
-| POST /api/auth/login | `{ codigo }` → `{ rol: 'admin' }` y la cookie | auth |
+| POST /api/auth/login | `{ correo, contrasena }` → lo mismo que /api/auth/me y la cookie. 400 «Escribe tu correo y tu contraseña.» (no cuenta como intento), 401 o 429 | auth |
 | POST /api/auth/logout | Cierra la sesión de este navegador (siempre 200) | auth |
-| GET /api/auth/me | `{ rol: 'admin' }` o `{ rol: 'invitado' }` | auth |
+| GET /api/auth/me | `{ rol: 'miembro', usuario: { nombre, correo }, hogar: { nombre, esTitular } }` o `{ rol: 'invitado' }` | auth |
+| POST /api/auth/invitacion | Pública. `{ token }` → `{ correo, hogar }` (`hogar` null: uno nuevo). 400 «La invitación no es válida o ha caducado.» (desconocida, usada o caducada) | auth |
+| POST /api/auth/registro | Pública. `{ token, nombre, contrasena, nombreHogar? }` → lo mismo que /me y la cookie. 400 invitación, nombre o contraseña · 409 «Ese correo ya tiene una cuenta.» | auth |
+| POST /api/auth/recuperar | Pública. `{ correo }` → `null` siempre; si existe, manda un enlace de 1 hora e invalida los anteriores. 400 sin correo · 429 | auth |
+| POST /api/auth/restablecer | Pública. `{ token, contrasena }` → `null`; cierra todas las sesiones de la cuenta. 400 «El enlace no es válido o ha caducado.» | auth |
+| GET /api/hogar | Con sesión. `{ nombre, miembros: [{ id, nombre, correo, esTitular }], invitaciones: [{ id, correo, caduca }] }` | auth |
+| POST /api/hogar/invitaciones | Con sesión, titular. `{ correo }` → 201 `{ id, correo, caduca }` y el correo con el enlace. 403 «Solo el titular puede invitar.» | auth |
+| DELETE /api/hogar/invitaciones/:id | Con sesión, titular. → `null`. 404 «Esa invitación ya no existe.» | auth |
+| DELETE /api/hogar/miembros/:id | Con sesión, titular. → `null`; borra la cuenta y sus sesiones. 404 «Esa persona ya no está en el hogar.» · 400 si es el propio titular | auth |
+| POST /api/hogar/salir | Con sesión, miembro. → `null`; borra la cuenta, sus sesiones y la cookie. 400 «El titular no puede salir del hogar todavía.» | auth |
 | POST /api/compras/leer | Con sesión. [Lee un ticket](../backend/src/CuentasClaras.Application/Tickets/AGENTS.md#casos-de-uso-y-rutas) sin guardar nada: `{ imagenes }` (PNG o JPEG, hasta 6 de 8 MB), `{ franjas }` (hasta 24, las que prepara la web) o `{ texto }`, y `{ hoy }` → el ticket leído, la huella del origen y el id de la lectura, incluso sin productos reconocidos. | tickets |
 | POST /api/compras | Con sesión. [Confirmar](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#casos-de-uso-y-rutas) el total pagado, vincular un gasto compatible o recuperar el resultado de un reintento. Cuerpo `{ importId, sourceFingerprint, storeName, detail?, paidDate, amountCents, categoryId, movementId?, separate? }`; el `detail` opcional (`{ lines, adjustments }`) se guarda con la revisión 0 y un reintento no lo reescribe. | finance |
 | PUT /api/compras/:id | Con sesión. [Revisar el detalle](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#casos-de-uso-y-rutas) de una compra confirmada sin tocar el gasto. Cuerpo `{ importId, revision, detail }` → el movimiento con la revisión siguiente; un `detail` sin líneas ni ajustes deja solo la cabecera. 404 si el gasto no tiene compra; 409 «Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.» si la revisión o el `importId` no son los guardados. | finance |

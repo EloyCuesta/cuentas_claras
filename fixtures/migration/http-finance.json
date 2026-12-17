@@ -9,8 +9,7 @@
         "today": "2026-11-01",
         "login": true,
         "testMode": false,
-        "ids": [],
-        "accessCode": "codigo-de-prueba"
+        "ids": []
       },
       "steps": [
         {
@@ -607,8 +606,7 @@
           "00000000-0000-4000-8000-000000000001",
           "00000000-0000-4000-8000-000000000002",
           "00000000-0000-4000-8000-000000000003"
-        ],
-        "accessCode": "codigo-de-prueba"
+        ]
       },
       "steps": [
         {
@@ -1026,8 +1024,7 @@
         "today": "2026-11-01",
         "login": true,
         "testMode": false,
-        "ids": [],
-        "accessCode": "codigo-de-prueba"
+        "ids": []
       },
       "steps": [
         {

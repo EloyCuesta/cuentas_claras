@@ -3,19 +3,26 @@ import { onUnauthorized } from '../../api/client.ts'
 import { describeStorageError } from '../../api/storageErrors.ts'
 import { preferredSummary } from '../../ui/useHashRoute.ts'
 import { useToast } from '../../ui/toastContext.ts'
-import { authApi } from './api.ts'
-import { AuthContext, type AuthContextValue, type Role } from './authContext.ts'
+import { authApi, type MeResponse } from './api.ts'
+import { AuthContext, type AuthContextValue, type RegisterInput, type SessionUser } from './authContext.ts'
 import { LoadingScreen } from '../../ui/Loading.tsx'
 
-type AuthState = { status: 'checking' } | { status: 'error'; message: string } | { status: 'ready'; role: Role }
+type AuthState = { status: 'checking' } | { status: 'error'; message: string } | { status: 'ready'; user: SessionUser | null }
+
+/** La respuesta de /me (o del login y el registro) como sesión de la web; null sin sesión. */
+function toUser(me: MeResponse): SessionUser | null {
+  return me.rol === 'miembro'
+    ? { nombre: me.usuario.nombre, correo: me.usuario.correo, hogar: me.hogar.nombre, esTitular: me.hogar.esTitular }
+    : null
+}
 
 /**
  * Sabe si este navegador tiene una sesión válida (cookie HttpOnly que el
  * JavaScript no puede leer) preguntando a GET /api/auth/me al abrir la app.
  *
- * Cada cambio de rol incrementa `generation`: una respuesta que llega tarde de
- * una comprobación anterior no puede devolver el modo administrador después de
- * cerrar la sesión o de recibir un 401.
+ * Cada cambio de sesión incrementa `generation`: una respuesta que llega tarde de
+ * una comprobación anterior no puede devolver la sesión después de cerrarla o de
+ * recibir un 401.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { notify } = useToast()
@@ -23,18 +30,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Cada «Reintentar» vuelve a lanzar la comprobación.
   const [attempt, setAttempt] = useState(0)
   const generation = useRef(0)
-  const roleRef = useRef<Role | null>(null)
+  const signedIn = useRef(false)
 
-  const apply = useCallback((role: Role) => {
-    roleRef.current = role
-    setState({ status: 'ready', role })
+  const apply = useCallback((user: SessionUser | null) => {
+    signedIn.current = user !== null
+    setState({ status: 'ready', user })
   }, [])
 
   useEffect(() => {
     const current = ++generation.current
     authApi.me().then(
-      ({ rol }) => {
-        if (current === generation.current) apply(rol === 'admin' ? 'admin' : 'invitado')
+      (me) => {
+        if (current === generation.current) apply(toUser(me))
       },
       (error: unknown) => {
         if (current === generation.current) setState({ status: 'error', message: describeStorageError(error) })
@@ -46,35 +53,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onUnauthorized(() => {
-        if (roleRef.current !== 'admin') return
+        if (!signedIn.current) return
         generation.current++
-        apply('invitado')
-        notify('La sesión ha terminado. Escribe el código otra vez para ver tus cuentas.', 'error')
+        apply(null)
+        notify('La sesión ha terminado. Vuelve a iniciar sesión para ver tus cuentas.', 'error')
       }),
     [apply, notify],
   )
 
-  const login = useCallback(
-    async (code: string) => {
+  /** Entrar (login o registro): la sesión nueva y la vista de resumen preferida. */
+  const enter = useCallback(
+    async (request: () => Promise<MeResponse>) => {
       const current = ++generation.current
-      await authApi.login(code)
+      const me = await request()
       if (current !== generation.current) return
       // Sin evento hashchange: la pantalla de entrada (que se desmonta ahora) no necesita enterarse.
       history.replaceState(null, '', `#${preferredSummary()}`)
-      apply('admin')
+      apply(toUser(me))
     },
     [apply],
   )
+
+  const login = useCallback((correo: string, contrasena: string) => enter(() => authApi.login(correo, contrasena)), [enter])
+  const register = useCallback((input: RegisterInput) => enter(() => authApi.register(input)), [enter])
 
   const logout = useCallback(async () => {
     // Si falla, se lanza el error y no se cambia nada: la sesión del servidor puede seguir abierta.
     await authApi.logout()
     generation.current++
-    apply('invitado')
+    apply(null)
   }, [apply])
 
-  const role = state.status === 'ready' ? state.role : null
-  const value = useMemo<AuthContextValue | null>(() => (role ? { role, login, logout } : null), [role, login, logout])
+  const leaveHousehold = useCallback(async () => {
+    await authApi.leaveHousehold()
+    generation.current++
+    apply(null)
+  }, [apply])
+
+  const user = state.status === 'ready' ? state.user : undefined
+  const value = useMemo<AuthContextValue | null>(
+    () =>
+      user === undefined
+        ? null
+        : {
+            role: user ? 'miembro' : 'invitado',
+            user,
+            login,
+            logout,
+            leaveHousehold,
+            register,
+            checkInvitation: authApi.checkInvitation,
+            requestReset: async (correo) => {
+              await authApi.requestReset(correo)
+            },
+            resetPassword: async (token, contrasena) => {
+              await authApi.resetPassword(token, contrasena)
+            },
+          },
+    [user, login, logout, leaveHousehold, register],
+  )
 
   if (state.status === 'checking') {
     return <LoadingScreen label="Abriendo Cuentas claras…" />

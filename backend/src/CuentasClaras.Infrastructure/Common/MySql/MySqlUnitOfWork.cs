@@ -11,8 +11,9 @@ namespace CuentasClaras.Infrastructure.Common.MySql;
 /// consultas van en serie: una conexión no admite dos a la vez.</item>
 /// <item>Anidadas: una llamada dentro de otra se une a la transacción exterior con un savepoint propio; si falla y quien la
 /// llama lo captura, solo se deshace lo de dentro. Un bloqueo que pida y aún no esté tomado se toma ahí.</item>
-/// <item>El bloqueo de app_locks es la primera sentencia: con REPEATABLE READ, la primera lectura fija lo que verá la
-/// transacción. Las filas que vaya a cambiar se bloquean después, en orden de id (SELECT … ORDER BY id FOR UPDATE), en el
+/// <item>El bloqueo es la primera sentencia: con REPEATABLE READ, la primera lectura fija lo que verá la transacción. El
+/// de Finance es la fila del hogar de la operación (<see cref="HouseholdScope"/>) en households: dos hogares no se esperan
+/// entre sí. Las filas que vaya a cambiar se bloquean después, en orden de id (SELECT … ORDER BY id FOR UPDATE), en el
 /// adaptador del módulo.</item>
 /// <item>Interbloqueo (1213): InnoDB ya ha deshecho todo; se repite la operación completa una sola vez, con otra conexión.</item>
 /// </list>
@@ -33,10 +34,13 @@ public sealed class MySqlUnitOfWork(MySqlDatabase database) : IUnitOfWork
         }
     }
 
-    /// <summary>La fila de app_locks de cada zona (database/mysql/migrations/005-esquema-inicial.sql).</summary>
+    /// <summary>
+    /// El hogar cuya fila bloquea cada zona: Finance es el hogar de la operación (sin hogar, falla). La fila «finance» de
+    /// app_locks ya no se usa (database/mysql/migrations/008-hogares.sql).
+    /// </summary>
     public static string RowOf(LockName name) => name switch
     {
-        LockName.Finance => "finance",
+        LockName.Finance => HouseholdScope.Current,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Zona de bloqueo desconocida."),
     };
 
@@ -78,13 +82,12 @@ public sealed class MySqlUnitOfWork(MySqlDatabase database) : IUnitOfWork
         }
     }
 
-    private static async Task TakeLock(MySqlTransactionContext context, string row, CancellationToken cancellationToken)
+    private static async Task TakeLock(MySqlTransactionContext context, string household, CancellationToken cancellationToken)
     {
         var found = await MySqlCommands.Query(context.Connection, context.Transaction,
-            "SELECT name FROM app_locks WHERE name = ? FOR UPDATE", [row], reader => reader.GetString(0), cancellationToken);
+            "SELECT id FROM households WHERE id = ? FOR UPDATE", [household], reader => reader.GetString(0), cancellationToken);
         if (found.Count != 1)
-            throw new InvalidOperationException(
-                $"Falta la fila «{row}» en app_locks: la base de datos no tiene el esquema completo (database/mysql/migrations).");
-        context.Locks.Add(row);
+            throw new InvalidOperationException($"No existe el hogar «{household}»: no se puede bloquear para escribir en él.");
+        context.Locks.Add(household);
     }
 }

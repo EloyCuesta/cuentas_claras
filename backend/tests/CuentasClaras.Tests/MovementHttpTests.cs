@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CuentasClaras.Application.Common;
 using CuentasClaras.Application.Finance;
 using CuentasClaras.Domain.Finance;
 using CuentasClaras.Infrastructure.Common.MySql;
@@ -102,8 +103,8 @@ public sealed class MovementHttpTests
         await using var _ = database;
         await using var __ = api;
         await database.Execute(
-            "INSERT INTO recurring_rules (id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at) " +
-            "VALUES ('regla', 'Cuota', 5000, 'gasto', 'g-prestamos', 'mensual', '2026-01-31', NULL, NULL, '', 'antes', 'antes')");
+            "INSERT INTO recurring_rules (household_id, id, concept, amount_cents, type, category_id, frequency, start_date, end_date, installments, notes, created_at, updated_at) " +
+            "VALUES ('hogar-inicial', 'regla', 'Cuota', 5000, 'gasto', 'g-prestamos', 'mensual', '2026-01-31', NULL, NULL, '', 'antes', 'antes')");
         await api.Data("PUT", "/api/movements/v-feb", Movement("v-feb", categoryId: "g-prestamos", status: "pendiente", paidDate: null, dueDate: "2026-02-28",
             recurringId: "regla", occurrenceDate: "2026-02-28"));
         await api.Data("PUT", "/api/movements/v-huerfano", Movement("v-huerfano", categoryId: "g-prestamos", recurringId: "regla-borrada", occurrenceDate: "2026-01-31"));
@@ -189,7 +190,7 @@ public sealed class MovementHttpTests
         var storedPurchase = new { purchase.importId, purchase.sourceFingerprint, purchase.storeName, revision = 0 };
         var stored = new { categories, movements = new[] { new Dictionary<string, object?>(movement) { ["purchase"] = storedPurchase } }, old.recurring };
         Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(stored), await api.Data("GET", "/api/data")));
-        await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
+        await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Inicia sesión para ver esta sección.", guest: true);
 
         // Cambiar importe, fecha o categoría cambia la compra a través de su movimiento, aun sin enviar el vínculo.
         var edited = Movement("m", amountCents: 5000, paidDate: "2026-09-11", categoryId: "g-ocio");
@@ -299,6 +300,8 @@ public sealed class MovementHttpTests
     [Fact]
     public async Task Una_restauracion_que_falla_a_medias_no_cambia_nada()
     {
+        // Sin pasar por el router: el hogar lo abre la prueba.
+        using var household = HouseholdScope.Enter("hogar-inicial");
         await using var database = await TestDatabase.Create();
         var (opened, _) = await database.Open(Clock);
         var store = new MySqlFinanceStore(opened);

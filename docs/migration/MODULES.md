@@ -15,7 +15,7 @@ Fuentes: composición, acceso, errores HTTP, [cliente](../../src/api/client.ts) 
 | Función | Contrato actual | Aceptación de la sustitución |
 | --- | --- | --- |
 | Salud | `GET /api/health` | Contrato caracterizado y estado del almacenamiento comprobable |
-| Iniciar sesión | `POST /api/auth/login` con `{ codigo }` | Cookie y `{ rol: 'admin' }`; errores 400/401/429 y limitación por IP |
+| Iniciar sesión | `POST /api/auth/login` con `{ codigo }` (hasta el plan de hogares; hoy `{ correo, contrasena }`, [api.md](../api.md#acceso)) | Cookie y `{ rol: 'admin' }`; errores 400/401/429 y limitación por IP |
 | Consultar sesión | `GET /api/auth/me` | `{ rol: 'admin' }` o `{ rol: 'invitado' }` sin redirecciones |
 | Cerrar sesión | `POST /api/auth/logout` | Invalida sesión y cookie; éxito aunque no hubiera sesión |
 | Acceder a finanzas | Todas sus rutas requieren sesión | 401 JSON sin sesión; invitado conserva despensa/tickets |

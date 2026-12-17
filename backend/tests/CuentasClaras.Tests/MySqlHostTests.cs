@@ -6,10 +6,9 @@ using Microsoft.AspNetCore.Builder;
 
 namespace CuentasClaras.Tests;
 
-/// <summary>El arranque configurado: CUENTAS_DB_*, el código antes que MySQL, la salud real y los errores sin la contraseña.</summary>
+/// <summary>El arranque configurado: CUENTAS_DB_*, la salud real, entrar con una cuenta y los errores sin la contraseña.</summary>
 public sealed class MySqlHostTests
 {
-    private const string Code = "codigo-de-prueba";
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -46,30 +45,27 @@ public sealed class MySqlHostTests
     }
 
     [Fact]
-    public async Task El_codigo_se_valida_antes_de_intentar_conectar_con_MySQL()
+    public async Task Con_MySQL_caido_lo_explica_sin_la_contrasena()
     {
         var port = ClosedPort();
         Func<string, string?> read = name => name switch
         {
             "CUENTAS_DB_USER" => "nadie", "CUENTAS_DB_PASSWORD" => "secreto-que-no-sale", "CUENTAS_DB_PORT" => port.ToString(), _ => null,
         };
-        var invalid = await Assert.ThrowsAsync<ArgumentException>(() =>
-            ApiHost.CreateConfigured(new HostSettings("abc", Port: 0), read, log: TextWriter.Null, cancellationToken: Token));
-        Assert.Contains("CUENTAS_CODIGO", invalid.Message);
-        // Con el código válido sí intenta conectar, y lo explica sin la contraseña.
+        // Intenta conectar y lo explica sin la contraseña.
         var down = await Assert.ThrowsAsync<StartupException>(() =>
-            ApiHost.CreateConfigured(new HostSettings(Code, Port: 0), read, log: TextWriter.Null, cancellationToken: Token));
+            ApiHost.CreateConfigured(new HostSettings(Port: 0), read, log: TextWriter.Null, cancellationToken: Token));
         Assert.StartsWith($"MySQL no responde en 127.0.0.1:{port}.", down.Message);
         Assert.DoesNotContain("secreto-que-no-sale", down.Message);
     }
 
     [Fact]
-    public async Task Sin_CUENTAS_DB_USER_el_host_solo_sirve_el_acceso_y_la_salud_no_inventa_una_version()
+    public async Task Sin_CUENTAS_DB_USER_el_host_arranca_sin_cuentas_y_la_salud_no_inventa_una_version()
     {
         var log = new StringWriter();
-        await using var api = await Running.Start(await ApiHost.CreateConfigured(new HostSettings(Code, Port: 0), _ => null,
+        await using var api = await Running.Start(await ApiHost.CreateConfigured(new HostSettings(Port: 0), _ => null,
             ["--Logging:LogLevel:Default=Critical"], log, Token));
-        Assert.Contains("Sin CUENTAS_DB_USER: solo acceso", log.ToString());
+        Assert.Contains("Sin CUENTAS_DB_USER: no hay cuentas ni datos", log.ToString());
         using var health = await api.Client.GetAsync("/api/health", Token);
         Assert.Equal(HttpStatusCode.InternalServerError, health.StatusCode);
         Assert.Equal("{\"ok\":true,\"data\":{\"rol\":\"invitado\"}}", await (await api.Client.GetAsync("/api/auth/me", Token)).Content.ReadAsStringAsync(Token));
@@ -80,24 +76,27 @@ public sealed class MySqlHostTests
     {
         await using var test = await TestDatabase.Create();
         var log = new StringWriter();
-        await using (var api = await Running.Start(await ApiHost.CreateConfigured(new HostSettings(Code, Port: 0), test.Variables(),
+        await using (var api = await Running.Start(await ApiHost.CreateConfigured(new HostSettings(Port: 0), test.Variables(),
             ["--Logging:LogLevel:Default=Critical"], log, Token)))
         {
-            Assert.Equal($"[api] Base de datos MySQL: {test.Settings.Describe()} (esquema 7)", log.ToString().Trim());
+            Assert.Equal($"[api] Base de datos MySQL: {test.Settings.Describe()} (esquema 8)", log.ToString().Trim());
             Assert.DoesNotContain(test.Settings.Password, log.ToString());
             using var health = await api.Client.GetAsync("/api/health", Token);
             Assert.Equal(HttpStatusCode.OK, health.StatusCode);
             Assert.Equal("no-store", health.Headers.CacheControl?.ToString());
-            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":7}}", await health.Content.ReadAsStringAsync(Token));
+            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":8}}", await health.Content.ReadAsStringAsync(Token));
+            // Se entra con una cuenta de la base.
+            var (opened, _) = await test.Open();
+            await using (opened) await TestApi.SeedAccount(opened);
+            using var login = await api.Client.PostAsync("/api/auth/login", new StringContent(
+                System.Text.Json.JsonSerializer.Serialize(new { correo = TestApi.Email, contrasena = TestApi.Password }),
+                System.Text.Encoding.UTF8, "application/json"), Token);
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
             // La versión se lee en cada petición, no se recuerda la del arranque.
             await MySqlCommands.Execute(await test.Connect(), null,
-                "INSERT INTO schema_migrations (version, name, started_at, applied_at) VALUES (8, 'sintetica', 'x', 'x')", [], Token);
-            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":8}}",
+                "INSERT INTO schema_migrations (version, name, started_at, applied_at) VALUES (9, 'sintetica', 'x', 'x')", [], Token);
+            Assert.Equal("{\"ok\":true,\"data\":{\"status\":\"ok\",\"schemaVersion\":9}}",
                 await (await api.Client.GetAsync("/api/health", Token)).Content.ReadAsStringAsync(Token));
-            // El acceso sigue igual con almacenamiento.
-            using var login = await api.Client.PostAsync("/api/auth/login",
-                new StringContent($"{{\"codigo\":\"{Code}\"}}", System.Text.Encoding.UTF8, "application/json"), Token);
-            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         }
         // Migró y sembró la base, con el historial de Express.
         Assert.Equal(27L, await test.Scalar("SELECT COUNT(*) FROM categories"));
@@ -112,13 +111,13 @@ public sealed class MySqlHostTests
             "CUENTAS_DB_HOST" => server.Host, "CUENTAS_DB_PORT" => server.Port.ToString(), "CUENTAS_DB_USER" => server.User,
             "CUENTAS_DB_PASSWORD" => password, "CUENTAS_DB_NAME" => database, _ => null,
         };
-        var rejected = await Assert.ThrowsAsync<StartupException>(() => ApiHost.CreateConfigured(new HostSettings(Code, Port: 0),
+        var rejected = await Assert.ThrowsAsync<StartupException>(() => ApiHost.CreateConfigured(new HostSettings(Port: 0),
             With("contraseña-equivocada-123", "cuentas_test_rechazo"), log: TextWriter.Null, cancellationToken: Token));
         Assert.StartsWith($"MySQL ha rechazado el usuario «{server.User}»", rejected.Message);
         Assert.DoesNotContain("contraseña-equivocada-123", rejected.Message);
 
         var missing = "cuentas_test_no_existe_" + Guid.NewGuid().ToString("N")[..8];
-        var unknown = await Assert.ThrowsAsync<StartupException>(() => ApiHost.CreateConfigured(new HostSettings(Code, Port: 0),
+        var unknown = await Assert.ThrowsAsync<StartupException>(() => ApiHost.CreateConfigured(new HostSettings(Port: 0),
             With(server.Password, missing), log: TextWriter.Null, cancellationToken: Token));
         Assert.StartsWith($"La base de datos «{missing}» no existe en MySQL", unknown.Message);
         Assert.DoesNotContain(server.Password, unknown.Message);

@@ -1,9 +1,9 @@
 # Feature finance — Cuentas
 
-> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/`, `shared/finance/` y las features auth (SessionPanel, en Ajustes) y tickets (el escáner, al que da `purchaseReader` como TicketReader). Lo usan: `src/Root.tsx` (FinanceProvider y la migración del navegador) y `src/App.tsx` (páginas y diálogos). En el servidor es el módulo Finance de .NET (`backend/src/CuentasClaras.Application/Finance/`).
+> Lee antes: /AGENTS.md y src/AGENTS.md. Depende de: `src/api/`, `src/ui/`, `shared/finance/` y las features auth (SessionPanel, en Ajustes; el panel «Hogar» lo monta App y llega por la prop `household`) y tickets (el escáner, al que da `purchaseReader` como TicketReader). Lo usan: `src/Root.tsx` (FinanceProvider y la migración del navegador) y `src/App.tsx` (páginas y diálogos). En el servidor es el módulo Finance de .NET (`backend/src/CuentasClaras.Application/Finance/`).
 
 ## Qué ve la persona
-Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos, Compras (con Productos, `#productos`) y Ajustes, más «Añadir movimiento» en el lateral y en el botón flotante. En el móvil, Presupuestos no tiene pestaña: se abre desde su bloque del Resumen. En una columna, el Resumen enseña la cuenta, lo pendiente, el gráfico y los presupuestos, en ese orden, y si hay vencidos, un aviso arriba lleva a ellos (UX-04). La [guía visual](../../../docs/frontend.md#estilos) distingue lo real de lo previsto.
+Con sesión: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos, Compras (con Productos, `#productos`) y Ajustes, más «Añadir movimiento» en el lateral y en el botón flotante. En el móvil, Presupuestos no tiene pestaña: se abre desde su bloque del Resumen. En una columna, el Resumen enseña la cuenta, lo pendiente, el gráfico y los presupuestos, en ese orden, y si hay vencidos, un aviso arriba lleva a ellos (UX-04). La [guía visual](../../../docs/frontend.md#estilos) distingue lo real de lo previsto.
 
 ## Componentes
 | Componente | Archivo | Qué hace | Test e2e (`e2e/app.spec.ts`) |
@@ -13,7 +13,7 @@ Con el código: Resumen (mes y año), Movimientos, Recurrentes, Presupuestos, Co
 | MovementsPage | `pages/MovementsPage.tsx` | Lista con búsqueda y filtros, exportar CSV | «exporta los movimientos a CSV…», «editar o eliminar…» |
 | RecurringPage | `pages/RecurringPage.tsx` | Recurrentes y financiaciones | «abrir varias veces la aplicación no duplica vencimientos» |
 | BudgetsPage | `pages/BudgetsPage.tsx` | Presupuestos por categoría | — |
-| SettingsPage | `pages/SettingsPage.tsx` | Copias (BackupPanel), categorías (CategoryEditor) y sesión | «exportar y restaurar una copia…», «rechaza una copia no válida…», «crea, renombra y elimina categorías…», «eliminar una categoría con movimientos…» |
+| SettingsPage | `pages/SettingsPage.tsx` | Copias (BackupPanel), categorías (CategoryEditor), el hogar (la prop `household`: HouseholdPanel de auth, desde App) y sesión | «exportar y restaurar una copia…», «rechaza una copia no válida…», «crea, renombra y elimina categorías…», «eliminar una categoría con movimientos…» |
 | MovementDialog, PaymentDialog, RecurringDialog | `components/` | Crear y editar un movimiento, confirmar un pago y editar un recurrente | «valida los campos obligatorios», «una fecha prevista a medio escribir…», «marcar un pago pendiente como pagado…» |
 | PurchaseDialog | `components/PurchaseDialog.tsx` | Reutiliza TicketScanDialog con `purchaseReader` del cliente privado. Corrige el pago y muestra el efecto sobre el presupuesto del mes de pago con `budgetLines`. Propone los artículos con `draftToDetail` (`shared/finance/purchaseDetail.ts`) y, con «Guardar los artículos», los envía con el gasto (PRO-02). | `purchases.test.ts` cubre la categoría propuesta y las coincidencias; `e2e/compras.spec.ts`, guardar los artículos o solo la cabecera. |
 | PurchaseLinesEditor | `components/PurchaseLinesEditor.tsx` | Los artículos en una lista compacta con el ojal de estado; cada fila despliega su editor. Controlado: el formulario de cada artículo lo lee `readDetailForm`. Lo usan PurchaseDialog y PurchaseDetailDialog. | `shared/finance/purchaseDetail.test.ts` |

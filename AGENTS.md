@@ -1,7 +1,7 @@
 # Cuentas claras — Guía para agentes
 
 ## Qué es
-Una app web de cuentas personales. Con sesión permite registrar ingresos, gastos y próximos pagos, y confirmar tickets en Compras para ver el presupuesto del mes y comparar precios en Productos. Sin código solo se ve la pantalla de entrada. El OCR es local. Se usa desde el ordenador o el móvil por la red de casa. Los recorridos están en `README.md`.
+Una app web de cuentas personales. Con sesión permite registrar ingresos, gastos y próximos pagos, y confirmar tickets en Compras para ver el presupuesto del mes y comparar precios en Productos. Sin sesión (correo y contraseña de una cuenta de usuario) solo se ve la pantalla de entrada. El OCR es local. Se usa desde el ordenador o el móvil por la red de casa. Los recorridos están en `README.md`.
 
 ## Antes de tocar nada
 1. Este archivo.
@@ -62,12 +62,12 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 
 ## Reglas que no se rompen
 - **Mismo comportamiento.** Mismas rutas, métodos, cuerpos, respuestas y códigos HTTP. El sobre es siempre `{ ok, data }` / `{ ok: false, error: { code, message } }`, con los mensajes en español (`docs/api.md`).
-- **Acceso.** Solo salud y acceso son públicos. Todo lo demás exige `RouteAccess.Session`: lo financiero y la lectura de tickets de Compras. Las rutas de la Despensa retirada ya no existen (401 sin sesión, 404 con ella).
-  - Cookie HttpOnly `cc_sesion`, con sesiones en memoria de 12 h.
-  - 5 fallos desde una IP bloquean 15 minutos, y el proxy solo es de confianza desde loopback.
-  - Sin un `CUENTAS_CODIGO` válido, el servidor no arranca.
+- **Acceso.** Se entra con una cuenta de usuario (correo y contraseña). Solo salud y acceso son públicos. Todo lo demás exige `RouteAccess.Session`: lo financiero y la lectura de tickets de Compras. Las rutas de la Despensa retirada ya no existen (401 sin sesión, 404 con ella).
+  - Cookie HttpOnly `cc_sesion` (con `Secure` si `CUENTAS_COOKIE_SECURE=1`), con sesiones de 12 h guardadas en MySQL por el SHA-256 del token.
+  - Cada operación con sesión trabaja en el hogar de esa sesión, que abre ApiRouter (HouseholdScope); nunca en uno que mande el cliente.
+  - 5 fallos desde una IP o con un correo bloquean 15 minutos, un correo que no existe responde igual que una contraseña equivocada, y el proxy solo es de confianza desde loopback.
 - **Base de datos.** MySQL: una migración publicada no se edita; los cambios van en una nueva (`docs/base-de-datos.md`). Ningún test ni agente toca la base `cuentas_claras` ni `server/data/`: las pruebas usan bases `cuentas_test_*`.
-- **Atomicidad.** Cada operación que escribe es una transacción async con una sola conexión (UnitOfWork), y bloquea lo que va a cambiar antes de leer nada: la fila `finance` y, si hace falta, las filas que cambia con `FOR UPDATE`, en orden de id (`docs/arquitectura.md`).
+- **Atomicidad.** Cada operación que escribe es una transacción async con una sola conexión (UnitOfWork), y bloquea lo que va a cambiar antes de leer nada: la fila del hogar en `households` (o el token de una invitación o de una recuperación) y, si hace falta, las filas que cambia con `FOR UPDATE`, en orden de id (`docs/arquitectura.md`).
   - Revisar el detalle de una compra comprueba su `revision` (409).
   - Un vencimiento no existe dos veces.
   - Confirmar una compra es todo o nada, y el mismo ticket (la misma huella de origen) no se registra dos veces.
@@ -82,7 +82,7 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 
 ## Comandos
 ```bash
-npm install                      # y copiar .env.example como .env con el código y MySQL (README)
+npm install                      # y copiar .env.example como .env con MySQL (README); la primera cuenta, con npm run invitar
 npm run dev                      # web en :5173 y API .NET en :3201 (con TUS datos: la base cuentas_claras)
 npm run check                    # tipos + oxlint + Vitest (sin MySQL): siempre en verde
 npm run build:dotnet && npm run test:dotnet   # la API .NET y sus pruebas, contra MySQL

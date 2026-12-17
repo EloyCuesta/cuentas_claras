@@ -1,12 +1,14 @@
 using System.Text.Json;
+using CuentasClaras.Application.Auth;
 
 namespace CuentasClaras.Api.Common;
 
 /// <summary>
 /// Una petición ya enrutada: el cuerpo JSON como lo ve un router de Express (Undefined si no llegó JSON), los parámetros
-/// de la ruta decodificados y la query.
+/// de la ruta decodificados, la query y la sesión que resolvió ApiRouter (null en una ruta pública).
 /// </summary>
-public sealed class ApiRequest(HttpContext http, JsonElement body, IReadOnlyDictionary<string, string> parameters, QueryValues query)
+public sealed class ApiRequest(HttpContext http, JsonElement body, IReadOnlyDictionary<string, string> parameters, QueryValues query,
+    SessionInfo? session = null)
 {
     public HttpContext Http { get; } = http;
 
@@ -14,6 +16,9 @@ public sealed class ApiRequest(HttpContext http, JsonElement body, IReadOnlyDict
     public JsonElement Body { get; } = body;
 
     public QueryValues Query { get; } = query;
+
+    /// <summary>Quién ha entrado y en qué hogar: lo necesitan las rutas del hogar (miembros e invitaciones).</summary>
+    public SessionInfo? Session { get; } = session;
 
     public CancellationToken Aborted => Http.RequestAborted;
 

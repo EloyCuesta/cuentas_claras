@@ -198,7 +198,7 @@ public sealed class RecurringHttpTests
             "El recurrente es de gastos, pero su categoría es de ingresos.");
         await api.Fails("POST", "/api/occurrences/generate", null, 400, "VALIDATION", "Falta el cuerpo de la petición en JSON.");
         await api.Fails("POST", "/api/occurrences/generate", new { horizon = "30/11/2026" }, 400, "VALIDATION", "El campo «horizon» debe ser una fecha AAAA-MM-DD.");
-        await api.Fails("POST", "/api/occurrences/generate", new { horizon = Horizon }, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
+        await api.Fails("POST", "/api/occurrences/generate", new { horizon = Horizon }, 401, "UNAUTHORIZED", "Inicia sesión para ver esta sección.", guest: true);
         Assert.Empty((await api.Data("GET", "/api/data")).GetProperty("recurring").EnumerateArray());
     }
 }

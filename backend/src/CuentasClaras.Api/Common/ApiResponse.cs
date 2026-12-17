@@ -37,7 +37,7 @@ public static class ApiResponse
                 context.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var status = known.Code switch
             {
-                "VALIDATION" => 400, "UNAUTHORIZED" => 401, "NOT_FOUND" => 404,
+                "VALIDATION" => 400, "UNAUTHORIZED" => 401, "FORBIDDEN" => 403, "NOT_FOUND" => 404,
                 "CONFLICT" => 409, "TOO_MANY_ATTEMPTS" => 429, _ => 500,
             };
             return Error(context, status, known.Code, known.Message);

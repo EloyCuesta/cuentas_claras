@@ -7,7 +7,7 @@ export function AuthHarness() {
   return (
     <main className="page">
       <h1>Ensayo de acceso</h1>
-      {role === 'admin' ? <SessionPanel /> : <GuestAccess />}
+      {role === 'miembro' ? <SessionPanel /> : <GuestAccess />}
     </main>
   )
 }
@@ -16,7 +16,7 @@ function GuestAccess() {
   const [showLogin, setShowLogin] = useState(false)
   return (
     <>
-      <button type="button" className="btn" onClick={() => setShowLogin(true)}>Tengo el código</button>
+      <button type="button" className="btn" onClick={() => setShowLogin(true)}>Iniciar sesión</button>
       {showLogin && <LoginDialog onClose={() => setShowLogin(false)} />}
     </>
   )

@@ -11,7 +11,7 @@ Aplicación web para apuntar ingresos, gastos y próximos pagos, y responder de 
 
 Y los tickets de la compra: se leen en este equipo y se apuntan como un gasto en Compras, con sus artículos para comparar precios.
 
-Hecha con React y TypeScript. Los datos se guardan en una base de datos **MySQL** de tu equipo (MySQL Server 8.4, que puedes ver y administrar con MySQL Workbench), a través de una API en ASP.NET Core que se ejecuta en el mismo equipo. No hace falta Docker ni registrarse.
+Hecha con React y TypeScript. Los datos se guardan en una base de datos **MySQL** de tu equipo (MySQL Server 8.4, que puedes ver y administrar con MySQL Workbench), a través de una API en ASP.NET Core que se ejecuta en el mismo equipo. No hace falta Docker. Se entra con una cuenta de usuario (correo y contraseña), y cada cuenta es de un **hogar**: las personas de un hogar ven y apuntan las mismas cuentas, y nadie ve las de otro hogar (ver «Cuentas de usuario»).
 
 Antes la API era un servidor Node.js + Express, y antes aún los datos estaban en un archivo SQLite (server/data/cuentas.db). Los dos se han retirado; lo que cuenta cómo se pasó de uno a otro está en [la guía de migración](docs/migration/README.md) y su [estado comprobado](docs/migration/STATUS.md).
 
@@ -21,7 +21,7 @@ Necesitas el SDK de .NET 10, Node.js 22.12 o superior y MySQL Server 8.4 con su 
 
 ```bash
 npm install
-cp .env.example .env # y escribe tu código y los datos de MySQL (ver «Código de acceso» y «Preparar MySQL»)
+cp .env.example .env # y escribe los datos de MySQL (ver «Cuentas de usuario» y «Preparar MySQL»)
 npm run dev          # abre http://localhost:5173
 ```
 
@@ -44,7 +44,7 @@ npm run preview      # en otra: la web en http://localhost:4173 (también envía
 
 `dist/` sigue siendo un conjunto de archivos estáticos, pero necesita el servidor de la API (y MySQL) para leer y guardar los datos.
 
-**Usarla en el móvil** (misma red wifi): `npm run dev:server` en una terminal y `npm run dev:web -- --host` en otra. Abre en el móvil la dirección «Network» que aparece en la consola. Sin el código solo se ve la pantalla de entrada; con «Iniciar sesión» y el código se ve todo. El móvil y el ordenador ven los mismos datos, porque los dos usan la base de datos del ordenador. MySQL no tiene que estar abierto a la red: solo lo usa el servidor, en el mismo equipo.
+**Usarla en el móvil** (misma red wifi): `npm run dev:server` en una terminal y `npm run dev:web -- --host` en otra. Abre en el móvil la dirección «Network» que aparece en la consola. Sin sesión solo se ve la pantalla de entrada; al entrar con tu cuenta se ve todo. El móvil y el ordenador ven los mismos datos, porque los dos usan la base de datos del ordenador. MySQL no tiene que estar abierto a la red: solo lo usa el servidor, en el mismo equipo.
 
 **En la pantalla de inicio**: el navegador del móvil puede añadirla como una app (con su icono). Sigue necesitando la red de casa: no funciona sin conexión.
 
@@ -54,7 +54,7 @@ npm run preview      # en otra: la web en http://localhost:4173 (también envía
 
 **Datos de ejemplo**: la app empieza vacía. Si quieres verla con datos, ve a *Ajustes › Restaurar una copia…* y elige `ejemplo/copia-de-ejemplo.json` (un mes de octubre de 2026 con nómina, alquiler, un préstamo a 48 cuotas, recibos y presupuestos). En *Resumen › Año* se ve el año completo, con noviembre y diciembre previstos a partir de los recurrentes.
 
-**Si venías de la versión anterior** (datos guardados en el navegador): al entrar con el código en ese navegador, los datos que hubiera en ese navegador se pasan solos a la base de datos, siempre que esta todavía no tenga datos tuyos. Después se comprueba que ha llegado todo. La copia del navegador no se borra. Si la base de datos ya tenía datos, no se mezcla nada y la app lo avisa.
+**Si venías de la versión anterior** (datos guardados en el navegador): al entrar en ese navegador, los datos que hubiera en ese navegador se pasan solos a la base de datos, siempre que esta todavía no tenga datos tuyos. Después se comprueba que ha llegado todo. La copia del navegador no se borra. Si la base de datos ya tenía datos, no se mezcla nada y la app lo avisa.
 
 ### Variables de entorno
 
@@ -62,7 +62,6 @@ Los scripts de servidor leen `.env` si existe. Las variables ya definidas en el 
 
 | Variable | Valor por defecto | Para qué |
 | --- | --- | --- |
-| `CUENTAS_CODIGO` | **obligatoria** | Código de acceso a las cuentas (al menos 4 caracteres) |
 | `CUENTAS_DB_HOST` | `127.0.0.1` | Equipo de MySQL Server |
 | `CUENTAS_DB_PORT` | `3306` | Puerto de MySQL Server |
 | `CUENTAS_DB_USER` | **obligatoria** | Usuario de MySQL de la aplicación (no uses root) |
@@ -70,6 +69,11 @@ Los scripts de servidor leen `.env` si existe. Las variables ya definidas en el 
 | `CUENTAS_DB_NAME` | `cuentas_claras` | La base de datos, que tiene que existir: la aplicación crea sus tablas, pero no la base |
 | `CUENTAS_PORT` | `3201` | Puerto de la API |
 | `CUENTAS_HOST` | `127.0.0.1` | Dirección: por defecto, solo accesible desde este equipo |
+| `CUENTAS_COOKIE_SECURE` | `0` | `1` añade `Secure` a la cookie de sesión: solo si la web va por HTTPS |
+| `CUENTAS_BUZON_DIR` | `.buzon` | Carpeta donde se escriben los correos (invitaciones y recuperación): no se envía nada por Internet |
+| `CUENTAS_URL_PUBLICA` | `http://localhost:5173` | La dirección de la web en los enlaces de esos correos |
+
+`CUENTAS_CODIGO` ya no se usa: si sigue en tu `.env`, el servidor lo avisa al arrancar y puedes borrarla.
 
 La web envía `/api` a `http://127.0.0.1:3201` por defecto. Si cambias el puerto de la API, define también `CUENTAS_API_URL` para Vite.
 
@@ -128,24 +132,39 @@ GRANT ALL PRIVILEGES ON `cuentas\_test\_%`.* TO 'cuentas'@'localhost';
 
 Si MySQL no está en marcha o falta el usuario, las pruebas fallan con un mensaje que dice qué revisar. El detalle está en [docs/pruebas.md](docs/pruebas.md).
 
-## Código de acceso
+## Cuentas de usuario
 
-Las cuentas solo se ven con un código que pones tú. Sin él, la app solo enseña la pantalla de entrada.
+### Antes de actualizar a los hogares
 
-1. Copia `.env.example` como `.env` (`cp .env.example .env`; en Windows, `copy .env.example .env`).
-2. Escribe tu código en `CUENTAS_CODIGO=` (al menos 4 caracteres, que no sean solo espacios). `.env` no se sube al repositorio.
-3. Arranca como siempre (`npm run dev`, o `npm run dev:server` + `npm run dev:web -- --host` para la red de casa). Sin código, el servidor avisa y no arranca, y no llega a conectar con MySQL.
+La migración 8 (los hogares) cambia las tablas de tus datos la primera vez que arranca la versión nueva. **Antes de ese primer arranque**, haz una copia completa de la base:
+
+```bash
+mysqldump --single-transaction cuentas_claras > copia-antes-de-hogares.sql
+```
+
+Añade `-u cuentas -p` y `--no-tablespaces` si hacen falta, y en PowerShell usa `--result-file`, como en «Copias de MySQL». Comprueba que el archivo no está vacío.
+
+**Vuelta atrás**: para la app, restaura ese volcado en una base vacía (como en «Copias de MySQL») y vuelve a la versión anterior con `git switch --detach antes-de-hogares`. Lo que se haya apuntado después de actualizar no está en el volcado.
+
+### Entrar
+
+Se entra con una cuenta: tu correo y tu contraseña. Cada cuenta es de un hogar, y lo que ves y cambias es lo de tu hogar. Sin sesión, la app solo enseña la pantalla de entrada.
+
+**La primera cuenta.** Con MySQL configurado en `.env`, `npm run invitar -- tu@correo --hogar-inicial` crea una invitación de 7 días para ser titular del hogar que ya tiene tus datos (solo si aún no tiene titular). Sin `--hogar-inicial`, la invitación es a un hogar nuevo, vacío. La app no envía correos por Internet: los escribe en la carpeta `.buzon/` (o la de CUENTAS_BUZON_DIR), y la orden dice en qué archivo está el enlace. El titular invita a más personas a su hogar desde la app; si olvidas la contraseña, el enlace para cambiarla (1 hora) también llega al buzón.
+
+Abre el enlace del correo (o pulsa «Tengo una invitación» en la entrada y pégalo), elige tu nombre y una contraseña de al menos 12 caracteres y pulsa «Crear cuenta»: entras al momento. Para una contraseña olvidada, «¿Has olvidado la contraseña?» en «Iniciar sesión».
+
+**El hogar** está en *Ajustes › Hogar*: quién está y, si eres titular, «Invitar» con el correo de la persona (el enlace va al buzón), anular una invitación pendiente o quitar a alguien, que deja de entrar al momento, también en la pestaña que tenga abierta. Un miembro puede salir del hogar; su cuenta se borra y lo que apuntó se queda en el hogar.
 
 Cómo funciona:
 
-- **Sin código**: solo la pantalla de entrada, que explica la app con un ticket inventado (un gasto apuntado y lo que queda del presupuesto de Alimentación), con «Iniciar sesión». «Tengo una invitación» aparece como «Aún no disponible»: las invitaciones no existen todavía. No pide ningún dato de tus cuentas. Cualquier enlace, como `#resumen` o el antiguo `#despensa`, lleva a ella.
-- **Con el código** («Iniciar sesión») se ve todo: el resumen, los movimientos, los recurrentes, los presupuestos, Compras y los ajustes.
+- **Sin sesión**: solo la pantalla de entrada, que explica la app con un ticket inventado (un gasto apuntado y lo que queda del presupuesto de Alimentación), con «Iniciar sesión» y «Tengo una invitación», y las pantallas de los enlaces del correo (crear la cuenta y cambiar la contraseña). No pide ningún dato de tus cuentas. Cualquier enlace, como `#resumen` o el antiguo `#despensa`, lleva a ella.
 - La protección está en el **servidor**: cualquier petición sin sesión, salvo la salud y el propio acceso, responde `401`, aunque alguien la escriba a mano. Ocultar botones no bastaría, porque Vite reenvía `/api` al servidor.
-- Al acertar el código, el servidor da una **sesión de 12 horas** en una cookie `HttpOnly` (el JavaScript de la página no la puede leer). Sobrevive a recargar la página. El código no se guarda en el navegador.
-- **Cerrar sesión** está en *Ajustes › Sesión*. También se pierde al **reiniciar el servidor** (las sesiones viven en memoria): hay que volver a escribir el código.
-- Tras **5 códigos incorrectos** desde el mismo dispositivo, se bloquean los intentos 15 minutos. Cada móvil cuenta por separado: el proxy de Vite pasa al servidor la IP real de cada uno.
+- Al entrar, el servidor da una **sesión de 12 horas** en una cookie `HttpOnly` (el JavaScript de la página no la puede leer). Sobrevive a recargar la página y a reiniciar el servidor: las sesiones se guardan en MySQL. La contraseña no se guarda en el navegador, y en la base solo queda su hash.
+- **Cerrar sesión** está en *Ajustes › Sesión*, junto a tu nombre y el de tu hogar, y corta la sesión al momento.
+- Tras **5 intentos fallidos** desde el mismo dispositivo o con el mismo correo, se bloquean los intentos 15 minutos. Cada móvil cuenta por separado: el proxy de Vite pasa al servidor la IP real de cada uno. Un correo que no existe responde igual que una contraseña equivocada.
 
-> **Importante:** en la red de casa la app va por **HTTP**, sin cifrar. El código y los datos viajan por la wifi tal cual. Vale para casa, pero **no expongas la aplicación a Internet** (sin abrir puertos en el router ni túneles).
+> **Importante:** en la red de casa la app va por **HTTP**, sin cifrar. La contraseña y los datos viajan por la wifi tal cual. Vale para casa, pero **no expongas la aplicación a Internet** (sin abrir puertos en el router ni túneles).
 
 ## Apuntar un gasto o un ingreso
 
@@ -162,7 +181,7 @@ Al guardar, el formulario se cierra en cuanto el servidor lo confirma.
 
 ## Compras
 
-1. Entra con tu código y abre **Compras → Escanear ticket**. También puedes pulsar «Escanear ticket» al añadir un gasto nuevo.
+1. Entra con tu cuenta y abre **Compras → Escanear ticket**. También puedes pulsar «Escanear ticket» al añadir un gasto nuevo.
 2. Elige la foto, las capturas o el texto del ticket. La lectura se hace en este equipo. Antes de confirmar puedes cancelar sin apuntar nada.
 3. Revisa la tienda, la fecha de pago, el **total pagado** después de cupones y descuentos y la categoría. Si falta el importe, escríbelo. Si aparece una duda, corrígelo o confirma que lo has comprobado.
 4. En «Revisar detalle del ticket» ves los artículos con su cantidad e importe. Toca uno para corregir su nombre, cantidad, unidad, contenido o importe, o márcalo con «Revisar más tarde». «Guardar los artículos» viene marcada: si la desmarcas, solo se guarda el gasto (la cabecera). Si los artículos no suman lo mismo que el total, la app lo dice, pero el gasto es siempre el total pagado.
@@ -174,7 +193,7 @@ Al guardar, el formulario se cierra en cuanto el servidor lo confirma.
 
 En «Historial de compras» puedes editar el gasto. Si lo borras también se eliminan el vínculo con el ticket y sus artículos. Cambiar el total no borra los artículos. Cada ticket con artículos dice cuántos tiene («n artículos»); con «Ver artículos» abres «Detalle de la compra» y los corriges sin cambiar el gasto ni el presupuesto. Si otro móvil los ha cambiado mientras tanto, la app no pisa su cambio: lo que escribiste sigue a la vista y «Volver a abrir» carga lo de ahora. La copia JSON de Ajustes conserva los vínculos y los artículos, y te avisa antes de restaurar una copia a la que le falte algún vínculo o artículo. Una copia de antes de los artículos se restaura sin ellos.
 
-**Privacidad.** Compras descarta las imágenes. Los artículos solo se guardan con el código, junto al gasto.
+**Privacidad.** Compras descarta las imágenes. Los artículos solo se guardan con sesión, junto al gasto.
 
 ### Cómo se lee un ticket
 
@@ -212,7 +231,7 @@ Se calcula en el navegador con los datos guardados en tus cuentas; no hay que ha
 
 ## La Despensa, retirada
 
-La Despensa compartida (productos por persona, sus tickets, el repaso de la semana y la lista de la compra) se retiró el 16 de diciembre de 2026: desde entonces, sin el código solo se ve la pantalla de entrada, y los tickets se leen solo desde Compras. El porqué está en [decisiones](docs/decisiones.md).
+La Despensa compartida (productos por persona, sus tickets, el repaso de la semana y la lista de la compra) se retiró el 16 de diciembre de 2026: desde entonces, sin sesión solo se ve la pantalla de entrada, y los tickets se leen solo desde Compras. El porqué está en [decisiones](docs/decisiones.md).
 
 **No se ha borrado ningún dato.** Lo que se apuntó en ella sigue en la base `cuentas_claras`, en sus tablas (`pantry_*`), sin uso: la app no las lee ni las escribe, y una copia completa de MySQL las incluye. Quitarlas de la base es una migración aparte, que solo se hará si tú la autorizas, después de una copia comprobada ([la propuesta](docs/base-de-datos.md#tablas-retiradas-de-la-despensa)).
 
@@ -240,8 +259,8 @@ Cómo está hecha por dentro, cómo se prueba y por qué es así:
 - Los recurrentes solo crean vencimientos (que se pueden pagar o editar) hasta el final del mes siguiente. En meses más lejanos la previsión los proyecta con el importe de la regla: si sabes que un recibo cambiará, ajústalo cuando se cree.
 - Al editar un recurrente se rehacen sus vencimientos pendientes con los datos nuevos. Si habías cambiado a mano alguno de esos pendientes, ese cambio se pierde (los ya pagados no se tocan).
 - Los selectores de fecha son los nativos del navegador y muestran el formato de su idioma. Debajo de cada uno se repite la fecha en español («Miércoles, 28 de octubre de 2026») y el resto de la app usa siempre dd/mm/aaaa.
-- El código de acceso es uno solo para toda la casa: no hay usuarios ni permisos por persona.
+- Dentro de un hogar todo es compartido: no hay permisos por persona, salvo que solo el titular invita y quita miembros.
 - Los tickets:
   - Las capturas nítidas de la app se leen bien; una foto movida, arrugada o con poca luz puede dejar importes ilegibles o dudosos, que la revisión marca. Conviene mirar siempre que «Cuadra con el total».
   - La lectura está afinada para Lidl. En otras tiendas se leen con reglas generales, sin el formato concreto de cada una.
-- La app va por HTTP en la red de casa: el código y los datos no viajan cifrados. No la expongas a Internet.
+- La app va por HTTP en la red de casa: la contraseña y los datos no viajan cifrados. No la expongas a Internet (lo que faltaría para abrirla está en [decisiones](docs/decisiones.md#pendiente-antes-del-registro-público)).

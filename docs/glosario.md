@@ -14,8 +14,13 @@ Lo que ve la persona en la interfaz, cómo se llama en el código y qué es.
 | Fecha excluida | `excludedDates` | Un vencimiento borrado, que no debe volver a crearse. |
 | Resumen (Mes / Año) | `Period` (`mensual` / `anual`) | Las plantillas mensual y anual, con los mismos cálculos. |
 | Copia de seguridad | backup (`serializeBackup`, `parseBackup`) | El JSON con todas las finanzas, con las compras y sus artículos. |
-| Código de acceso | `CUENTAS_CODIGO`, `checkAccessCode` | El código de la casa que da acceso a las finanzas. |
-| Invitado / Con código | `Role`: `invitado` / `admin` | Sin sesión, solo la pantalla de entrada; con sesión, todo. |
+| Cuenta de usuario | `AccountUser` (tabla users) | El correo y la contraseña de una persona, titular o miembro de un hogar. Sustituye al antiguo código de acceso (CUENTAS_CODIGO), que ya no se usa. |
+| Sesión | `SessionInfo` (tabla sessions), cookie `cc_sesion` | Quién ha entrado y en qué hogar, durante 12 horas. |
+| Titular, miembro | `role`: `titular` / `miembro` (`IsTitular`, `esTitular`) | El titular invita y quita miembros y no puede salir del hogar todavía; un miembro ve y cambia lo mismo, y puede salir. |
+| Invitación | `AccountToken` con propósito `invitacion` (tabla account_tokens) | Un enlace de un solo uso, de 7 días, para crear una cuenta en un hogar (o en uno nuevo). Su id público son los 12 primeros caracteres del hash de su token. |
+| Recuperación | `AccountToken` con propósito `recuperacion` | Un enlace de un solo uso, de 1 hora, para cambiar la contraseña; pedir otro invalida el anterior. |
+| Buzón | `IEmailSender`, FileEmailSender (CUENTAS_BUZON_DIR) | La carpeta donde se escriben los correos de la app, uno por archivo: no se envía nada por Internet. |
+| Invitado / Con sesión | `Role`: `invitado` / `miembro` (`SessionUser`) | Sin sesión, solo la pantalla de entrada (y las de los enlaces del correo); con sesión, las cuentas de su hogar. |
 | Compras | `PurchasesPage` | Vista privada de lo pagado en una categoría principal y sus subcategorías durante el mes elegido. |
 | Vincular sin sumar | `Movement.purchase` | Asociar el ticket a un gasto manual compatible que ya cuenta en el presupuesto. |
 | Artículos de la compra, «Detalle de la compra» | `PurchaseDetail` (`lines`, `adjustments`), `PurchaseLine` | Lo comprado en un ticket privado, guardado con el gasto sin cambiarlo. Un detalle vacío es lo mismo que no tenerlo. |
@@ -32,5 +37,6 @@ Lo que ve la persona en la interfaz, cómo se llama en el código y qué es.
 | Texto que no parece un producto | `ParsedTicket.nonProducts` | Líneas sin importe y sin forma de producto (texto de la app, restos): el lector las deja aparte y no cuentan. |
 | Huella del origen | `sourceFingerprint` (`purchases.source_fingerprint`) | El SHA-256 del texto pegado o de las imágenes leídas: impide registrar dos veces la misma compra. No puede cambiar. |
 | — (no se ve) | `UnitOfWork`, `MysqlUnitOfWork` | Una transacción de MySQL con una sola conexión: se guarda todo o nada, y las anidadas se unen a la de fuera. |
-| — (no se ve) | bloqueo (`LockName`: `finance`; `app_locks`) | Lo que pone en serie dos escrituras a la vez: la fila `finance`, y después las filas que cambian (`FOR UPDATE`). |
+| — (no se ve) | bloqueo (`LockName`: `finance`; `households`) | Lo que pone en serie dos escrituras a la vez del mismo hogar: la fila del hogar, y después las filas que cambian (`FOR UPDATE`). |
+| Hogar | `household`, `HouseholdScope` (`households`, `household_id`) | Las cuentas compartidas de una casa: sus categorías, movimientos, recurrentes, compras y metadatos. Cada operación trabaja en uno solo, `hogar-inicial` («Mi hogar») para los datos de antes. |
 | — (no se ve) | base de pruebas (`cuentas_test_*`, `cuentas_claras_e2e`) | Las bases MySQL de Vitest y de las pruebas en navegador, que nunca son `cuentas_claras`. |

@@ -1,222 +1,255 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using CuentasClaras.Application.Auth;
 using CuentasClaras.Application.Common;
 using CuentasClaras.Domain.Auth;
 using CuentasClaras.Infrastructure.Auth;
 using CuentasClaras.Infrastructure.Common;
+using CuentasClaras.Infrastructure.Common.MySql;
 
 namespace CuentasClaras.Tests;
 
-/// <summary>Contratos de acceso con reloj controlado y almacenes reales, sin red ni datos de la instalación.</summary>
+/// <summary>
+/// Entrar, salir y la sesión con hogar: los casos de uso con sus adaptadores reales (sesiones en una base cuentas_test_*,
+/// intentos en memoria) y un reloj controlado, sin esperar minutos.
+/// </summary>
+[Trait("Categoria", TestDatabase.Category)]
 public sealed class AuthTests
 {
-    private const string Code = "codigo-de-ensayo";
     private const string Ip = "192.168.1.20";
+    private const string Wrong = "contraseña-equivocada";
 
-    [Theory(DisplayName = "La configuración rechaza códigos ausentes, cortos o compuestos solo por espacios")]
-    [InlineData(null, "Falta el código de acceso.")]
-    [InlineData("", "Falta el código de acceso.")]
-    [InlineData("abc", "debe tener al menos 4 caracteres.")]
-    [InlineData("     ", "no puede ser solo espacios.")]
-    [InlineData("\t\r\n\uFEFF", "no puede ser solo espacios.")]
-    [InlineData("😀😀😀", "debe tener al menos 4 caracteres.")]
-    public void InvalidConfiguration(string? code, string message)
+    [Fact]
+    public async Task Login_normaliza_el_correo()
     {
-        Assert.Contains(message, Assert.Throws<ArgumentException>(() => AccessCode.Validate(code)).Message);
-        Assert.Throws<ArgumentException>(() => new Sha256CodeVerifier(code));
+        await using var auth = await AuthFixture.Create();
+        var token = await auth.Login.Execute("  Prueba@Ejemplo.TEST ", TestApi.Password, Ip);
+        var session = await auth.Check.Execute(token);
+        Assert.NotNull(session);
+        Assert.Equal(TestApi.Email, session.Email);
+        Assert.Equal("prueba@ejemplo.test", AccountEmail.Key(" Prueba@Ejemplo.TEST\t"));
     }
 
-    [Theory(DisplayName = "La configuración conserva el código y las reglas Unicode de JavaScript")]
-    [InlineData("1234")]
-    [InlineData(" a b ")]
-    [InlineData("😀😀😀😀")]
-    [InlineData("\u0085\u0085\u0085\u0085")]
-    [InlineData("abc\uD800")]
-    public void ValidConfigurationPreservesCode(string code)
+    [Fact]
+    public async Task La_contraseña_mal_da_401_y_el_correo_inexistente_el_mismo_401()
     {
-        Assert.Equal(code, AccessCode.Validate(code));
-        Assert.True(new Sha256CodeVerifier(code).Matches(code));
-    }
-
-    [Fact(DisplayName = "El máximo del código se mide en 200 unidades UTF-16, como el servidor actual")]
-    public void MaximumCodeLength()
-    {
-        var ascii = new string('a', 200);
-        var unicode = string.Concat(Enumerable.Repeat("😀", 100));
-        Assert.Equal(ascii, AccessCode.Validate(ascii));
-        Assert.Equal(unicode, AccessCode.Validate(unicode));
-        foreach (var code in new[] { ascii + "a", unicode + "a" })
-            Assert.Equal("El código de acceso (CUENTAS_CODIGO) puede tener como máximo 200 caracteres.",
-                Assert.Throws<ArgumentException>(() => AccessCode.Validate(code)).Message);
-    }
-
-    [Fact(DisplayName = "El verificador distingue espacios, mayúsculas y Unicode sin normalizar el secreto")]
-    public void VerifierPreservesExactCode()
-    {
-        var verifier = new Sha256CodeVerifier(" café ");
-        Assert.True(verifier.Matches(" café "));
-        Assert.False(verifier.Matches("café"));
-        Assert.False(verifier.Matches(" CAFÉ "));
-        Assert.False(verifier.Matches(" cafe\u0301 "));
-        Assert.False(verifier.Matches(""));
-        Assert.True(new Sha256CodeVerifier("abc\uD800").Matches("abc\uFFFD"));
-    }
-
-    [Fact(DisplayName = "La sesión dura exactamente 12 horas y las consultas no la prolongan")]
-    public void SessionHasAbsoluteExpiration()
-    {
-        var auth = new AuthFixture();
-        var token = auth.Login.Execute(Code, Ip);
-        Assert.Equal(auth.Clock.NowMs() + 43_200_000, auth.Sessions.Get(token));
-        auth.Clock.Advance(43_200_000 - 1);
-        Assert.True(auth.Check.Execute(token));
-        auth.Clock.Advance(1);
-        Assert.False(auth.Check.Execute(token));
-        Assert.Null(auth.Sessions.Get(token));
-        Assert.False(auth.Check.Execute(token));
-    }
-
-    [Fact(DisplayName = "No hay sesión para tokens ausentes, inventados o de otra instancia del servidor")]
-    public void UnknownAndRestartedSessionsAreGuests()
-    {
-        var first = new AuthFixture();
-        var token = first.Login.Execute(Code, Ip);
-        Assert.True(first.Check.Execute(token));
-        Assert.False(first.Check.Execute(null));
-        Assert.False(first.Check.Execute(""));
-        Assert.False(first.Check.Execute("inventado"));
-        Assert.False(new AuthFixture().Check.Execute(token));
-    }
-
-    [Fact(DisplayName = "Cerrar sesión es repetible y solo invalida el token indicado")]
-    public void LogoutIsIdempotentAndScoped()
-    {
-        var auth = new AuthFixture();
-        var first = auth.Login.Execute(Code, Ip);
-        var second = auth.Login.Execute(Code, Ip);
-        var logout = new Logout(auth.Sessions);
-        logout.Execute(first);
-        logout.Execute(first);
-        logout.Execute(null);
-        logout.Execute("");
-        Assert.False(auth.Check.Execute(first));
-        Assert.True(auth.Check.Execute(second));
-    }
-
-    [Fact(DisplayName = "Solo un acceso correcto sustituye la sesión anterior y purga las caducadas")]
-    public void SuccessfulLoginReplacesPreviousSession()
-    {
-        var auth = new AuthFixture();
-        var previous = auth.Login.Execute(Code, Ip);
-        auth.Sessions.Set("caducada", auth.Clock.NowMs());
-        Assert.Throws<AppError>(() => auth.Login.Execute("incorrecto", Ip, previous));
-        Assert.True(auth.Check.Execute(previous));
-        var current = auth.Login.Execute(Code, Ip, previous);
-        Assert.NotEqual(previous, current);
-        Assert.False(auth.Check.Execute(previous));
-        Assert.True(auth.Check.Execute(current));
-        Assert.Null(auth.Sessions.Get("caducada"));
-    }
-
-    [Fact(DisplayName = "Cinco fallos dan 401 y el siguiente intento se bloquea aunque acierte el código")]
-    public void FiveFailuresLockAllFurtherAttempts()
-    {
-        var auth = new AuthFixture();
-        for (var index = 0; index < 5; index++)
+        await using var auth = await AuthFixture.Create();
+        var wrongPassword = await Assert.ThrowsAsync<AppError>(() => auth.Login.Execute(TestApi.Email, Wrong, Ip));
+        var unknownEmail = await Assert.ThrowsAsync<AppError>(() => auth.Login.Execute("nadie@ejemplo.test", TestApi.Password, Ip));
+        foreach (var error in new[] { wrongPassword, unknownEmail })
         {
-            var error = Assert.Throws<AppError>(() => auth.Login.Execute("incorrecto", Ip));
             Assert.Equal("UNAUTHORIZED", error.Code);
-            Assert.Equal("El código no es correcto.", error.Message);
+            Assert.Equal("El correo o la contraseña no son correctos.", error.Message);
             Assert.Null(error.RetryAfterSeconds);
         }
-        foreach (var code in new[] { Code, "incorrecto" })
-        {
-            var error = Assert.Throws<AppError>(() => auth.Login.Execute(code, Ip));
-            Assert.Equal("TOO_MANY_ATTEMPTS", error.Code);
-            Assert.Equal("Demasiados intentos con un código incorrecto. Vuelve a intentarlo dentro de 15 min.",
-                error.Message);
-            Assert.Equal(900, error.RetryAfterSeconds);
-        }
     }
 
-    [Fact(DisplayName = "El bloqueo termina a los 15 minutos del quinto fallo y redondea Retry-After hacia arriba")]
-    public void LockExpiresAtExactBoundary()
+    [Theory]
+    [InlineData("", "contraseña-de-prueba")]
+    [InlineData("   ", "contraseña-de-prueba")]
+    [InlineData("prueba@ejemplo.test", "")]
+    public async Task Sin_correo_o_sin_contraseña_pide_los_dos_y_no_cuenta_como_intento(string email, string password)
     {
-        var auth = new AuthFixture();
-        for (var index = 0; index < 4; index++) Fail(auth);
+        await using var auth = await AuthFixture.Create();
+        for (var i = 0; i < 6; i++)
+        {
+            var error = await Assert.ThrowsAsync<AppError>(() => auth.Login.Execute(email, password, Ip));
+            Assert.Equal("VALIDATION", error.Code);
+            Assert.Equal("Escribe tu correo y tu contraseña.", error.Message);
+        }
+        Assert.Null(auth.Attempts.Get(AttemptKeys.Ip(Ip)));
+        Assert.NotNull(await auth.Check.Execute(await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip)));
+    }
+
+    [Fact]
+    public async Task Cinco_fallos_bloquean_15_minutos_por_IP_y_por_correo()
+    {
+        await using var auth = await AuthFixture.Create();
+        await auth.AddUser("ana@ejemplo.test", "usuario-ana");
+        for (var i = 0; i < 5; i++) await Fail(auth, TestApi.Email, Ip);
+
+        // La misma IP, aunque acierte: bloqueada.
+        await Locked(auth, TestApi.Email, Ip, 900);
+        // Otra IP con el mismo correo: bloqueado por el correo.
+        await Locked(auth, TestApi.Email, "192.168.1.21", 900);
+        // Otra cuenta desde la misma IP: bloqueada por la IP.
+        await Locked(auth, "ana@ejemplo.test", Ip, 900);
+        // Otra cuenta desde otra IP: entra.
+        Assert.NotNull(await auth.Check.Execute(await auth.Login.Execute("ana@ejemplo.test", TestApi.Password, "192.168.1.21")));
+
+        auth.Clock.Advance(900_000);
+        Assert.NotNull(await auth.Check.Execute(await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip)));
+    }
+
+    [Fact]
+    public async Task Restablecer_la_contraseña_cierra_las_demas_sesiones()
+    {
+        // El caso de uso de restablecer llega en la Tarea 5: aquí, que DeleteForUser corta todas las sesiones de esa cuenta.
+        await using var auth = await AuthFixture.Create();
+        await auth.AddUser("ana@ejemplo.test", "usuario-ana");
+        var phone = await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip);
+        var laptop = await auth.Login.Execute(TestApi.Email, TestApi.Password, "192.168.1.21");
+        var other = await auth.Login.Execute("ana@ejemplo.test", TestApi.Password, Ip);
+        await auth.Sessions.DeleteForUser(TestApi.UserId);
+        Assert.Null(await auth.Check.Execute(phone));
+        Assert.Null(await auth.Check.Execute(laptop));
+        Assert.NotNull(await auth.Check.Execute(other));
+    }
+
+    [Fact]
+    public async Task La_sesion_dice_quien_eres_y_en_que_hogar()
+    {
+        await using var auth = await AuthFixture.Create();
+        var session = await auth.Check.Execute(await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip));
+        Assert.Equal(new SessionInfo(TestApi.UserId, "hogar-inicial", TestApi.Name, TestApi.Email, "Mi hogar", true), session);
+        await auth.AddUser("ana@ejemplo.test", "usuario-ana", role: "miembro");
+        var member = await auth.Check.Execute(await auth.Login.Execute("ana@ejemplo.test", TestApi.Password, Ip));
+        Assert.False(member!.IsTitular);
+    }
+
+    [Fact]
+    public async Task La_base_solo_guarda_el_SHA_256_de_la_cookie()
+    {
+        await using var auth = await AuthFixture.Create();
+        var token = await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip);
+        Assert.Matches("^[0-9a-f]{64}$", token);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+        Assert.Equal(1L, await auth.Test.Scalar("SELECT COUNT(*) FROM sessions WHERE token_hash = ? AND user_id = ? AND household_id = 'hogar-inicial'",
+            hash, TestApi.UserId));
+        Assert.Equal(0L, await auth.Test.Scalar("SELECT COUNT(*) FROM sessions WHERE token_hash = ?", token));
+    }
+
+    [Fact]
+    public async Task La_sesion_dura_exactamente_12_horas_y_consultarla_no_la_prolonga()
+    {
+        await using var auth = await AuthFixture.Create();
+        var token = await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip);
+        Assert.Equal(auth.Clock.NowMs() + 43_200_000, (await auth.Sessions.Find(auth.Hash(token)))!.ExpiresAt);
+        auth.Clock.Advance(43_200_000 - 1);
+        Assert.NotNull(await auth.Check.Execute(token));
+        Assert.Equal(auth.Clock.NowMs() + 1, (await auth.Sessions.Find(auth.Hash(token)))!.ExpiresAt);
+        auth.Clock.Advance(1);
+        Assert.Null(await auth.Check.Execute(token));
+        // Consultar una caducada la borra.
+        Assert.Null(await auth.Sessions.Find(auth.Hash(token)));
+    }
+
+    [Fact]
+    public async Task No_hay_sesion_sin_token_con_uno_inventado_o_de_una_cuenta_borrada_y_reiniciar_no_echa_a_nadie()
+    {
+        await using var auth = await AuthFixture.Create();
+        var token = await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip);
+        Assert.Null(await auth.Check.Execute(null));
+        Assert.Null(await auth.Check.Execute(""));
+        Assert.Null(await auth.Check.Execute(new string('a', 64)));
+        // Otra instancia del host (otro Login y otro CheckSession) sobre la misma base ve la sesión: viven en MySQL.
+        Assert.NotNull(await new CheckSession(auth.Sessions, auth.Accounts, new RandomAccountTokens(), auth.Clock).Execute(token));
+        await auth.Accounts.DeleteUser(TestApi.UserId);
+        Assert.Null(await auth.Check.Execute(token));
+    }
+
+    [Fact]
+    public async Task Cerrar_sesion_es_repetible_y_solo_invalida_ese_token()
+    {
+        await using var auth = await AuthFixture.Create();
+        var first = await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip);
+        var second = await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip);
+        var logout = new Logout(auth.Sessions, new RandomAccountTokens());
+        await logout.Execute(first);
+        await logout.Execute(first);
+        await logout.Execute(null);
+        await logout.Execute("");
+        Assert.Null(await auth.Check.Execute(first));
+        Assert.NotNull(await auth.Check.Execute(second));
+    }
+
+    [Fact]
+    public async Task Solo_un_acceso_correcto_sustituye_la_sesion_anterior_y_purga_las_caducadas()
+    {
+        await using var auth = await AuthFixture.Create();
+        var previous = await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip);
+        await auth.Sessions.Create(new string('c', 64), TestApi.UserId, "hogar-inicial", auth.Clock.NowMs());
+        await Assert.ThrowsAsync<AppError>(() => auth.Login.Execute(TestApi.Email, Wrong, Ip, previous));
+        Assert.NotNull(await auth.Check.Execute(previous));
+        var current = await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip, previous);
+        Assert.NotEqual(previous, current);
+        Assert.Null(await auth.Check.Execute(previous));
+        Assert.NotNull(await auth.Check.Execute(current));
+        Assert.Null(await auth.Sessions.Find(new string('c', 64)));
+    }
+
+    [Fact]
+    public async Task El_bloqueo_termina_a_los_15_minutos_del_quinto_fallo_y_redondea_Retry_After_hacia_arriba()
+    {
+        await using var auth = await AuthFixture.Create();
+        for (var i = 0; i < 4; i++) await Fail(auth, TestApi.Email, Ip);
         auth.Clock.Advance(60_000);
-        Fail(auth);
+        await Fail(auth, TestApi.Email, Ip);
         // La ventana del primer fallo puede terminar antes que el bloqueo del quinto.
         auth.Clock.Advance(840_000);
-        var minute = Assert.Throws<AppError>(() => auth.Login.Execute(Code, Ip));
-        Assert.Equal(60, minute.RetryAfterSeconds);
+        var minute = await Locked(auth, TestApi.Email, Ip, 60);
         Assert.EndsWith("dentro de 1 min.", minute.Message);
         auth.Clock.Advance(59_999);
-        Assert.Equal(1, Assert.Throws<AppError>(() => auth.Login.Execute(Code, Ip)).RetryAfterSeconds);
+        await Locked(auth, TestApi.Email, Ip, 1);
         auth.Clock.Advance(1);
-        Assert.True(auth.Check.Execute(auth.Login.Execute(Code, Ip)));
-        Assert.Null(auth.Attempts.Get(Ip));
+        Assert.NotNull(await auth.Check.Execute(await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip)));
+        Assert.Null(auth.Attempts.Get(AttemptKeys.Ip(Ip)));
+        Assert.Null(auth.Attempts.Get(AttemptKeys.Email(TestApi.Email)));
     }
 
-    [Fact(DisplayName = "Los fallos sin bloqueo se olvidan a los 15 minutos del primero")]
-    public void AttemptWindowExpiresAtExactBoundary()
+    [Fact]
+    public async Task Los_fallos_sin_bloqueo_se_olvidan_a_los_15_minutos_del_primero()
     {
-        var auth = new AuthFixture();
-        Fail(auth);
+        await using var auth = await AuthFixture.Create();
+        await Fail(auth, TestApi.Email, Ip);
         auth.Clock.Advance(899_999);
-        Fail(auth);
-        Assert.Equal(2, auth.Attempts.Get(Ip)?.Failures);
+        await Fail(auth, TestApi.Email, Ip);
+        Assert.Equal(2, auth.Attempts.Get(AttemptKeys.Ip(Ip))?.Failures);
+        Assert.Equal(2, auth.Attempts.Get(AttemptKeys.Email(TestApi.Email))?.Failures);
         auth.Clock.Advance(1);
-        for (var index = 0; index < 4; index++) Fail(auth);
-        Assert.Equal(4, auth.Attempts.Get(Ip)?.Failures);
-        Assert.True(auth.Check.Execute(auth.Login.Execute(Code, Ip)));
+        for (var i = 0; i < 4; i++) await Fail(auth, TestApi.Email, Ip);
+        Assert.Equal(4, auth.Attempts.Get(AttemptKeys.Ip(Ip))?.Failures);
+        Assert.NotNull(await auth.Check.Execute(await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip)));
     }
 
-    [Fact(DisplayName = "Un acceso correcto reinicia los fallos y el bloqueo de una IP no afecta a otra")]
-    public void AttemptsAreResetOnSuccessAndIsolatedByIp()
+    [Fact]
+    public async Task Un_acierto_reinicia_los_fallos_y_el_bloqueo_de_una_IP_no_afecta_a_otra()
     {
-        var auth = new AuthFixture();
-        for (var index = 0; index < 4; index++) Fail(auth);
-        auth.Login.Execute(Code, Ip);
-        Assert.Null(auth.Attempts.Get(Ip));
-        for (var index = 0; index < 5; index++) Fail(auth);
-        Assert.Equal("TOO_MANY_ATTEMPTS", Assert.Throws<AppError>(() => auth.Login.Execute(Code, Ip)).Code);
-        Assert.True(auth.Check.Execute(auth.Login.Execute(Code, "192.168.1.21")));
-        Assert.Equal("TOO_MANY_ATTEMPTS", Assert.Throws<AppError>(() => auth.Login.Execute(Code, Ip)).Code);
+        await using var auth = await AuthFixture.Create();
+        for (var i = 0; i < 4; i++) await Fail(auth, TestApi.Email, Ip);
+        await auth.Login.Execute(TestApi.Email, TestApi.Password, Ip);
+        Assert.Null(auth.Attempts.Get(AttemptKeys.Ip(Ip)));
+        Assert.Null(auth.Attempts.Get(AttemptKeys.Email(TestApi.Email)));
+        // Cinco correos distintos desde la misma IP: bloquean la IP, no la cuenta.
+        for (var i = 0; i < 5; i++) await Fail(auth, $"nadie{i}@ejemplo.test", Ip);
+        await Locked(auth, TestApi.Email, Ip, 900);
+        Assert.NotNull(await auth.Check.Execute(await auth.Login.Execute(TestApi.Email, TestApi.Password, "192.168.1.21")));
+        await Locked(auth, TestApi.Email, Ip, 900);
     }
 
-    [Fact(DisplayName = "Los intentos concurrentes no pierden fallos ni admiten más de cinco códigos incorrectos")]
-    public async Task ConcurrentFailuresAreAtomic()
+    [Fact]
+    public async Task Los_intentos_concurrentes_no_pierden_fallos_ni_admiten_mas_de_cinco_contraseñas_incorrectas()
     {
-        var auth = new AuthFixture();
+        await using var auth = await AuthFixture.Create();
         var outcomes = new ConcurrentBag<string>();
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var tasks = Enumerable.Range(0, 32).Select(_ => Task.Run(async () =>
         {
             await start.Task;
-            var error = Assert.Throws<AppError>(() => auth.Login.Execute("incorrecto", Ip));
+            var error = await Assert.ThrowsAsync<AppError>(() => auth.Login.Execute(TestApi.Email, Wrong, Ip));
             outcomes.Add(error.Code);
         })).ToArray();
         start.SetResult();
         await Task.WhenAll(tasks);
         Assert.Equal(5, outcomes.Count(code => code == "UNAUTHORIZED"));
         Assert.Equal(27, outcomes.Count(code => code == "TOO_MANY_ATTEMPTS"));
-        Assert.Equal(5, auth.Attempts.Get(Ip)?.Failures);
+        Assert.Equal(5, auth.Attempts.Get(AttemptKeys.Ip(Ip))?.Failures);
     }
 
-    [Fact(DisplayName = "Los almacenes conservan claves distintas y purgan solo sesiones ya caducadas")]
-    public void StoresUseExactKeysAndExpiration()
+    [Fact]
+    public void El_almacen_de_intentos_usa_claves_exactas()
     {
-        var sessions = new InMemorySessionStore();
-        sessions.Set("token", 100);
-        sessions.Set("TOKEN", 101);
-        sessions.Set("anterior", 99);
-        sessions.DeleteExpired(100);
-        Assert.Null(sessions.Get("token"));
-        Assert.Null(sessions.Get("anterior"));
-        Assert.Equal(101, sessions.Get("TOKEN"));
-        sessions.Delete("ausente");
-
         var attempts = new InMemoryAttemptStore();
         attempts.Set("IP", new Attempts(1, 100, null));
         Assert.Null(attempts.Get("ip"));
@@ -224,10 +257,12 @@ public sealed class AuthTests
         attempts.Delete("IP");
         attempts.Delete("IP");
         Assert.Null(attempts.Get("IP"));
+        // La IP y el correo no comparten espacio de claves.
+        Assert.NotEqual(AttemptKeys.Ip("prueba@ejemplo.test"), AttemptKeys.Email("prueba@ejemplo.test"));
     }
 
-    [Fact(DisplayName = "Los adaptadores crean tokens hexadecimales y UUID distintos con reloj Unix")]
-    public void RuntimeAdaptersUseExpectedFormats()
+    [Fact]
+    public void Los_adaptadores_crean_tokens_hexadecimales_y_UUID_distintos_con_reloj_Unix()
     {
         var tokens = new RandomTokenGenerator();
         var ids = new UuidGenerator();
@@ -243,22 +278,250 @@ public sealed class AuthTests
         Assert.InRange(now, before, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
 
-    private static void Fail(AuthFixture auth) =>
-        Assert.Equal("UNAUTHORIZED", Assert.Throws<AppError>(() => auth.Login.Execute("incorrecto", Ip)).Code);
-
-    /// <summary>Instancia independiente como la de cada host; solo se sustituye la fuente de tiempo.</summary>
-    private sealed class AuthFixture
+    [Fact]
+    public async Task Un_login_que_verifico_la_contrasena_antigua_no_abre_sesion_si_se_restablece_a_la_vez()
     {
-        public ControlledClock Clock { get; } = new();
-        public InMemorySessionStore Sessions { get; } = new();
-        public InMemoryAttemptStore Attempts { get; } = new();
-        public Login Login { get; }
-        public CheckSession Check { get; }
-
-        public AuthFixture()
+        await using var auth = await AuthFixture.Create();
+        // La carrera, con un puerto controlado: justo después de comprobar la contraseña (fuera de la transacción del
+        // login), otra petición restablece la contraseña y cierra las sesiones de la cuenta, como ResetPassword.
+        var racing = new RacingHasher(new IdentityPasswordHasher(), async () =>
         {
-            Login = new Login(new Sha256CodeVerifier(Code), new RandomTokenGenerator(), Sessions, Attempts, Clock);
-            Check = new CheckSession(Sessions, Clock);
+            await auth.Accounts.UpdatePassword(TestApi.UserId, new IdentityPasswordHasher().Hash("otra-contraseña-larga"), "sello-nuevo");
+            await auth.Sessions.DeleteForUser(TestApi.UserId);
+        });
+        var login = new Login(auth.Accounts, auth.Sessions, racing, new RandomTokenGenerator(), new RandomAccountTokens(), auth.Attempts,
+            auth.Clock, new MySqlUnitOfWork(auth.Database));
+        var error = await Assert.ThrowsAsync<AppError>(() => login.Execute(TestApi.Email, TestApi.Password, "10.0.0.9"));
+        Assert.Equal("UNAUTHORIZED", error.Code);
+        Assert.Equal("El correo o la contraseña no son correctos.", error.Message);
+        Assert.Equal(0L, await auth.Test.Scalar("SELECT COUNT(*) FROM sessions WHERE user_id = ?", TestApi.UserId));
+        // Sin la carrera, la contraseña nueva entra.
+        Assert.NotNull(await auth.Check.Execute(await auth.Login.Execute(TestApi.Email, "otra-contraseña-larga", "10.0.0.9")));
+    }
+
+    [Fact]
+    public async Task Dos_recuperaciones_a_la_vez_dejan_un_solo_enlace_valido()
+    {
+        await using var auth = await AuthFixture.Create();
+        var mail = Path.Combine(Path.GetTempPath(), $"cuentas-buzon-{Guid.NewGuid():N}");
+        try
+        {
+            // La carrera, con un puerto controlado: la primera petición, después de revocar los enlaces anteriores y antes de
+            // crear el suyo, espera a que la segunda también haya revocado (o 2 s, si la segunda espera su turno en MySQL).
+            // Sin el bloqueo de la cuenta, las dos revocan antes de que exista ningún enlace y quedan dos válidos.
+            var store = new MeetAtRevoke(auth.Accounts);
+            var reset = new RequestPasswordReset(store, new RandomAccountTokens(), new FileEmailSender(mail, auth.Clock), new InMemoryAttemptStore(),
+                auth.Clock, new MySqlUnitOfWork(auth.Database), "http://casa.ejemplo.test");
+            await Task.WhenAll(Task.Run(() => reset.Execute(TestApi.Email, "10.0.0.1"), TestContext.Current.CancellationToken),
+                Task.Run(() => reset.Execute(TestApi.Email, "10.0.0.2"), TestContext.Current.CancellationToken));
+            Assert.Equal(1L, await auth.Test.Scalar(
+                "SELECT COUNT(*) FROM account_tokens WHERE purpose = 'recuperacion' AND used_at IS NULL AND email_key = ?", TestApi.Email));
+            Assert.Equal(2L, await auth.Test.Scalar("SELECT COUNT(*) FROM account_tokens WHERE purpose = 'recuperacion'"));
+        }
+        finally
+        {
+            if (Directory.Exists(mail)) Directory.Delete(mail, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Recuperar_bloquea_la_cuenta_antes_de_leer_nada()
+    {
+        await using var auth = await AuthFixture.Create();
+        var mail = Path.Combine(Path.GetTempPath(), $"cuentas-buzon-{Guid.NewGuid():N}");
+        try
+        {
+            var reset = new RequestPasswordReset(auth.Accounts, new RandomAccountTokens(), new FileEmailSender(mail, auth.Clock),
+                new InMemoryAttemptStore(), auth.Clock, new MySqlUnitOfWork(auth.Database), "http://casa.ejemplo.test");
+            // Otra operación tiene la cuenta bloqueada (como un login o un restablecimiento en curso): la petición espera.
+            var other = await auth.Test.Connect();
+            var transaction = await other.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            await MySqlCommands.Query(other, transaction, "SELECT id FROM users WHERE id = ? FOR UPDATE", [TestApi.UserId],
+                reader => reader.GetString(0), TestContext.Current.CancellationToken);
+            var request = Task.Run(() => reset.Execute(TestApi.Email, "10.0.0.1"), TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+            Assert.False(request.IsCompleted);
+            Assert.Equal(0L, await auth.Test.Scalar("SELECT COUNT(*) FROM account_tokens WHERE purpose = 'recuperacion'"));
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+            await request;
+            Assert.Equal(1L, await auth.Test.Scalar("SELECT COUNT(*) FROM account_tokens WHERE purpose = 'recuperacion' AND used_at IS NULL"));
+        }
+        finally
+        {
+            if (Directory.Exists(mail)) Directory.Delete(mail, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Restablecer_mientras_se_pide_otro_enlace_bloquea_en_el_mismo_orden_y_no_se_interbloquea()
+    {
+        await using var auth = await AuthFixture.Create();
+        var tokens = new RandomAccountTokens();
+        var link = tokens.NewToken();
+        await auth.Accounts.InsertToken(new AccountToken(tokens.Hash(link), "recuperacion", TestApi.Email, null, null,
+            auth.Clock.NowMs() + 60 * 60 * 1000, null), null, "2026-12-17T10:00:00.000Z");
+        var reset = new ResetPassword(auth.Accounts, auth.Sessions, new IdentityPasswordHasher(), tokens, new UuidGenerator(), auth.Clock,
+            new MySqlUnitOfWork(auth.Database));
+
+        // Otra conexión hace lo que RequestPasswordReset: la cuenta primero.
+        var other = await auth.Test.Connect();
+        var request = await other.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await MySqlCommands.Query(other, request, "SELECT id FROM users WHERE email_key = ? FOR UPDATE", [TestApi.Email],
+            reader => reader.GetString(0), TestContext.Current.CancellationToken);
+        var using_ = Task.Run(() => reset.Execute(link, "otra-contraseña-larga"), TestContext.Current.CancellationToken);
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        Assert.False(using_.IsCompleted);
+        // Mientras espera la cuenta, el restablecimiento no tiene el token: si lo tuviera, la revocación de abajo cerraría
+        // un ciclo (interbloqueo).
+        await AssertFree(auth, "SELECT token_hash FROM account_tokens WHERE token_hash = ? FOR UPDATE NOWAIT", tokens.Hash(link));
+        await MySqlCommands.Execute(other, request,
+            "UPDATE account_tokens SET used_at = ? WHERE purpose = 'recuperacion' AND email_key = ? AND used_at IS NULL",
+            [auth.Clock.NowMs(), TestApi.Email], TestContext.Current.CancellationToken);
+        await request.CommitAsync(TestContext.Current.CancellationToken);
+        // El enlace quedó revocado por la petición nueva: el mismo 400 de siempre, sin cambiar la contraseña.
+        var error = await Assert.ThrowsAsync<AppError>(() => using_);
+        Assert.Equal(("VALIDATION", ResetPassword.Invalid), (error.Code, error.Message));
+        await auth.Login.Execute(TestApi.Email, TestApi.Password, "10.0.0.1");
+    }
+
+    [Fact]
+    public async Task Aceptar_una_invitacion_toma_el_hogar_antes_que_el_token()
+    {
+        await using var auth = await AuthFixture.Create();
+        var tokens = new RandomAccountTokens();
+        var invitation = tokens.NewToken();
+        await auth.Accounts.InsertToken(new AccountToken(tokens.Hash(invitation), "invitacion", "nueva@ejemplo.test", "hogar-inicial", "miembro",
+            auth.Clock.NowMs() + 60 * 60 * 1000, null), null, "2026-12-17T10:00:00.000Z");
+        var accept = new AcceptInvitation(auth.Accounts, auth.Sessions, new IdentityPasswordHasher(), tokens, new RandomTokenGenerator(),
+            new NoSeed(), new UuidGenerator(), auth.Clock, new MySqlUnitOfWork(auth.Database));
+
+        // Otra conexión tiene el hogar (como quitar a un miembro o npm run invitar): la aceptación espera sin tener el token.
+        var other = await auth.Test.Connect();
+        var holder = await other.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await MySqlCommands.Query(other, holder, "SELECT id FROM households WHERE id = 'hogar-inicial' FOR UPDATE", [],
+            reader => reader.GetString(0), TestContext.Current.CancellationToken);
+        var accepting = Task.Run(() => accept.Execute(invitation, "Nueva", TestApi.Password, null), TestContext.Current.CancellationToken);
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        Assert.False(accepting.IsCompleted);
+        await AssertFree(auth, "SELECT token_hash FROM account_tokens WHERE token_hash = ? FOR UPDATE NOWAIT", tokens.Hash(invitation));
+        await holder.CommitAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(await auth.Check.Execute(await accepting));
+    }
+
+    /// <summary>Esa fila no la tiene bloqueada nadie: una tercera conexión la bloquea al momento (NOWAIT) y la suelta.</summary>
+    private static async Task AssertFree(AuthFixture auth, string sql, string key)
+    {
+        var third = await auth.Test.Connect();
+        var transaction = await third.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        var rows = await MySqlCommands.Query(third, transaction, sql, [key], reader => reader.GetString(0), TestContext.Current.CancellationToken);
+        Assert.Single(rows);
+        await transaction.RollbackAsync(TestContext.Current.CancellationToken);
+    }
+
+    private sealed class NoSeed : IHouseholdSeed
+    {
+        public Task Seed(string householdId, string now) => throw new InvalidOperationException("Esta prueba no crea hogares.");
+    }
+
+    /// <summary>El almacén real, salvo que, tras RevokeTokens, la primera llamada espera a que la segunda también revoque.</summary>
+    private sealed class MeetAtRevoke(IAccountStore inner) : IAccountStore
+    {
+        private readonly TaskCompletionSource second = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int calls;
+
+        public async Task RevokeTokens(string purpose, string emailKey, long nowMs)
+        {
+            await inner.RevokeTokens(purpose, emailKey, nowMs);
+            if (Interlocked.Increment(ref calls) == 1) await Task.WhenAny(second.Task, Task.Delay(2000, TestContext.Current.CancellationToken));
+            else second.TrySetResult();
+        }
+
+        public Task<AccountUser?> FindUserByEmail(string emailKey) => inner.FindUserByEmail(emailKey);
+        public Task<AccountUser?> GetUser(string id) => inner.GetUser(id);
+        public Task<AccountUser?> LockUser(string id) => inner.LockUser(id);
+        public Task<AccountUser?> LockUserByEmail(string emailKey) => inner.LockUserByEmail(emailKey);
+        public Task<bool> LockHousehold(string id) => inner.LockHousehold(id);
+        public Task<string?> GetHouseholdName(string id) => inner.GetHouseholdName(id);
+        public Task InsertHousehold(string id, string name, string createdAt) => inner.InsertHousehold(id, name, createdAt);
+        public Task InsertUser(AccountUser user, string createdAt) => inner.InsertUser(user, createdAt);
+        public Task UpdatePassword(string userId, string passwordHash, string newSecurityStamp) => inner.UpdatePassword(userId, passwordHash, newSecurityStamp);
+        public Task<IReadOnlyList<AccountUser>> ListMembers(string householdId) => inner.ListMembers(householdId);
+        public Task<bool> DeleteUser(string id) => inner.DeleteUser(id);
+        public Task InsertToken(AccountToken token, string? createdBy, string createdAt) => inner.InsertToken(token, createdBy, createdAt);
+        public Task<AccountToken?> GetToken(string tokenHash) => inner.GetToken(tokenHash);
+        public Task<AccountToken?> LockToken(string tokenHash) => inner.LockToken(tokenHash);
+        public Task<bool> MarkTokenUsed(string tokenHash, long nowMs) => inner.MarkTokenUsed(tokenHash, nowMs);
+        public Task<IReadOnlyList<AccountToken>> ListPendingInvitations(string householdId, long nowMs) => inner.ListPendingInvitations(householdId, nowMs);
+        public Task<bool> DeleteToken(string tokenHash, string householdId) => inner.DeleteToken(tokenHash, householdId);
+    }
+
+    /// <summary>El hash de verdad, con algo que ocurre justo después de comprobar la contraseña (una sola vez).</summary>
+    private sealed class RacingHasher(IPasswordHasher inner, Func<Task> afterVerify) : IPasswordHasher
+    {
+        private Func<Task>? pending = afterVerify;
+
+        public string Hash(string password) => inner.Hash(password);
+
+        public bool Verify(string hash, string password)
+        {
+            var result = inner.Verify(hash, password);
+            var run = Interlocked.Exchange(ref pending, null);
+            run?.Invoke().GetAwaiter().GetResult();
+            return result;
+        }
+
+        public IReadOnlyList<string> Validate(string password) => inner.Validate(password);
+    }
+
+    private static async Task Fail(AuthFixture auth, string email, string ip) =>
+        Assert.Equal("UNAUTHORIZED", (await Assert.ThrowsAsync<AppError>(() => auth.Login.Execute(email, Wrong, ip))).Code);
+
+    private static async Task<AppError> Locked(AuthFixture auth, string email, string ip, int retryAfter)
+    {
+        var error = await Assert.ThrowsAsync<AppError>(() => auth.Login.Execute(email, TestApi.Password, ip));
+        Assert.Equal("TOO_MANY_ATTEMPTS", error.Code);
+        Assert.Equal(retryAfter, error.RetryAfterSeconds);
+        Assert.Equal($"Demasiados intentos fallidos. Vuelve a intentarlo dentro de {AccessPolicy.MinutesLeft(retryAfter * 1000L)} min.", error.Message);
+        return error;
+    }
+
+    /// <summary>Una base de pruebas con la cuenta de ensayo en el hogar inicial y los casos de uso como los compone el host.</summary>
+    private sealed class AuthFixture : IAsyncDisposable
+    {
+        public required TestDatabase Test { get; init; }
+        public required MySqlDatabase Database { get; init; }
+        public ControlledClock Clock { get; } = new();
+        public InMemoryAttemptStore Attempts { get; } = new();
+        public required MySqlSessionStore Sessions { get; init; }
+        public required MySqlAccountStore Accounts { get; init; }
+        public Login Login { get; private set; } = null!;
+        public CheckSession Check { get; private set; } = null!;
+
+        public static async Task<AuthFixture> Create()
+        {
+            var test = await TestDatabase.Create();
+            var (database, _) = await test.Open();
+            var fixture = new AuthFixture
+            {
+                Test = test, Database = database, Sessions = new MySqlSessionStore(database), Accounts = new MySqlAccountStore(database),
+            };
+            var hashes = new RandomAccountTokens();
+            fixture.Login = new Login(fixture.Accounts, fixture.Sessions, new IdentityPasswordHasher(), new RandomTokenGenerator(), hashes,
+                fixture.Attempts, fixture.Clock, new MySqlUnitOfWork(database));
+            fixture.Check = new CheckSession(fixture.Sessions, fixture.Accounts, hashes, fixture.Clock);
+            await TestApi.SeedAccount(database);
+            return fixture;
+        }
+
+        public Task AddUser(string email, string id, string role = "titular") =>
+            TestApi.SeedAccount(Database, email, id: id, role: role, name: "Ana");
+
+        public string Hash(string token) => new RandomAccountTokens().Hash(token);
+
+        public async ValueTask DisposeAsync()
+        {
+            await Database.DisposeAsync();
+            await Test.DisposeAsync();
         }
     }
 

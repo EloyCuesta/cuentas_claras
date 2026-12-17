@@ -67,7 +67,7 @@ internal sealed class TestDatabase : IAsyncDisposable
         IReadOnlyList<MySqlMigration>? migrations = null)
     {
         var result = await MySqlDatabase.Open(Settings,
-            new MigrationOptions(clock ?? new FixedClock(), seed ? DefaultCategorySeed.Insert : null, migrations),
+            new MigrationOptions(clock ?? new FixedClock(), seed ? DefaultCategorySeed.InsertInNewDatabase : null, migrations),
             TestContext.Current.CancellationToken);
         opened.Add(result.Database);
         return result;

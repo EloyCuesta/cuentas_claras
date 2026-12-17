@@ -62,7 +62,11 @@ public sealed class HttpContractTests
     /// <summary>Rutas propias de .NET con pruebas HTTP independientes de los contratos de Express.</summary>
     private static readonly (string Method, string Pattern)[] DotnetOnly =
         [("GET", "/api/summary/month"), ("GET", "/api/summary/year"), ("POST", "/api/compras"), ("POST", "/api/compras/leer"),
-         ("PUT", "/api/compras/:id"), ("POST", "/api/compras/alias")];
+         ("PUT", "/api/compras/:id"), ("POST", "/api/compras/alias"),
+         // Las cuentas y el hogar (plan de hogares, Tarea 5): AccountHttpTests.
+         ("POST", "/api/auth/invitacion"), ("POST", "/api/auth/registro"), ("POST", "/api/auth/recuperar"), ("POST", "/api/auth/restablecer"),
+         ("GET", "/api/hogar"), ("POST", "/api/hogar/invitaciones"), ("DELETE", "/api/hogar/invitaciones/:id"),
+         ("DELETE", "/api/hogar/miembros/:id"), ("POST", "/api/hogar/salir")];
 
     [Fact]
     public void Atiende_exactamente_los_16_pares_de_Express_sin_la_Despensa_cada_uno_tiene_un_paso_2xx_y_todo_paso_va_a_una_ruta_que_existe()
@@ -114,8 +118,7 @@ public sealed class HttpContractTests
 
         await using var database = await TestDatabase.Create();
         var (opened, _) = await database.Open(clock);
-        await using var api = await TestApi.Start(opened, clock, ids, login: setup.GetProperty("login").GetBoolean(),
-            code: setup.GetProperty("accessCode").GetString()!);
+        await using var api = await TestApi.Start(opened, clock, ids, login: setup.GetProperty("login").GetBoolean());
         var name = scenario.GetProperty("name").GetString();
         foreach (var step in scenario.GetProperty("steps").EnumerateArray())
         {

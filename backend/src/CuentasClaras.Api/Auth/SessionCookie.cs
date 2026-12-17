@@ -15,8 +15,11 @@ public static class SessionCookie
         return null;
     }
 
-    public static string Set(string token) => $"cc_sesion={token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=43200";
-    public static string Clear => "cc_sesion=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0";
+    /// <summary>La cookie de una sesión nueva; con <paramref name="secure"/> (CUENTAS_COOKIE_SECURE=1), solo por HTTPS.</summary>
+    public static string Set(string token, bool secure = false) =>
+        $"cc_sesion={token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=43200" + (secure ? "; Secure" : "");
+
+    public static string Clear(bool secure = false) => "cc_sesion=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0" + (secure ? "; Secure" : "");
 
     private static string Trim(string value) => value.Trim('\u0009', '\u000a', '\u000b', '\u000c', '\u000d',
         '\u0020', '\u00a0', '\u1680', '\u2000', '\u2001', '\u2002', '\u2003', '\u2004', '\u2005',

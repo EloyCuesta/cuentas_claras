@@ -2,8 +2,11 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using CuentasClaras.Api.Composition;
+using CuentasClaras.Application.Auth;
 using CuentasClaras.Application.Common;
+using CuentasClaras.Domain.Auth;
 using CuentasClaras.Application.Tickets;
+using CuentasClaras.Infrastructure.Auth;
 using CuentasClaras.Infrastructure.Common.MySql;
 using Microsoft.AspNetCore.Builder;
 
@@ -15,7 +18,15 @@ namespace CuentasClaras.Tests;
 /// </summary>
 internal sealed class TestApi : IAsyncDisposable
 {
-    public const string Code = "codigo-de-prueba";
+    /// <summary>La cuenta de ensayo (la de `fixtures/e2e-cuenta.json`): datos inventados, titular del hogar inicial.</summary>
+    public const string Email = "prueba@ejemplo.test";
+    public const string Password = "contraseña-de-prueba";
+    public const string Name = "Persona de prueba";
+    public const string UserId = "usuario-prueba";
+
+    // Un hash de Identity cuesta: se calcula una vez por proceso para la contraseña de siempre.
+    private static readonly Lazy<string> PasswordHash = new(() => new IdentityPasswordHasher().Hash(Password));
+
     private readonly WebApplication app;
 
     public HttpClient Client { get; }
@@ -29,10 +40,14 @@ internal sealed class TestApi : IAsyncDisposable
         Client = client;
     }
 
+    /// <summary>
+    /// Arranca el host sobre la base; con <paramref name="login"/>, siembra la cuenta de ensayo en el hogar inicial (si no
+    /// está) y entra con ella.
+    /// </summary>
     public static async Task<TestApi> Start(MySqlDatabase database, IClock? clock = null, IIdGenerator? ids = null,
-        bool login = true, string code = Code, ITicketReader? reader = null)
+        bool login = true, ITicketReader? reader = null, HostSettings? settings = null)
     {
-        var app = ApiHost.CreateWithDatabase(new HostSettings(code, Port: 0), database, clock, ids,
+        var app = ApiHost.CreateWithDatabase(settings ?? new HostSettings(Port: 0), database, clock, ids,
             ["--Logging:LogLevel:Default=Critical"], reader);
         try
         {
@@ -42,7 +57,11 @@ internal sealed class TestApi : IAsyncDisposable
                 BaseAddress = new Uri(app.Urls.Single()), Timeout = TimeSpan.FromSeconds(60),
             };
             var api = new TestApi(app, client);
-            if (login) await api.SignIn(code);
+            if (login)
+            {
+                await SeedAccount(database);
+                await api.SignInAs(Email, Password);
+            }
             return api;
         }
         catch
@@ -52,10 +71,27 @@ internal sealed class TestApi : IAsyncDisposable
         }
     }
 
-    public async Task SignIn(string code = Code)
+    /// <summary>
+    /// Siembra una cuenta (por defecto, la de ensayo, titular del hogar inicial) con IAccountStore, si su correo no existe
+    /// ya. Un hogar que no sea el inicial tiene que existir antes.
+    /// </summary>
+    public static async Task SeedAccount(MySqlDatabase database, string email = Email, string password = Password,
+        string householdId = "hogar-inicial", string role = "titular", string? name = null, string? id = null)
     {
-        using var response = await Send("POST", "/api/auth/login", JsonSerializer.Serialize(new { codigo = code }), guest: true);
-        Assert.Equal(200, (int)response.StatusCode);
+        var accounts = new MySqlAccountStore(database);
+        var key = AccountEmail.Key(email);
+        if (await accounts.FindUserByEmail(key) is not null) return;
+        var hash = password == Password ? PasswordHash.Value : new IdentityPasswordHasher().Hash(password);
+        using (HouseholdScope.Enter(householdId))
+            await accounts.InsertUser(new AccountUser(id ?? UserId, email, key, name ?? Name, hash, Guid.NewGuid().ToString("N"), true,
+                householdId, role), "2026-12-17T10:00:00.000Z");
+    }
+
+    /// <summary>Entra con esa cuenta como lo haría la web y guarda su cookie.</summary>
+    public async Task SignInAs(string email, string password)
+    {
+        using var response = await Send("POST", "/api/auth/login", JsonSerializer.Serialize(new { correo = email, contrasena = password }), guest: true);
+        Assert.True(200 == (int)response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Cookie = Header(response, "set-cookie")!.Split(';')[0];
     }
 
