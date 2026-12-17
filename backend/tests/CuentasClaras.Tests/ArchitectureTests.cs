@@ -37,8 +37,8 @@ public sealed class ArchitectureTests
     }
 
     private static readonly Assembly[] Assemblies = [
-        typeof(AccessCode).Assembly, typeof(Login).Assembly,
-        typeof(InMemorySessionStore).Assembly, typeof(ApiHost).Assembly,
+        typeof(AccessPolicy).Assembly, typeof(Login).Assembly,
+        typeof(InMemoryAttemptStore).Assembly, typeof(ApiHost).Assembly,
     ];
     private static readonly Dictionary<string, string[]> References = new()
     {
@@ -197,8 +197,8 @@ public sealed class ArchitectureTests
     public void El_lector_encuentra_dependencias_que_no_aparecen_en_las_firmas_publicas()
     {
         var dependencies = CompiledDependencies.Of(typeof(DependencyProbe));
-        Assert.Contains(typeof(InMemorySessionStore), dependencies);
-        Assert.Contains(typeof(AccessCode), dependencies);
+        Assert.Contains(typeof(InMemoryAttemptStore), dependencies);
+        Assert.Contains(typeof(AccountEmail), dependencies);
         Assert.Contains(typeof(Login), dependencies);
     }
 
@@ -248,8 +248,8 @@ public sealed class ArchitectureTests
     {
         private static object Probe()
         {
-            var store = new InMemorySessionStore();
-            store.Delete(AccessCode.Validate("ensayo"));
+            var store = new InMemoryAttemptStore();
+            store.Delete(AccountEmail.Key("ensayo"));
             return new Dictionary<string, Login[]>();
         }
     }

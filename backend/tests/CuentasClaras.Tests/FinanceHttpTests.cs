@@ -56,7 +56,7 @@ public sealed class FinanceHttpTests
         Assert.True(JsonElement.DeepEquals(
             JsonSerializer.SerializeToElement(new { id = "g-vivienda-luz", name = "Luz", type = "gasto", parentId = "g-vivienda", order = 1, budgetCents = (long?)null }), luz),
             luz.ToString());
-        await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
+        await api.Fails("GET", "/api/data", null, 401, "UNAUTHORIZED", "Inicia sesión para ver esta sección.", guest: true);
     }
 
     [Fact]
@@ -292,7 +292,7 @@ public sealed class FinanceHttpTests
             "El campo «value» debe ser un texto de 100 caracteres como máximo.");
         await api.Fails("PUT", "/api/meta/lastBackupAt", new { value = 42 }, 400, "VALIDATION",
             "El campo «value» debe ser un texto de 100 caracteres como máximo.");
-        await api.Fails("GET", "/api/meta/lastBackupAt", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
+        await api.Fails("GET", "/api/meta/lastBackupAt", null, 401, "UNAUTHORIZED", "Inicia sesión para ver esta sección.", guest: true);
     }
 
     [Fact]
@@ -303,7 +303,7 @@ public sealed class FinanceHttpTests
         await using var __ = api;
         await api.Fails("GET", "/api/meta/%E0%A4%A", null, 500, "INTERNAL", "Error interno del servidor. Revisa la consola donde se ejecuta npm run dev.");
         await api.Fails("DELETE", "/api/categories/%C3", null, 500, "INTERNAL", "Error interno del servidor. Revisa la consola donde se ejecuta npm run dev.");
-        await api.Fails("GET", "/api/meta/%E0%A4%A", null, 401, "UNAUTHORIZED", "Hace falta el código de acceso para ver esta sección.", guest: true);
+        await api.Fails("GET", "/api/meta/%E0%A4%A", null, 401, "UNAUTHORIZED", "Inicia sesión para ver esta sección.", guest: true);
     }
 
     /// <summary>Falla al borrar, después de reasignar: la transacción tiene que deshacer la reasignación.</summary>

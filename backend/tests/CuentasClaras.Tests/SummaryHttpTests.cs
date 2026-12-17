@@ -48,7 +48,7 @@ public sealed class SummaryHttpTests
         var (database, api) = await Start();
         await using var _ = database;
         await using var __ = api;
-        const string unauthorized = "Hace falta el código de acceso para ver esta sección.";
+        const string unauthorized = "Inicia sesión para ver esta sección.";
         await api.Fails("GET", "/api/summary/month?year=2026&month=10&hoy=2026-10-28", null, 401, "UNAUTHORIZED", unauthorized, guest: true);
         await api.Fails("GET", "/api/summary/year?year=2026&hoy=2026-10-28", null, 401, "UNAUTHORIZED", unauthorized, guest: true);
         // Sin sesión, ni siquiera se miran los parámetros.

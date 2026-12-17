@@ -8,18 +8,18 @@ El host .NET, el backend del proyecto: la API sobre MySQL que usa la web React, 
 
 ## Acceso
 
-El código, la cookie, la caducidad y el bloqueo están en [el módulo Auth](src/CuentasClaras.Application/Auth/AGENTS.md). CUENTAS_CODIGO se valida antes que CUENTAS_DB_* y antes de conectar con MySQL. Las sesiones y los intentos viven en memoria por host. No hay ruta de reset ni modo de pruebas accesible por HTTP.
+Las cuentas, la cookie, la caducidad y el bloqueo están en [el módulo Auth](src/CuentasClaras.Application/Auth/AGENTS.md). Las sesiones viven en MySQL y los intentos en memoria por host. CUENTAS_CODIGO ya no se lee: si está, el arranque lo avisa. No hay ruta de reset ni modo de pruebas accesible por HTTP.
 
 ## API pública
 
 `src/CuentasClaras.Api/Composition/ApiHost.cs` compone a mano adaptadores y casos de uso:
 
-- `ApiHost.Create`: host sin base de datos, para el ensayo aislado del acceso; permite sustituir reloj y comprobación de almacenamiento. Sus rutas de datos existen, pero cualquier consulta da 500 (MySqlDatabase.Unconfigured), como la salud.
+- `ApiHost.Create`: host sin base de datos, para las pruebas del transporte; permite sustituir reloj y comprobación de almacenamiento. Sin cookie, las rutas con sesión dan 401; entrar o cualquier consulta da 500 (MySqlDatabase.Unconfigured), como la salud.
 - `ApiHost.CreateWithDatabase`: sobre una MySqlDatabase ya abierta, con reloj e ids sustituibles: las pruebas de integración y el corpus HTTP.
-- `ApiHost.CreateConfigured`: el arranque de Program. Valida el código; sin CUENTAS_DB_USER arranca solo con el acceso; con él abre MySQL, aplica las migraciones, siembra una base nueva y conecta la salud. Un fallo de almacenamiento llega como StartupException, con el mensaje en español y sin la contraseña.
+- `ApiHost.CreateConfigured`: el arranque de Program. Sin CUENTAS_DB_USER arranca sin cuentas ni datos; con él abre MySQL, aplica las migraciones, siembra una base nueva y conecta la salud. Un fallo de almacenamiento llega como StartupException, con el mensaje en español y sin la contraseña.
 - `ApiHost.HostRoutes` y `ApiHost.ModuleRoutes`: el inventario de rutas, para las pruebas.
 
-`src/CuentasClaras.Api/Program.cs` lee la configuración del entorno y, solo si el arranque lo pide con `--env-file-if-exists=.env` (los scripts `*:dotnet` de `../package.json`), también del archivo, con `src/CuentasClaras.Api/Composition/EnvFile.cs`: el formato del `--env-file` de Node y el entorno por delante, como Express.
+`src/CuentasClaras.Api/Program.cs` lee la configuración del entorno (HostSettings: CUENTAS_HOST, CUENTAS_PORT, CUENTAS_COOKIE_SECURE, CUENTAS_BUZON_DIR y CUENTAS_URL_PUBLICA; y MySqlSettings: CUENTAS_DB_*) y, solo si el arranque lo pide con `--env-file-if-exists=.env` (los scripts `*:dotnet` de `../package.json`), también del archivo, con `src/CuentasClaras.Api/Composition/EnvFile.cs`: el formato del `--env-file` de Node y el entorno por delante, como Express.
 
 Cada módulo registra sus rutas en una ApiRouteTable (`src/CuentasClaras.Api/Common/ApiRoutes.cs`) desde `Api/<Módulo>/`, con sus casos de uso ya compuestos; Composition (MapModules) los construye por módulo. El acceso se declara por ruta. Acceso y salud los atiende ApiRouter directamente.
 
@@ -48,33 +48,33 @@ Los comunes están en `src/CuentasClaras.Application/Common/Ports.cs`: IClock (N
 - El esquema es el de `../database/mysql/`, incrustado en el ensamblado: .NET no tiene migraciones propias ni edita las publicadas. La clave de GET_LOCK, los estados del historial, los mensajes y la siembra son los que tenía Express (`../database/mysql/AGENTS.md`).
 - SQL explícito con parámetros «?»: texto, números finitos o null; nunca una fecha de .NET. Cada conexión fija utf8mb4_0900_bin, el modo estricto y REPEATABLE READ. El bloqueo (la fila del hogar en households) va antes que cualquier lectura y las filas que se van a cambiar se bloquean en orden de id.
 - C# con nullable y avisos como errores. Mantén los archivos y comentarios en el estilo existente; nombres de tests y comentarios en español.
-- Cada host tiene sus almacenes y un Login compartido. Su sección crítica protege la operación completa de intentos y sesiones concurrentes.
+- Cada host tiene su almacén de intentos y un Login compartido. Su sección crítica protege la operación completa de intentos y sesiones concurrentes.
 - El lector JSON precede al acceso y al router. Cuenta bytes descomprimidos: 30 MiB para lectura de tickets, 20 MiB en el resto. Todos los errores de aplicación usan sobre JSON español y no-store.
 - El proxy solo es fiable desde loopback. No sustituyas esa regla por confiar en todas las cabeceras X-Forwarded-For.
 - Nunca leer server/data. El .env solo se lee si el arranque lo pide (`--env-file-if-exists=.env`, como lo hacía Node con Express), y lo que ya está en el entorno manda; ni las pruebas ni las e2e lo piden.
 
 ## Datos
 
-Sesiones e intentos efímeros; los datos son los de MySQL, con los tipos de [DATA.md](../docs/migration/DATA.md): céntimos en BIGINT (long), milésimas en DECIMAL (decimal), fechas DATE leídas como AAAA-MM-DD con MySqlRead.Date, JSON de tickets como texto exacto. Una base nueva recibe las 27 categorías iniciales en la transacción que completa la migración 5; una existente no se vuelve a sembrar.
+Los intentos son efímeros (memoria del host); las sesiones y los datos son los de MySQL, con los tipos de [DATA.md](../docs/migration/DATA.md): céntimos en BIGINT (long), milésimas en DECIMAL (decimal), fechas DATE leídas como AAAA-MM-DD con MySqlRead.Date, JSON de tickets como texto exacto. Una base nueva recibe las 27 categorías iniciales en la transacción que completa la migración 5; una existente no se vuelve a sembrar.
 
 ## Pruebas
 
 Las de cada módulo están en su AGENTS.md. Las del host y lo común:
 
-- `tests/CuentasClaras.Tests/HttpTests.cs`: Kestrel real sin base de datos, límites, errores, proxy y proceso de arranque.
+- `tests/CuentasClaras.Tests/HttpTests.cs`: Kestrel real, límites, errores, proxy y proceso de arranque; sin base de datos, salvo lo que necesita entrar (categoría MySql), como el corpus del acceso.
 - `tests/CuentasClaras.Tests/EnvFileTests.cs`: el .env (CUT-PREP) con los valores que da Node 22 con el mismo archivo y sus dos diferencias a propósito, el entorno por delante, y el proceso real, que solo lo lee con la opción.
 - `tests/CuentasClaras.Tests/ArchitectureTests.cs`: referencias de proyectos/ensamblados, paquetes y dependencias de tipos e IL entre capas y módulos, incluido el driver; que ningún módulo usa otro y que las reglas de tickets no leen el reloj ni el azar.
 - `tests/CuentasClaras.Tests/MySqlMigrationTests.cs`, `MySqlUnitOfWorkTests.cs`, `MySqlSchemaTests.cs` y `MySqlHostTests.cs`: contra MySQL real (categoría MySql), con bases `cuentas_test_*` de `TestDatabase.cs` que se borran al terminar.
 - `tests/CuentasClaras.Tests/HttpContractTests.cs` (MySql): los corpus `http-health` y `http-finance` sobre .NET, una base por escenario, y el inventario de rutas, con cada paso de esos corpus en una ruta que existe. Los ejecutores de los corpus de reglas, `CorpusJson.cs` y uno por corpus.
-- `../e2e/dotnet/auth.spec.ts`: componentes reales React sobre .NET, escritorio/móvil y claro/oscuro, sin base de datos. La app completa contra .NET (todos los `../e2e/*.spec.ts`): `../e2e/AGENTS.md`.
+- `../e2e/dotnet/auth.spec.ts`: componentes reales React sobre .NET, escritorio/móvil y claro/oscuro, sin base de datos (todavía con el formulario del código: sin base no se puede entrar, hasta la Tarea 7 del plan de hogares). La app completa contra .NET (todos los `../e2e/*.spec.ts`): `../e2e/AGENTS.md`.
 
 Los comandos y el alcance exacto están en [pruebas](../docs/pruebas.md). Los resultados de cada tarea van en [STATUS](../docs/migration/STATUS.md).
 
 ## Trampas y decisiones
 
-- El hogar de cada operación lo abre ApiRouter con HouseholdScope en las rutas con sesión, y nadie más: los casos de uso no lo abren. Una prueba que llama a un caso de uso o a MySqlFinanceStore sin pasar por el router abre el suyo (`HouseholdScope.Enter("hogar-inicial")`); sin él, el almacén y el bloqueo de finanzas fallan con «Sin hogar en esta operación.». De momento ApiRouter abre siempre `hogar-inicial`, hasta que la sesión lleve su hogar.
+- El hogar de cada operación lo abre ApiRouter con HouseholdScope en las rutas con sesión, y nadie más: los casos de uso no lo abren. Lo abre con el hogar de la sesión (SessionInfo.HouseholdId), nunca con uno que mande el cliente. Una prueba que llama a un caso de uso o a MySqlFinanceStore sin pasar por el router abre el suyo (`HouseholdScope.Enter("hogar-inicial")`); sin él, el almacén y el bloqueo de finanzas fallan con «Sin hogar en esta operación.».
 - CUENTAS_PORT usa 3201 por defecto (el 3001 era de Express); puerto 0 se reserva a ensayos con puerto libre. `npm run dev` (`dev:dotnet`) arranca este host y Vite, que envía /api a 3201.
-- Sin CUENTAS_DB_USER el host arranca solo con el acceso y lo dice en la consola. `playwright.dotnet.config.ts` lo pasa vacío a propósito: Playwright añade su `env` al del proceso, y con CUENTAS_DB_* heredadas el host abriría y migraría la base, por defecto cuentas_claras.
+- Sin CUENTAS_DB_USER el host arranca sin cuentas ni datos (no se puede entrar) y lo dice en la consola. `playwright.dotnet.config.ts` lo pasa vacío a propósito: Playwright añade su `env` al del proceso, y con CUENTAS_DB_* heredadas el host abriría y migraría la base, por defecto cuentas_claras.
 - Las pruebas MySQL necesitan CUENTAS_DB_* en el entorno (las pruebas .NET no leen .env) y fallan con un mensaje claro si faltan: no se saltan. Usa un usuario limitado a `cuentas\_test\_%`.
 - `dotnet run` arrancaría el host en la carpeta del proyecto. RunWorkingDirectory (`src/CuentasClaras.Api/CuentasClaras.Api.csproj`) lo arranca en la raíz del repositorio, como hace npm: ahí se buscan el `.env` de `--env-file-if-exists=.env` y el worker del OCR. Si lanzas la dll a mano, hazlo desde la raíz.
 - El .env es el formato de Node salvo dos cosas a propósito (EnvFile): un BOM al principio se ignora y `CLAVE=` seguida solo de espacios es un valor vacío (Node se come la línea siguiente). Si cambias el lector, comprueba los valores de EnvFileTests con `node --env-file`.

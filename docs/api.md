@@ -27,10 +27,11 @@ Los casos de uso lanzan `AppError(código, mensaje)` (`backend/src/CuentasClaras
 
 ## Acceso
 
-- **Públicas** (cualquiera de casa, sin código): salud y acceso.
-- **Con sesión** se accede a las finanzas y a la lectura de tickets de Compras (`RouteAccess.Session`). El lector JSON puede responder 400 o 413 antes de comprobar la sesión. Después, cualquier ruta privada o desconocida de `/api` devuelve 401 sin sesión. Con sesión, una ruta desconocida da 404: también las de la Despensa retirada (/api/despensa/…), que sin sesión dan 401.
-- La sesión es una cookie `cc_sesion` (`HttpOnly; SameSite=Strict; Path=/api`, 12 horas) con un token aleatorio. Las sesiones viven en memoria: reiniciar el servidor las borra.
-- Tras 5 códigos incorrectos desde la misma IP, 429 durante 15 minutos. La IP es la del cliente; X-Forwarded-For solo se cree si la petición llega desde loopback (el proxy de Vite del propio equipo).
+- **Públicas** (sin sesión): salud y acceso.
+- **Con sesión** se accede a las finanzas y a la lectura de tickets de Compras (`RouteAccess.Session`). El lector JSON puede responder 400 o 413 antes de comprobar la sesión. Después, cualquier ruta privada o desconocida de `/api` devuelve 401 «Inicia sesión para ver esta sección.» sin sesión. Con sesión, una ruta desconocida da 404: también las de la Despensa retirada (/api/despensa/…), que sin sesión dan 401.
+- Se entra con una cuenta de usuario: correo y contraseña. Cada cuenta es de un hogar, y todo lo que se ve y se cambia con sesión es de ese hogar.
+- La sesión es una cookie `cc_sesion` (`HttpOnly; SameSite=Strict; Path=/api`, 12 horas, y `Secure` si `CUENTAS_COOKIE_SECURE=1`) con un token aleatorio. Las sesiones viven en MySQL (solo el SHA-256 del token): reiniciar el servidor no echa a nadie, y cerrar sesión la borra al momento.
+- Tras 5 fallos desde la misma IP o con el mismo correo, 429 «Demasiados intentos fallidos. Vuelve a intentarlo dentro de N min.» durante 15 minutos, con `Retry-After`. Un correo que no existe responde lo mismo que una contraseña equivocada: 401 «El correo o la contraseña no son correctos.». La IP es la del cliente; X-Forwarded-For solo se cree si la petición llega desde loopback (el proxy de Vite del propio equipo).
 - Las pruebas de navegador vacían únicamente su base de ensayo mediante el [ayudante de pruebas](../e2e/AGENTS.md). El host no ofrece una ruta de reinicio.
 
 ## Índice de rutas
@@ -38,9 +39,9 @@ Los casos de uso lanzan `AppError(código, mensaje)` (`backend/src/CuentasClaras
 | Método y ruta | Qué hace | Módulo |
 | --- | --- | --- |
 | GET /api/health | Estado y versión del esquema (sin datos ni rutas de archivos) | health |
-| POST /api/auth/login | `{ codigo }` → `{ rol: 'admin' }` y la cookie | auth |
+| POST /api/auth/login | `{ correo, contrasena }` → lo mismo que /api/auth/me y la cookie. 400 «Escribe tu correo y tu contraseña.» (no cuenta como intento), 401 o 429 | auth |
 | POST /api/auth/logout | Cierra la sesión de este navegador (siempre 200) | auth |
-| GET /api/auth/me | `{ rol: 'admin' }` o `{ rol: 'invitado' }` | auth |
+| GET /api/auth/me | `{ rol: 'miembro', usuario: { nombre, correo }, hogar: { nombre, esTitular } }` o `{ rol: 'invitado' }` | auth |
 | POST /api/compras/leer | Con sesión. [Lee un ticket](../backend/src/CuentasClaras.Application/Tickets/AGENTS.md#casos-de-uso-y-rutas) sin guardar nada: `{ imagenes }` (PNG o JPEG, hasta 6 de 8 MB), `{ franjas }` (hasta 24, las que prepara la web) o `{ texto }`, y `{ hoy }` → el ticket leído, la huella del origen y el id de la lectura, incluso sin productos reconocidos. | tickets |
 | POST /api/compras | Con sesión. [Confirmar](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#casos-de-uso-y-rutas) el total pagado, vincular un gasto compatible o recuperar el resultado de un reintento. Cuerpo `{ importId, sourceFingerprint, storeName, detail?, paidDate, amountCents, categoryId, movementId?, separate? }`; el `detail` opcional (`{ lines, adjustments }`) se guarda con la revisión 0 y un reintento no lo reescribe. | finance |
 | PUT /api/compras/:id | Con sesión. [Revisar el detalle](../backend/src/CuentasClaras.Application/Finance/AGENTS.md#casos-de-uso-y-rutas) de una compra confirmada sin tocar el gasto. Cuerpo `{ importId, revision, detail }` → el movimiento con la revisión siguiente; un `detail` sin líneas ni ajustes deja solo la cabecera. 404 si el gasto no tiene compra; 409 «Esta compra ha cambiado en otro dispositivo. Vuelve a abrirla.» si la revisión o el `importId` no son los guardados. | finance |

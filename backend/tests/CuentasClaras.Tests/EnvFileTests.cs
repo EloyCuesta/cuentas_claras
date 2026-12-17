@@ -83,9 +83,9 @@ public sealed class EnvFileTests
     [Fact]
     public void Diferencias_con_Node_un_BOM_se_ignora_y_una_clave_seguida_de_espacios_queda_vacia()
     {
-        // Node deja el BOM pegado a la primera clave (CUENTAS_CODIGO no se encontraría) y toma «CUENTAS_B=1» como valor de A.
-        var parsed = EnvFile.Parse("﻿CUENTAS_CODIGO=codigo-largo\nCUENTAS_A=   \nCUENTAS_B=1\n");
-        Assert.Equal("codigo-largo", parsed["CUENTAS_CODIGO"]);
+        // Node deja el BOM pegado a la primera clave (CUENTAS_HOST no se encontraría) y toma «CUENTAS_B=1» como valor de A.
+        var parsed = EnvFile.Parse("﻿CUENTAS_HOST=127.0.0.1\nCUENTAS_A=   \nCUENTAS_B=1\n");
+        Assert.Equal("127.0.0.1", parsed["CUENTAS_HOST"]);
         Assert.Equal("", parsed["CUENTAS_A"]);
         Assert.Equal("1", parsed["CUENTAS_B"]);
         Assert.Equal(3, parsed.Count);
@@ -120,14 +120,12 @@ public sealed class EnvFileTests
     }
 
     [Theory]
-    // Del archivo: un código corto y un puerto que no vale se rechazan antes de escuchar (y antes de MySQL).
-    [InlineData("CUENTAS_CODIGO=abc\n", null, true, "al menos 4")]
-    [InlineData("CUENTAS_CODIGO=codigo-largo\nCUENTAS_PORT=99999\n", null, true, "CUENTAS_PORT")]
-    // El entorno manda: solo espacios en el entorno, aunque el archivo tenga otro código.
-    [InlineData("CUENTAS_CODIGO=abc\n", "     ", true, "solo espacios")]
-    // Sin la opción, el archivo no se lee: falta el código.
-    [InlineData("CUENTAS_CODIGO=codigo-largo\n", null, false, "Falta el c")]
-    public async Task Proceso_real_lee_el_archivo_solo_si_se_le_pide(string content, string? environmentCode, bool withOption, string error)
+    // Del archivo: un puerto o una dirección que no valen se rechazan antes de escuchar (y antes de MySQL).
+    [InlineData("CUENTAS_PORT=99999\n", null, true, "CUENTAS_PORT")]
+    [InlineData("CUENTAS_HOST=no-es-una-ip\n", null, true, "CUENTAS_HOST")]
+    // El entorno manda: un puerto que no vale en el entorno, aunque el archivo tenga uno bueno.
+    [InlineData("CUENTAS_PORT=0\n", "99999", true, "CUENTAS_PORT")]
+    public async Task Proceso_real_lee_el_archivo_solo_si_se_le_pide(string content, string? environmentPort, bool withOption, string error)
     {
         var file = Path.Combine(Path.GetTempPath(), $"cuentas-env-{Guid.NewGuid():N}.env");
         await File.WriteAllTextAsync(file, content, TestContext.Current.CancellationToken);
@@ -140,11 +138,12 @@ public sealed class EnvFileTests
             };
             start.ArgumentList.Add(typeof(CuentasClaras.Api.Program).Assembly.Location);
             if (withOption) start.ArgumentList.Add($"--env-file-if-exists={file}");
-            foreach (var name in new[] { "CUENTAS_CODIGO", "CUENTAS_PORT", "CUENTAS_HOST", "CUENTAS_DB_USER", "CUENTAS_DB_NAME" })
+            // Sin CUENTAS_DB_*: aunque un caso arrancara, no abriría ninguna base.
+            foreach (var name in new[] { "CUENTAS_CODIGO", "CUENTAS_PORT", "CUENTAS_HOST", "CUENTAS_DB_HOST", "CUENTAS_DB_PORT", "CUENTAS_DB_USER",
+                         "CUENTAS_DB_PASSWORD", "CUENTAS_DB_NAME" })
                 start.Environment.Remove(name);
-            if (environmentCode is not null) start.Environment["CUENTAS_CODIGO"] = environmentCode;
-            start.Environment["CUENTAS_HOST"] = "127.0.0.1";
-            if (!content.Contains("CUENTAS_PORT", StringComparison.Ordinal)) start.Environment["CUENTAS_PORT"] = "0";
+            if (environmentPort is not null) start.Environment["CUENTAS_PORT"] = environmentPort;
+            if (!content.Contains("CUENTAS_HOST", StringComparison.Ordinal)) start.Environment["CUENTAS_HOST"] = "127.0.0.1";
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
             var errors = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
@@ -165,6 +164,44 @@ public sealed class EnvFileTests
         }
         finally
         {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task Sin_la_opcion_el_archivo_no_se_lee_y_el_host_arranca()
+    {
+        // La dirección mala del archivo haría fallar el arranque si se leyera.
+        var file = Path.Combine(Path.GetTempPath(), $"cuentas-env-{Guid.NewGuid():N}.env");
+        await File.WriteAllTextAsync(file, "CUENTAS_HOST=no-es-una-ip\n", TestContext.Current.CancellationToken);
+        var start = new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardError = true, RedirectStandardOutput = true,
+        };
+        start.ArgumentList.Add(typeof(CuentasClaras.Api.Program).Assembly.Location);
+        foreach (var name in new[] { "CUENTAS_CODIGO", "CUENTAS_HOST", "CUENTAS_DB_HOST", "CUENTAS_DB_PORT", "CUENTAS_DB_USER", "CUENTAS_DB_PASSWORD",
+                     "CUENTAS_DB_NAME" })
+            start.Environment.Remove(name);
+        start.Environment["CUENTAS_PORT"] = "0";
+        using var process = Process.Start(start)!;
+        var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        process.OutputDataReceived += (_, line) =>
+        {
+            if (line.Data?.Contains("Now listening", StringComparison.Ordinal) == true) listening.TrySetResult();
+        };
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            await listening.Task.WaitAsync(timeout.Token);
+        }
+        finally
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(CancellationToken.None);
             File.Delete(file);
         }
     }

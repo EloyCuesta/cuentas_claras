@@ -26,7 +26,7 @@ Los módulos son Auth, Health, Finance y Tickets, cada uno con una carpeta en ca
 
 `PUT /api/movements/:id` con un gasto, el botón «Guardar» de un movimiento:
 
-1. `backend/src/CuentasClaras.Api/Composition/ApiRouter.cs`: lee el cuerpo con sus límites (`backend/src/CuentasClaras.Api/Common/JsonBody.cs`), pone `Cache-Control: no-store`, busca la ruta en la tabla y, como es privada, pide la sesión (401 sin ella).
+1. `backend/src/CuentasClaras.Api/Composition/ApiRouter.cs`: lee el cuerpo con sus límites (`backend/src/CuentasClaras.Api/Common/JsonBody.cs`), pone `Cache-Control: no-store`, busca la ruta en la tabla y, como es privada, pide la sesión (401 sin ella; la busca en MySQL una vez por petición) y abre el hogar de esa sesión (HouseholdScope).
 2. `backend/src/CuentasClaras.Api/Finance/FinanceRoutes.cs`: pasa el id y el cuerpo (JsonElement) al caso de uso y responde con `ApiResponse.Data`. Sin SQL ni reglas.
 3. SaveMovement (`backend/src/CuentasClaras.Application/Finance/MovementUseCases.cs`): valida el cuerpo con FinanceRequests (si no vale, `AppError("VALIDATION")` y 400) y que su id sea el de la URL y, dentro de `unitOfWork.Run` con el bloqueo `finance`, comprueba la categoría y conserva el vínculo del ticket que ya tuviera. Otro guardado a la vez espera a que este termine.
 4. IFinanceStore.UpsertMovement (puerto), que implementa `backend/src/CuentasClaras.Infrastructure/Finance/MySqlFinanceStore.cs`: `UPDATE movements SET …` y, si no existía, `INSERT`, con parámetros y con la conexión de la transacción.

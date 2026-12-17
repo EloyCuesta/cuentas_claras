@@ -82,7 +82,7 @@ Mantén las rutas `/api`, nombres de campos, enums, nulabilidad y estados del c�
 
 Los errores automáticos de ASP.NET Core también necesitan adaptación: validación, JSON mal formado, cuerpo demasiado grande, autorización, rutas inexistentes y errores internos no deben introducir HTML, redirecciones o envoltorios distintos. Usa DTO JSON explícitos para conservar camelCase, valores como `realizado` y campos como `rol`.
 
-La política actual a conservar es:
+La política que se conservó en la migración fue esta. Desde el plan de hogares (17 de diciembre de 2026) el acceso es con cuentas de usuario y sesiones en MySQL, y ya no hay código: el contrato vigente está en [api.md](../api.md#acceso) y el porqué, en [decisiones](../decisiones.md).
 
 - Finanzas y metadatos requieren sesión; despensa, tickets y salud no requieren código.
 - `POST /api/auth/login` recibe `{ codigo }`, devuelve `{ rol: 'admin' }` y cookie de sesión. `GET /api/auth/me` devuelve `admin` o `invitado`; logout devuelve éxito aunque no hubiera sesión.
@@ -91,7 +91,7 @@ La política actual a conservar es:
 - La configuración del código de acceso se valida antes de abrir/crear la base de datos. No puede quedar una API de finanzas abierta por faltar configuración.
 - Las respuestas que atraviesan el router de `/api` llevan `Cache-Control: no-store`. Los errores del lector JSON de Express (400/413) se producían antes y carecían de esa cabecera. BASE-01 registró esa diferencia; el host .NET aplica la garantía también a esos errores (comprobado en BASE-02) y la diferencia desapareció al quitar Express (RET-04).
 
-Vite ya permite seleccionar el servidor con `CUENTAS_API_URL`, y con `--mode dotnet` (scripts `*:dotnet`) va a .NET en 3201 y compila la web para él. Mantén el proxy del mismo origen para las cookies; al arrancar dos APIs de ensayo usa puertos distintos. Conserva `CUENTAS_CODIGO` o documenta su mapeo de forma explícita. ASP.NET Core no lee el `.env` de Node por su cuenta. Desde CUT-PREP el host lo lee solo si el arranque lo pide con `--env-file-if-exists=.env`, como hacía Node en los scripts de Express (ya quitados): lo hacen los scripts `*:dotnet` de `package.json`, con el formato de Node y el entorno por delante (`backend/src/CuentasClaras.Api/Composition/EnvFile.cs`). Las pruebas y las e2e lo arrancan sin la opción. Sin secretos en git.
+Vite ya permite seleccionar el servidor con `CUENTAS_API_URL`, y con `--mode dotnet` (scripts `*:dotnet`) va a .NET en 3201 y compila la web para él. Mantén el proxy del mismo origen para las cookies; al arrancar dos APIs de ensayo usa puertos distintos. (CUENTAS_CODIGO se retiró con las cuentas de usuario: [decisiones](../decisiones.md).) ASP.NET Core no lee el `.env` de Node por su cuenta. Desde CUT-PREP el host lo lee solo si el arranque lo pide con `--env-file-if-exists=.env`, como hacía Node en los scripts de Express (ya quitados): lo hacen los scripts `*:dotnet` de `package.json`, con el formato de Node y el entorno por delante (`backend/src/CuentasClaras.Api/Composition/EnvFile.cs`). Las pruebas y las e2e lo arrancan sin la opción. Sin secretos en git.
 
 ## React y retirada del backend anterior
 

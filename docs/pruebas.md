@@ -154,7 +154,6 @@ Las funcionalidades (desde FIN-01) se prueban como se probaban en Express, con `
 Para arrancar la API de ensayo después de compilar, en una terminal propia y contra una base de pruebas que exista (el host no la crea):
 
 ```powershell
-$env:CUENTAS_CODIGO = 'codigo-local-de-ensayo'
 $env:CUENTAS_HOST = '127.0.0.1'
 $env:CUENTAS_PORT = '3201'
 $env:CUENTAS_DB_USER = 'cuentas_pruebas'
@@ -181,7 +180,7 @@ Además:
 - **Concurrencia**, con dos conexiones: vencimientos generados a la vez (`[0, 2]`, sin 409), guardar un recurrente mientras se genera, la misma compra confirmada desde dos móviles a la vez (un solo pago) y revisar y agrupar artículos a la vez (pasa uno).
 - **Tipos de MySQL**: céntimos hasta el máximo, milésimas, fechas DATE, JSON como texto exacto, colaciones (mayúsculas, tildes y espacios finales) y nombres de 40 caracteres con tildes.
 - **Finanzas**: la importación de los datos del navegador (una sola vez, sin mezclar y conservando la copia), la regla del día 31, las cuotas que quedan, el formato del CSV, la proyección de recurrentes y las plantillas mensual y anual.
-- **Código de acceso**: arranque sin código, rutas protegidas (401), cookie y caducidad de la sesión, cierre de sesión, sesiones que no sobreviven a un reinicio, y el bloqueo por intentos, por dispositivo y sin poder eludirlo con cabeceras inventadas.
+- **Acceso con cuentas**: arranque sin CUENTAS_CODIGO, rutas protegidas (401), el correo normalizado, la misma respuesta para un correo que no existe, cookie (con `Secure` si se pide) y caducidad de la sesión, cierre de sesión, sesiones en MySQL que sobreviven a un reinicio, y el bloqueo por intentos, por dispositivo y por correo, sin poder eludirlo con cabeceras inventadas. TestApi entra con la cuenta de ensayo de `fixtures/e2e-cuenta.json`, que siembra en el hogar inicial.
 - **Tablas de la Despensa retirada**: las copias e importaciones financieras no tocan las pantry_* que conserva la base (CHECKSUM TABLE).
 - **Tickets**:
   - el OCR de verdad con las imágenes de prueba;

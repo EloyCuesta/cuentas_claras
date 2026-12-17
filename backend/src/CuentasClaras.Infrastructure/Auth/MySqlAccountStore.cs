@@ -30,6 +30,9 @@ public sealed class MySqlAccountStore(MySqlDatabase database) : IAccountStore
     public async Task<AccountUser?> GetUser(string id) =>
         (await database.Rows($"SELECT {UserColumns} FROM users WHERE id = ?", [id], ToUser)).FirstOrDefault();
 
+    public async Task<string?> GetHouseholdName(string id) =>
+        (await database.Rows("SELECT name FROM households WHERE id = ?", [id], row => MySqlRead.Text(row, "name"))).FirstOrDefault();
+
     public Task InsertHousehold(string id, string name, string createdAt) =>
         database.Run("INSERT INTO households (id, name, created_at) VALUES (?, ?, ?)", [id, name, createdAt]);
 

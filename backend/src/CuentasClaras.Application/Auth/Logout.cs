@@ -1,14 +1,10 @@
 namespace CuentasClaras.Application.Auth;
 
-/// <summary>Cierra una sesión; repetir el cierre o no aportar token siempre tiene éxito.</summary>
-public sealed class Logout
+/// <summary>Cierra una sesión (la borra de MySQL); repetir el cierre o no aportar token siempre tiene éxito.</summary>
+public sealed class Logout(ISessionStore sessions, IAccountTokens hashes)
 {
-    private readonly ICodeSessionStore sessions;
-
-    public Logout(ICodeSessionStore sessions) => this.sessions = sessions;
-
-    public void Execute(string? token)
+    public async Task Execute(string? token)
     {
-        if (!string.IsNullOrEmpty(token)) sessions.Delete(token);
+        if (!string.IsNullOrEmpty(token)) await sessions.Delete(hashes.Hash(token));
     }
 }

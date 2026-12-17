@@ -6,11 +6,11 @@ Cada punto dice de qué tipo es: **hecho** (lo hace el código y lo prueban los 
 
 ## Para quién y para qué
 
-- **Una persona y su casa** (decisión). Una instalación en un ordenador de casa, usada desde ese ordenador y desde los móviles por la wifi. Un solo código de acceso para las cuentas; sin usuarios ni permisos por persona.
+- **Una persona y su casa** (decisión). Una instalación en un ordenador de casa, usada desde ese ordenador y desde los móviles por la wifi. Desde el 17 de diciembre de 2026 (decisión), se entra con una cuenta de usuario y cada hogar ve solo lo suyo; dentro del hogar todo es compartido. El servidor ya funciona así (hecho); la primera cuenta, las invitaciones y la entrada de la web están pendientes del plan de hogares.
 - **Las cuentas** responden de un vistazo: cuánto entra y sale este mes, en qué se va, qué pagos quedan, cuánto quedará después de lo previsto y cómo va el año (hecho).
-- **Compras** (hecho). Con el código puedes confirmar el total del ticket y ver cuánto queda de Alimentación en el mes de pago. El [recorrido probado](docs/compras.md#comprobaciones-y-registro) incluye compras a mano y con ticket.
+- **Compras** (hecho). Con sesión puedes confirmar el total del ticket y ver cuánto queda de Alimentación en el mes de pago. El [recorrido probado](docs/compras.md#comprobaciones-y-registro) incluye compras a mano y con ticket.
 - **Productos** (hecho). Al confirmar en Compras se guardan los artículos y cantidades junto al gasto, sin cambiarlo. Productos compara el mismo producto por supermercado, mes y año, con el precio por unidad y una cesta fija. Recorrido en el [README](README.md#productos-y-precios) y [segunda fase de Compras](docs/compras.md#productos-y-precios), con su registro.
-- **La Despensa compartida se retiró** el 16 de diciembre de 2026 (decisión): sin el código solo se ve la pantalla de entrada, y los tickets se leen solo desde Compras. Sus datos siguen en la base, sin uso ([decisiones](docs/decisiones.md)).
+- **La Despensa compartida se retiró** el 16 de diciembre de 2026 (decisión): sin sesión solo se ve la pantalla de entrada, y los tickets se leen solo desde Compras. Sus datos siguen en la base, sin uso ([decisiones](docs/decisiones.md)).
 - **Fácil y rápida en el móvil** (decisión, medida en UX-00 a UX-07 de [terminar-el-proyecto.md](docs/terminar-el-proyecto.md)): apuntar un gasto con una categoría habitual en 3 toques más el importe y el concepto, y nada de esperas innecesarias.
 
 ## Flujos prioritarios

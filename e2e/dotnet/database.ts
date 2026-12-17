@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import mysql from 'mysql2/promise'
 import { DEFAULT_CATEGORIES } from '../../shared/finance/categories.ts'
 
@@ -7,6 +8,16 @@ import { DEFAULT_CATEGORIES } from '../../shared/finance/categories.ts'
  * preparan y la vacían desde aquí, con SQL directo y fuera de la API. Nunca toca otra base.
  */
 export const DOTNET_E2E_DATABASE = 'cuentas_test_e2e_dotnet'
+
+/** La cuenta de ensayo de `fixtures/e2e-cuenta.json` (datos inventados): su correo, su contraseña y el hash de Identity. */
+export interface E2eAccount {
+  correo: string
+  contrasena: string
+  hash: string
+}
+
+/** Se lee desde la raíz del repositorio, donde Playwright ejecuta las pruebas. */
+export const E2E_ACCOUNT: E2eAccount = JSON.parse(readFileSync('fixtures/e2e-cuenta.json', 'utf8')) as E2eAccount
 
 interface DatabaseConfig {
   host: string
@@ -67,7 +78,8 @@ const TABLES = [
 /**
  * Lo que hacía POST /api/test/reset de Express: la base como recién creada (las categorías iniciales y nada más), en
  * una transacción con el bloqueo de finanzas, que es la fila del hogar inicial. Vacía la base entera a propósito: en el
- * ensayo no hay otro hogar. Comprueba antes que la conexión está en la base del ensayo.
+ * ensayo no hay otro hogar. Deja la cuenta de ensayo (E2E_ACCOUNT) como titular del hogar inicial, sin tocar sus
+ * sesiones. Comprueba antes que la conexión está en la base del ensayo.
  */
 export async function resetDotnetDatabase(): Promise<void> {
   const settings = config()
@@ -87,6 +99,13 @@ export async function resetDotnetDatabase(): Promise<void> {
           [category.id, category.name, category.type, category.parentId, category.order, category.budgetCents],
         )
       }
+      // La cuenta de ensayo, con su hash fijo: si ya está, se le devuelve la contraseña de siempre.
+      await connection.execute(
+        'INSERT INTO users (id, email, email_key, name, password_hash, security_stamp, email_confirmed, household_id, role, created_at) ' +
+          "VALUES ('usuario-e2e', ?, ?, 'Persona de prueba', ?, 'sello-e2e', 1, 'hogar-inicial', 'titular', '2026-12-17T10:00:00.000Z') AS nueva " +
+          'ON DUPLICATE KEY UPDATE password_hash = nueva.password_hash',
+        [E2E_ACCOUNT.correo, E2E_ACCOUNT.correo, E2E_ACCOUNT.hash],
+      )
       await connection.commit()
     } catch (error) {
       await connection.rollback()

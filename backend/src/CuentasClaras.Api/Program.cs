@@ -3,7 +3,7 @@ using CuentasClaras.Api.Composition;
 namespace CuentasClaras.Api;
 
 /// <summary>
-/// Arranque local: valida el código antes de conectar con MySQL y nunca carga datos de SQLite. El .env solo se lee si el
+/// Arranque local: valida HostSettings antes de conectar con MySQL y nunca carga datos de SQLite. El .env solo se lee si el
 /// arranque lo pide con --env-file-if-exists=.env (los scripts de npm, como los de Express), y el entorno manda sobre él.
 /// </summary>
 public static class Program

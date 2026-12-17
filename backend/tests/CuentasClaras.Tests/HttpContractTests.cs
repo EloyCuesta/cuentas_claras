@@ -114,8 +114,7 @@ public sealed class HttpContractTests
 
         await using var database = await TestDatabase.Create();
         var (opened, _) = await database.Open(clock);
-        await using var api = await TestApi.Start(opened, clock, ids, login: setup.GetProperty("login").GetBoolean(),
-            code: setup.GetProperty("accessCode").GetString()!);
+        await using var api = await TestApi.Start(opened, clock, ids, login: setup.GetProperty("login").GetBoolean());
         var name = scenario.GetProperty("name").GetString();
         foreach (var step in scenario.GetProperty("steps").EnumerateArray())
         {

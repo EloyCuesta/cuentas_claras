@@ -9,8 +9,7 @@
         "today": "2026-11-01",
         "login": false,
         "testMode": false,
-        "ids": [],
-        "accessCode": "codigo-de-prueba"
+        "ids": []
       },
       "steps": [
         {

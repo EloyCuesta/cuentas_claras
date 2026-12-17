@@ -23,15 +23,13 @@ public sealed class StartupException(string message, Exception? inner = null) : 
 public static class ApiHost
 {
     /// <summary>
-    /// Host sin base de datos: el ensayo aislado del acceso. Salud usa <paramref name="storage"/> o falla; las rutas de datos
-    /// existen, pero cualquier consulta da un error interno.
+    /// Host sin base de datos, para las pruebas del transporte: salud usa <paramref name="storage"/> o falla; sin cookie,
+    /// las rutas con sesión dan 401, y entrar o cualquier consulta da un error interno.
     /// </summary>
     public static WebApplication Create(HostSettings settings, IClock? clock = null,
         IStorageHealth? storage = null, string[]? args = null)
     {
-        // La validación precede incluso a la construcción del host y de sus recursos.
-        var verifier = new Sha256CodeVerifier(settings.AccessCode);
-        return Build(settings, verifier, new HostServices(clock ?? new SystemClock(), new UuidGenerator(),
+        return Build(settings, new HostServices(clock ?? new SystemClock(), new UuidGenerator(),
             MySqlDatabase.Unconfigured(), storage ?? new UnconfiguredStorageHealth(), OwnedReader(Environment.GetEnvironmentVariable), OwnsReader: true), args);
     }
 
@@ -45,27 +43,29 @@ public static class ApiHost
     public static WebApplication CreateWithDatabase(HostSettings settings, MySqlDatabase database, IClock? clock = null,
         IIdGenerator? ids = null, string[]? args = null, ITicketReader? reader = null)
     {
-        var verifier = new Sha256CodeVerifier(settings.AccessCode);
-        return Build(settings, verifier, new HostServices(clock ?? new SystemClock(), ids ?? new UuidGenerator(),
+        return Build(settings, new HostServices(clock ?? new SystemClock(), ids ?? new UuidGenerator(),
             database, new MySqlStorageHealth(database), reader ?? OwnedReader(Environment.GetEnvironmentVariable), OwnsReader: reader is null), args);
     }
 
     /// <summary>
-    /// Arranque real. Primero el código de acceso; después CUENTAS_DB_*: sin CUENTAS_DB_USER el host solo sirve el acceso
-    /// (salud responde 500); con él, abre MySQL, aplica las migraciones de database/mysql/ y siembra una base nueva.
+    /// Arranque real con CUENTAS_DB_*: sin CUENTAS_DB_USER el host arranca sin cuentas ni datos (salud responde 500); con
+    /// él, abre MySQL, aplica las migraciones de database/mysql/ y siembra una base nueva. CUENTAS_CODIGO ya no se lee: si
+    /// sigue en el entorno, lo avisa.
     /// </summary>
     public static async Task<WebApplication> CreateConfigured(HostSettings settings, Func<string, string?>? read = null,
         string[]? args = null, TextWriter? log = null, CancellationToken cancellationToken = default)
     {
-        var verifier = new Sha256CodeVerifier(settings.AccessCode);
         var clock = new SystemClock();
         log ??= Console.Out;
-        var database = MySqlSettings.FromEnvironment(read ?? Environment.GetEnvironmentVariable);
+        read ??= Environment.GetEnvironmentVariable;
+        if (read("CUENTAS_CODIGO") is not null)
+            log.WriteLine("[api] CUENTAS_CODIGO ya no se usa: el acceso es con cuentas de usuario.");
+        var database = MySqlSettings.FromEnvironment(read);
         if (database is null)
         {
-            log.WriteLine("[api] Sin CUENTAS_DB_USER: solo acceso; /api/health responde 500 hasta configurar MySQL.");
-            return Build(settings, verifier, new HostServices(clock, new UuidGenerator(), MySqlDatabase.Unconfigured(),
-                new UnconfiguredStorageHealth(), OwnedReader(read ?? Environment.GetEnvironmentVariable), OwnsReader: true), args);
+            log.WriteLine("[api] Sin CUENTAS_DB_USER: no hay cuentas ni datos; /api/health responde 500 hasta configurar MySQL.");
+            return Build(settings, new HostServices(clock, new UuidGenerator(), MySqlDatabase.Unconfigured(),
+                new UnconfiguredStorageHealth(), OwnedReader(read), OwnsReader: true), args);
         }
 
         MySqlDatabase opened;
@@ -80,8 +80,8 @@ public static class ApiHost
         }
         try
         {
-            var app = Build(settings, verifier, new HostServices(clock, new UuidGenerator(), opened, new MySqlStorageHealth(opened),
-                OwnedReader(read ?? Environment.GetEnvironmentVariable), OwnsReader: true), args);
+            var app = Build(settings, new HostServices(clock, new UuidGenerator(), opened, new MySqlStorageHealth(opened),
+                OwnedReader(read), OwnsReader: true), args);
             app.Lifetime.ApplicationStopped.Register(opened.Dispose);
             log.WriteLine($"[api] Base de datos MySQL: {database.Describe()} (esquema {version})");
             return app;
@@ -141,12 +141,16 @@ public static class ApiHost
             new ImportBrowserData(financeStore, services.Clock, unitOfWork)));
     }
 
-    private static WebApplication Build(HostSettings settings, Sha256CodeVerifier verifier, HostServices services, string[]? args)
+    private static WebApplication Build(HostSettings settings, HostServices services, string[]? args)
     {
-        var sessions = new InMemorySessionStore();
-        var login = new Login(verifier, new RandomTokenGenerator(), sessions, new InMemoryAttemptStore(), services.Clock);
-        var logout = new Logout(sessions);
-        var checkSession = new CheckSession(sessions, services.Clock);
+        // Las cuentas y las sesiones, en MySQL; los intentos, en memoria de este host.
+        var accounts = new MySqlAccountStore(services.Database);
+        var sessions = new MySqlSessionStore(services.Database);
+        var hashes = new RandomAccountTokens();
+        var login = new Login(accounts, sessions, new IdentityPasswordHasher(), new RandomTokenGenerator(), hashes,
+            new InMemoryAttemptStore(), services.Clock, new MySqlUnitOfWork(services.Database));
+        var logout = new Logout(sessions, hashes);
+        var checkSession = new CheckSession(sessions, accounts, hashes, services.Clock);
         var health = new CheckHealth(services.Storage);
 
         var routes = new ApiRouteTable();
@@ -168,7 +172,7 @@ public static class ApiHost
         // El worker del OCR se cierra con el host (si es suyo).
         if (services.OwnsReader && services.Reader is IAsyncDisposable owned)
             app.Lifetime.ApplicationStopping.Register(() => owned.DisposeAsync().AsTask().GetAwaiter().GetResult());
-        var router = new ApiRouter(login, logout, checkSession, health, routes, MySqlErrors.IsConstraintViolation);
+        var router = new ApiRouter(login, logout, checkSession, health, routes, MySqlErrors.IsConstraintViolation, settings.CookieSecure);
         app.Run(router.Handle);
         return app;
     }

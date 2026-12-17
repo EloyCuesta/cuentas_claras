@@ -14,7 +14,8 @@ Lo que ve la persona en la interfaz, cómo se llama en el código y qué es.
 | Fecha excluida | `excludedDates` | Un vencimiento borrado, que no debe volver a crearse. |
 | Resumen (Mes / Año) | `Period` (`mensual` / `anual`) | Las plantillas mensual y anual, con los mismos cálculos. |
 | Copia de seguridad | backup (`serializeBackup`, `parseBackup`) | El JSON con todas las finanzas, con las compras y sus artículos. |
-| Código de acceso | `CUENTAS_CODIGO`, `checkAccessCode` | El código de la casa que da acceso a las finanzas. |
+| Cuenta de usuario | `AccountUser` (tabla users) | El correo y la contraseña de una persona, titular o miembro de un hogar. Sustituye al antiguo código de acceso (CUENTAS_CODIGO), que ya no se usa. |
+| Sesión | `SessionInfo` (tabla sessions), cookie `cc_sesion` | Quién ha entrado y en qué hogar, durante 12 horas. |
 | Invitado / Con código | `Role`: `invitado` / `admin` | Sin sesión, solo la pantalla de entrada; con sesión, todo. |
 | Compras | `PurchasesPage` | Vista privada de lo pagado en una categoría principal y sus subcategorías durante el mes elegido. |
 | Vincular sin sumar | `Movement.purchase` | Asociar el ticket a un gasto manual compatible que ya cuenta en el presupuesto. |

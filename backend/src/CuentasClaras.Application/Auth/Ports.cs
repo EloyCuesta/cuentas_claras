@@ -3,32 +3,20 @@ using CuentasClaras.Domain.Auth;
 namespace CuentasClaras.Application.Auth;
 
 /// <summary>
-/// Sesiones del código de acceso, en memoria: cada instancia del host posee su almacén. PROVISIONAL: lo sustituyen las
-/// cuentas (<see cref="ISessionStore"/>, en MySQL) cuando Login y CheckSession pasen a correo y contraseña.
+/// Intentos fallidos por clave (<see cref="AttemptKeys"/>: la IP y el correo), en memoria de cada host; Login coordina la
+/// lectura y modificación completa.
 /// </summary>
-public interface ICodeSessionStore
-{
-    long? Get(string token);
-    void Set(string token, long expiresAt);
-    void Delete(string token);
-    void DeleteExpired(long now);
-}
-
-/// <summary>Intentos por IP; Login coordina la lectura y modificación completa.</summary>
 public interface IAttemptStore
 {
-    Attempts? Get(string ip);
-    void Set(string ip, Attempts attempts);
-    void Delete(string ip);
+    Attempts? Get(string key);
+    void Set(string key, Attempts attempts);
+    void Delete(string key);
 }
 
-/// <summary>Comprueba el secreto mediante hashes de longitud fija. PROVISIONAL, con el código de acceso.</summary>
-public interface ICodeVerifier
-{
-    bool Matches(string code);
-}
-
-/// <summary>Tokens impredecibles de sesión, distintos de los IDs de entidades.</summary>
+/// <summary>
+/// El token de la cookie cc_sesion: 32 bytes aleatorios en 64 caracteres hexadecimales. La base guarda su SHA-256
+/// (<see cref="IAccountTokens.Hash"/>).
+/// </summary>
 public interface ITokenGenerator
 {
     string NewToken();
@@ -91,6 +79,9 @@ public interface IAccountStore
 {
     Task<AccountUser?> FindUserByEmail(string emailKey);
     Task<AccountUser?> GetUser(string id);
+
+    /// <summary>El nombre del hogar; null si no existe.</summary>
+    Task<string?> GetHouseholdName(string id);
     Task InsertHousehold(string id, string name, string createdAt);
     Task InsertUser(AccountUser user, string createdAt);
     Task UpdatePassword(string userId, string passwordHash, string newSecurityStamp);
