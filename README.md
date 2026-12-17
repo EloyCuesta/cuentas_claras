@@ -44,7 +44,7 @@ npm run preview      # en otra: la web en http://localhost:4173 (también envía
 
 `dist/` sigue siendo un conjunto de archivos estáticos, pero necesita el servidor de la API (y MySQL) para leer y guardar los datos.
 
-**Usarla en el móvil** (misma red wifi): `npm run dev:server` en una terminal y `npm run dev:web -- --host` en otra. Abre en el móvil la dirección «Network» que aparece en la consola. Sin sesión solo se ve la pantalla de entrada; al entrar con tu cuenta se ve todo. El móvil y el ordenador ven los mismos datos, porque los dos usan la base de datos del ordenador. MySQL no tiene que estar abierto a la red: solo lo usa el servidor, en el mismo equipo.
+**Usarla en el móvil** (misma red wifi): `npm run dev:movil`, en lugar de `npm run dev`. Arranca la API y la web abierta a la red de casa. `npm run dev:web -- --host` solo no basta: levanta la web, pero sin la API no se puede entrar ni cargar nada. Abre en el móvil la dirección «Network» que aparece en la consola. Sin sesión solo se ve la pantalla de entrada; al entrar con tu cuenta se ve todo. El móvil y el ordenador ven los mismos datos, porque los dos usan la base de datos del ordenador. MySQL no tiene que estar abierto a la red: solo lo usa el servidor, en el mismo equipo.
 
 **En la pantalla de inicio**: el navegador del móvil puede añadirla como una app (con su icono). Sigue necesitando la red de casa: no funciona sin conexión.
 
@@ -251,7 +251,7 @@ Cómo está hecha por dentro, cómo se prueba y por qué es así:
 ## Límites de esta versión
 
 - Los datos están en la base MySQL `cuentas_claras`, **en este equipo**.
-  - No hay cuentas de usuario ni sincronización, y el servidor solo escucha en `127.0.0.1` (el móvil llega a través de Vite con `--host`).
+  - Las cuentas de usuario y los hogares viven en esa misma base: no hay sincronización con otro equipo, y el servidor solo escucha en `127.0.0.1` (el móvil llega a través de Vite con `--host`, como hace `npm run dev:movil`).
   - Si borras la base (o desinstalas MySQL borrando sus datos), se pierden, salvo que tengas una copia. Por eso la app recuerda hacer copias y muestra la fecha de la última.
   - La copia JSON de *Ajustes* guarda las finanzas, con las compras y sus artículos, y se puede descargar en cualquier momento. La copia completa de la base (también las tablas de la Despensa retirada) se hace con MySQL Workbench o mysqldump: ver «Copias de MySQL».
 - No está conectada al banco: el resultado del mes **no es un saldo**, es la diferencia entre lo que entra y lo que sale.

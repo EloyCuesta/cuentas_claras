@@ -17,6 +17,7 @@
     "dev:dotnet": "concurrently -k -n api,web -c magenta,green \"npm:dev:dotnet:api\" \"npm:dev:dotnet:web\"",
     "dev:dotnet:api": "dotnet run --project backend/src/CuentasClaras.Api/CuentasClaras.Api.csproj -- --env-file-if-exists=.env",
     "dev:dotnet:web": "vite --mode dotnet",
+    "dev:movil": "concurrently -k -n api,web -c magenta,green \"npm:dev:dotnet:api\" \"vite --mode dotnet --host\"",
     "server": "npm run server:dotnet",
     "invitar": "dotnet run --project backend/src/CuentasClaras.Api -- --env-file-if-exists=.env invitar",
     "server:dotnet": "dotnet run -c Release --project backend/src/CuentasClaras.Api/CuentasClaras.Api.csproj -- --env-file-if-exists=.env",

@@ -292,6 +292,9 @@ describe('arquitectura', () => {
     const api = 'backend/src/CuentasClaras.Api/CuentasClaras.Api.csproj -- --env-file-if-exists=.env'
     expect(scripts['dev:dotnet']).toContain('npm:dev:dotnet:api')
     expect(scripts['dev:dotnet']).toContain('npm:dev:dotnet:web')
+    // En el móvil: la API y la web abierta a la red en una sola orden (con dev:web solo, /api no responde).
+    expect(scripts['dev:movil']).toContain('npm:dev:dotnet:api')
+    expect(scripts['dev:movil']).toContain('vite --mode dotnet --host')
     expect(scripts['dev:dotnet:api']).toContain(api)
     expect(scripts['server:dotnet']).toContain(api)
     for (const name of ['dev:dotnet:web', 'build:web:dotnet', 'preview:dotnet']) expect(scripts[name]).toMatch(/--mode dotnet$/)

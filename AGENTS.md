@@ -84,6 +84,7 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 ```bash
 npm install                      # y copiar .env.example como .env con MySQL (README); la primera cuenta, con npm run invitar
 npm run dev                      # web en :5173 y API .NET en :3201 (con TUS datos: la base cuentas_claras)
+npm run dev:movil                # lo mismo, con la web abierta a la red de casa para el móvil
 npm run check                    # tipos + oxlint + Vitest (sin MySQL): siempre en verde
 npm run build:dotnet && npm run test:dotnet   # la API .NET y sus pruebas, contra MySQL
 npm test                         # solo Vitest
