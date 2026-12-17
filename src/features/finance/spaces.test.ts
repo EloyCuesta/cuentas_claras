@@ -5,6 +5,7 @@ import {
   forgetSpaceFocus,
   moveMovementTo,
   requestSpaceFocus,
+  saveAndMove,
   saveMovementIn,
   savedInNotice,
   settingsSpaceNote,
@@ -62,6 +63,42 @@ describe('espacios en el formulario y en los ajustes', () => {
     const failing = vi.fn()
     await expect(moveMovementTo(async () => { throw new Error('409') }, 'personal', failing)).rejects.toThrow('409')
     expect(failing).not.toHaveBeenCalled()
+  })
+
+  it('editar_y_pasar_guarda_primero_en_el_origen_con_su_categoría_y_después_pasa', async () => {
+    const purchase = { storeName: 'Tienda', importId: 'i', sourceFingerprint: 'ab'.repeat(32), revision: 3 }
+    const before = movement({ id: 'm1', amountCents: 250, categoryId: 'hogar-cat', purchase })
+    const saved = { ...before, amountCents: 300, categoryId: 'personal-cat' }
+    const calls: string[] = []
+    const saveHere = vi.fn(async (m: typeof before) => { calls.push(`put:${m.categoryId}:${m.amountCents}`) })
+    const move = vi.fn(async (id: string, input: { categoriaId: string; revision?: number }) => {
+      calls.push(`move:${id}:${input.categoriaId}:${input.revision}`)
+    })
+
+    await saveAndMove(before, saved, 'personal', { saveHere, move })
+
+    expect(calls).toEqual(['put:hogar-cat:300', 'move:m1:personal-cat:3'])
+    expect(move).toHaveBeenCalledWith('m1', { espacio: 'personal', categoriaId: 'personal-cat', revision: 3 })
+  })
+
+  it('editar_y_pasar_sin_otros_cambios_solo_pasa', async () => {
+    const before = movement({ id: 'm2', categoryId: 'a' })
+    const saveHere = vi.fn(async () => {})
+    const move = vi.fn(async () => {})
+
+    await saveAndMove(before, { ...before, categoryId: 'b' }, 'personal', { saveHere, move })
+
+    expect(saveHere).not.toHaveBeenCalled()
+    expect(move).toHaveBeenCalledWith('m2', { espacio: 'personal', categoriaId: 'b', revision: undefined })
+  })
+
+  it('editar_y_pasar_si_falla_guardar_no_pasa_nada', async () => {
+    const before = movement({ id: 'm3', amountCents: 100 })
+    const move = vi.fn(async () => {})
+    const saveHere = vi.fn(async () => { throw new Error('Un gasto con ticket debe seguir pagado y sin recurrente.') })
+
+    await expect(saveAndMove(before, { ...before, amountCents: 200 }, 'personal', { saveHere, move })).rejects.toThrow('seguir pagado')
+    expect(move).not.toHaveBeenCalled()
   })
 
   it('editedBesidesCategory_mira_todo_menos_la_categoría_y_la_hora', () => {

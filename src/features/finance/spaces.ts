@@ -46,6 +46,24 @@ export async function moveMovementTo(move: () => Promise<void>, target: Space, n
   notifyTabs(target)
 }
 
+export interface SaveAndMoveDeps {
+  /** Guardar en el espacio abierto (PUT /api/movements/:id: conserva la compra y su revisión). */
+  saveHere: (movement: Movement) => Promise<void>
+  /** Pasarlo al otro espacio (POST /api/movements/:id/space). */
+  move: (id: string, input: { espacio: Space; categoriaId: string; revision?: number }) => Promise<void>
+}
+
+/**
+ * Editar un movimiento guardado y pasarlo a `target`. Primero se guardan los cambios en el abierto, con su categoría de
+ * antes (la del destino aún no existe aquí), y después se pasa con la elegida y la revisión de la compra que se leyó. Si
+ * falla guardar, no cambia nada; si falla pasarlo, los cambios ya están en el abierto y a la vista. Reintentar repite las
+ * dos sin duplicar nada.
+ */
+export async function saveAndMove(before: Movement, saved: Movement, target: Space, deps: SaveAndMoveDeps): Promise<void> {
+  if (editedBesidesCategory(before, saved)) await deps.saveHere({ ...saved, categoryId: before.categoryId })
+  await deps.move(before.id, { espacio: target, categoriaId: saved.categoryId, revision: before.purchase?.revision })
+}
+
 /** Si al editar cambió algo más que la categoría (y la hora de guardado): al pasarlo de espacio hay que guardarlo también. */
 export function editedBesidesCategory(before: Movement, after: Movement): boolean {
   const keys = ['type', 'amountCents', 'concept', 'status', 'paidDate', 'dueDate', 'notes'] as const

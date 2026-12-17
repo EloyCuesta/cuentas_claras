@@ -14,7 +14,7 @@ import {
   type MovementDraft,
 } from '#shared/finance/validation.ts'
 import { useFinance } from '../financeContext.ts'
-import { editedBesidesCategory, savedInNotice } from '../spaces.ts'
+import { saveAndMove, savedInNotice } from '../spaces.ts'
 import { spaceLabel, type Space } from '../../../api/space.ts'
 import { describeStorageError } from '../../../api/storageErrors.ts'
 import { useToast } from '../../../ui/toastContext.ts'
@@ -97,13 +97,13 @@ export function MovementDialog({
   const [target, setTarget] = useState<Space>(space)
   const [otherCategories, setOtherCategories] = useState<Category[] | null>(null)
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
-  // A dónde se pasó, si ya se pasó y falló guardar el resto: al reintentar no se vuelve a pasar ni se cambia de destino.
-  const [movedTo, setMovedTo] = useState<Space | null>(null)
 
   const isNew = movement === null
   const isExpense = draft.type === 'gasto'
-  // Un vencimiento o una cuota no se pasa de espacio: se crea de nuevo en el otro.
-  const canChooseSpace = movement === null || (movement.recurringId === null && !movement.installmentNumber)
+  // Un vencimiento o una cuota no se pasa de espacio: se crea de nuevo en el otro. Uno guardado al que se le cambia el
+  // tipo, tampoco: el traslado comprueba la categoría elegida contra el tipo guardado.
+  const canChooseSpace =
+    movement === null || (movement.recurringId === null && !movement.installmentNumber && draft.type === movement.type)
   const categories = useMemo(() => (target === space ? data.categories : (otherCategories ?? [])), [target, space, data.categories, otherCategories])
   const options = useMemo(() => categoryOptions(categories, draft.type), [categories, draft.type])
   const suggestions = useMemo(() => conceptSuggestions(data.movements, draft.type), [data.movements, draft.type])
@@ -125,9 +125,15 @@ export function MovementDialog({
   }
 
   const changeType = (type: MovementType) => {
+    // En uno guardado, otro tipo quita el campo «Espacio»: vuelve al abierto, con sus categorías.
+    const backToOpen = movement !== null && type !== movement.type && target !== space
+    if (backToOpen) setTarget(space)
+    const typeCategories = backToOpen ? data.categories : categories
     setDraft((current) => {
-      const category = categories.find((c) => c.id === current.categoryId)
-      const categoryId = category?.type === type ? current.categoryId : (suggestCategory(current.concept, type) ?? '')
+      const category = typeCategories.find((c) => c.id === current.categoryId)
+      const suggested = categoryForConcept(data.movements, current.concept, type)
+      const fallback = suggested && typeCategories.some((c) => c.id === suggested && c.type === type) ? suggested : ''
+      const categoryId = category?.type === type ? current.categoryId : fallback
       return { ...current, type, categoryId }
     })
     setCategoryTouched(false)
@@ -179,15 +185,10 @@ export function MovementDialog({
     setBusy(true)
     try {
       const saved = buildMovement(result.value, movement, nowISO(), () => newMovementId)
-      const destination = movedTo ?? target
-      if (movement && destination !== space) {
-        // Pasarlo al otro espacio con la categoría elegida; si se cambió algo más, se guarda después allí.
-        if (!movedTo) {
-          await actions.moveMovement(movement.id, { espacio: destination, categoriaId: saved.categoryId, revision: movement.purchase?.revision })
-          setMovedTo(destination)
-        }
-        if (editedBesidesCategory(movement, saved)) await actions.saveMovementIn(destination, saved)
-        else notify(savedInNotice(destination))
+      if (movement && target !== space) {
+        // Primero los cambios en el abierto y después pasarlo: si algo falla, nada queda a medias (saveAndMove).
+        await saveAndMove(movement, saved, target, { saveHere: actions.saveMovement, move: actions.moveMovement })
+        notify(savedInNotice(target))
       } else if (target !== space) {
         // En el otro espacio: no entra en pantalla, y saveMovementIn avisa «Guardado en …».
         await actions.saveMovementIn(target, saved)
@@ -311,7 +312,7 @@ export function MovementDialog({
               </>
             )}
           </Field>
-          {canChooseSpace && !movedTo && (
+          {canChooseSpace && (
             <div data-testid="campo-espacio">
               <Segmented
                 name="mov-space"

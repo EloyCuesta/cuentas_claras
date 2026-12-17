@@ -178,6 +178,40 @@ test('pasar un gasto con ticket de hogar a personal', async ({ page }) => {
   await expect(page.getByText('Tienda del Hogar').first()).toBeVisible()
 })
 
+test('editar el importe y el espacio a la vez guarda los dos cambios', async ({ page }) => {
+  const purchase = { storeName: 'Tienda editada', importId: 'lectura-editada', sourceFingerprint: 'ab'.repeat(32), revision: 0 }
+  const data = { categories: categories(), recurring: [], movements: [
+    movement({ concept: 'Ticket a corregir', amountCents: 500, paidDate: '2026-10-21', purchase }),
+    movement({ concept: 'Gasto suelto', amountCents: 700, paidDate: '2026-10-22' }),
+  ] }
+  expect((await page.request.put('/api/data', { data, headers: { 'X-Cuentas-Espacio': 'hogar' } })).ok()).toBe(true)
+
+  await page.goto('/#movimientos')
+  await page.getByRole('button', { name: /Ticket a corregir/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Editar movimiento' })
+  await dialog.getByLabel('Importe').fill('6,50')
+  await dialog.getByRole('group', { name: 'Espacio' }).getByRole('radio', { name: 'Personal' }).check()
+  await expect(dialog.getByLabel('Categoría').locator('option', { hasText: CATEGORY })).toHaveCount(1)
+  await dialog.getByLabel('Categoría').selectOption({ label: CATEGORY })
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('Guardado en Personal.')).toBeVisible()
+
+  expect((await storedIn(page, 'hogar')).map((m) => m.concept)).toEqual(['Gasto suelto'])
+  const personal = await storedIn(page, 'personal')
+  expect(personal).toHaveLength(1)
+  expect(personal[0]).toMatchObject({ concept: 'Ticket a corregir', amountCents: 650, purchase: { storeName: 'Tienda editada' } })
+
+  // Cambiar el tipo de uno guardado quita el campo «Espacio» (se pasa de espacio sin cambiar el tipo).
+  await page.getByRole('button', { name: /Gasto suelto/ }).click()
+  const other = page.getByRole('dialog', { name: 'Editar movimiento' })
+  await expect(other.getByRole('group', { name: 'Espacio' })).toBeVisible()
+  await other.getByRole('radio', { name: 'Ingreso' }).check()
+  await expect(other.getByRole('group', { name: 'Espacio' })).toHaveCount(0)
+  await other.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(other).toBeHidden()
+})
+
 test('los avisos de quitar y salir hablan de las cuentas personales', async ({ page, browser }) => {
   const b = await inviteBea(page, browser)
 
