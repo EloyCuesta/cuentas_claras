@@ -154,7 +154,7 @@ Se entra con una cuenta: tu correo y tu contraseña. Cada cuenta es de un hogar,
 
 Abre el enlace del correo (o pulsa «Tengo una invitación» en la entrada y pégalo), elige tu nombre y una contraseña de al menos 12 caracteres y pulsa «Crear cuenta»: entras al momento. Para una contraseña olvidada, «¿Has olvidado la contraseña?» en «Iniciar sesión».
 
-**El hogar** está en *Ajustes › Hogar*: quién está y, si eres titular, «Invitar» con el correo de la persona (el enlace va al buzón), anular una invitación pendiente o quitar a alguien, que deja de entrar al momento, también en la pestaña que tenga abierta. Un miembro puede salir del hogar; su cuenta se borra y lo que apuntó se queda en el hogar.
+**El hogar** está en *Ajustes › Hogar*: quién está y, si eres titular, «Invitar» con el correo de la persona (el enlace va al buzón), anular una invitación pendiente o quitar a alguien, que deja de entrar al momento, también en la pestaña que tenga abierta. Un miembro puede salir del hogar. Al quitar a alguien o al salir, se borran su cuenta y sus cuentas personales; lo que apuntó en el Hogar se queda.
 
 Cómo funciona:
 
@@ -165,6 +165,16 @@ Cómo funciona:
 - Tras **5 intentos fallidos** desde el mismo dispositivo o con el mismo correo, se bloquean los intentos 15 minutos. Cada móvil cuenta por separado: el proxy de Vite pasa al servidor la IP real de cada uno. Un correo que no existe responde igual que una contraseña equivocada.
 
 > **Importante:** en la red de casa la app va por **HTTP**, sin cifrar. La contraseña y los datos viajan por la wifi tal cual. Vale para casa, pero **no expongas la aplicación a Internet** (sin abrir puertos en el router ni túneles).
+
+## Personal y Hogar
+
+Cada cuenta tiene dos espacios, que se eligen con «Personal | Hogar», arriba, junto a la marca:
+- **Hogar** es lo compartido de la casa: lo ven todas las personas del hogar, y sus totales y presupuestos solo cuentan lo que se apunta aquí a propósito.
+- **Personal** son tus cuentas personales: solo las ves tú, ni el titular ni los demás miembros. Tiene sus propias categorías, presupuestos, recurrentes, Compras y Productos. Se nota en todas las pantallas por el borde perforado de arriba.
+
+La primera vez se abre el Hogar, y cada dispositivo recuerda el último elegido. *Ajustes* dice de qué espacio son las copias y las categorías de la página: las del espacio abierto.
+
+En el formulario de un gasto o ingreso, «Espacio» empieza en el abierto. Puedes cambiarlo para apuntar algo en el otro sin cambiar de pantalla («Guardado en Personal.»), con las categorías de ese espacio. Al editar uno ya guardado, cambiarlo lo pasa al otro espacio con la categoría que elijas, con su ticket y sus artículos si los tiene. Un vencimiento de un recurrente no se pasa: el recurrente se crea de nuevo en el otro espacio. Un ticket escaneado se guarda en el espacio abierto (el diálogo lo dice, y «Escanear ticket» solo sale si «Espacio» es el abierto), las copias de seguridad llevan el espacio en el nombre del archivo y al restaurar se dice qué espacio se sustituye, y el mismo ticket no entra en tus dos espacios.
 
 ## Apuntar un gasto o un ingreso
 

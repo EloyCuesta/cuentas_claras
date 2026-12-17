@@ -312,6 +312,7 @@ public sealed class FinanceHttpTests
         public bool Reassigned { get; private set; }
         public Task<FinanceData> ReadAll() => inner.ReadAll();
         public Task WriteAll(FinanceData data) => inner.WriteAll(data);
+        public Task EraseHousehold() => inner.EraseHousehold();
         public Task<Movement?> GetMovement(string id) => inner.GetMovement(id);
         public Task<IReadOnlyList<Movement>> FindPurchases(Purchase purchase) => inner.FindPurchases(purchase);
         public Task<bool> HasPaidExpense(string paidDate, long amountCents) => inner.HasPaidExpense(paidDate, amountCents);

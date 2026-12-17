@@ -146,6 +146,19 @@ public static class FinanceRequests
     }));
 
     /// <summary>
+    /// POST /api/movements/:id/space: <c>{ espacio, categoriaId, revision? }</c>. El espacio es «personal» u «hogar»; la
+    /// revisión, la de la compra que se leyó (si el movimiento tiene compra).
+    /// </summary>
+    internal static MoveRequest ReadMove(JsonElement body) => Valid(Attempt(() =>
+    {
+        var r = new FieldReader(body, "El movimiento");
+        var space = r.OneOf("espacio", ["personal", "hogar"]);
+        var categoryId = r.String("categoriaId", 100);
+        var revision = r.NullableInteger("revision", 0, int.MaxValue);
+        return new MoveRequest(space, categoryId, revision is null ? null : (int)revision);
+    }));
+
+    /// <summary>
     /// POST /api/compras/alias: <c>{ alias, lines: [{ movementId, revision, position }] }</c>, con 1–500 referencias. El alias
     /// es obligatorio: un texto de 1 a 200 caracteres (no solo espacios) o null, que lo quita.
     /// </summary>

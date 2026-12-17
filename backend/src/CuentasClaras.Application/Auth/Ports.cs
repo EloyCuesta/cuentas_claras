@@ -93,6 +93,19 @@ public interface IAccountStore
     Task<string?> GetHouseholdName(string id);
     Task InsertHousehold(string id, string name, string createdAt);
     Task InsertUser(AccountUser user, string createdAt);
+
+    /// <summary>El hogar personal de la cuenta (users.personal_household_id); null si aún no tiene.</summary>
+    Task<string?> GetPersonalHousehold(string userId);
+
+    /// <summary>
+    /// Crea el hogar personal (kind «personal», nombre «Personal») y lo asigna a la cuenta. Lanza si ya tiene uno. Se llama
+    /// después de LockUser de esa cuenta, dentro de la misma transacción: así dos peticiones a la vez no crean dos.
+    /// </summary>
+    Task InsertPersonalHousehold(string userId, string householdId, string createdAt);
+
+    /// <summary>Borra la fila del hogar (sin sus datos: quien llama los quita antes).</summary>
+    Task DeleteHousehold(string id);
+
     Task UpdatePassword(string userId, string passwordHash, string newSecurityStamp);
 
     /// <summary>Los miembros del hogar, en el orden en que entraron.</summary>
@@ -145,4 +158,13 @@ public interface ISessionStore
 public interface IHouseholdSeed
 {
     Task Seed(string householdId, string now);
+}
+
+/// <summary>
+/// Los datos de un hogar que no son de cuentas (las finanzas). Erase los borra todos, sin tocar la fila del hogar; va en la
+/// transacción de quien llama. Auth no conoce Finance: Composition lo implementa.
+/// </summary>
+public interface IHouseholdData
+{
+    Task Erase(string householdId);
 }

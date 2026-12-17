@@ -13,6 +13,11 @@ public interface IFinanceStore
     Task<FinanceData> ReadAll();
     /// <summary>Borra las finanzas y escribe <paramref name="data"/>, sin transacción propia (la abre quien llama).</summary>
     Task WriteAll(FinanceData data);
+    /// <summary>
+    /// Borra todas las filas de finanzas del hogar abierto (HouseholdScope), de hijas a padres: líneas, ajustes, compras,
+    /// movimientos, fechas excluidas, recurrentes, categorías (con sus subcategorías) y meta. No toca la fila de households.
+    /// </summary>
+    Task EraseHousehold();
 
     Task<IReadOnlyList<Category>> ListCategories();
     Task<Category?> GetCategory(string id);

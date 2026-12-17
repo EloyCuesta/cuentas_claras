@@ -408,6 +408,134 @@ public sealed class AuthTests
         Assert.NotNull(await auth.Check.Execute(await accepting));
     }
 
+    [Fact]
+    public async Task OpenSpace_crea_un_solo_hogar_personal_con_peticiones_simultaneas()
+    {
+        await using var auth = await AuthFixture.Create();
+        var open = new OpenSpace(auth.Accounts, new CuentasClaras.Api.Composition.HouseholdCategorySeed(auth.Database), new UuidGenerator(),
+            auth.Clock, new MySqlUnitOfWork(auth.Database));
+        var session = new SessionInfo(TestApi.UserId, "hogar-inicial", TestApi.Name, TestApi.Email, "Mi hogar", true);
+
+        var targets = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Task.Run(() => open.Execute(session, "personal"),
+            TestContext.Current.CancellationToken)));
+
+        var personal = targets[0].HouseholdId;
+        Assert.NotEqual("hogar-inicial", personal);
+        Assert.All(targets, target => Assert.Equal(new SpaceTarget(personal, "personal", "hogar-inicial"), target));
+        Assert.Equal(personal, await auth.Accounts.GetPersonalHousehold(TestApi.UserId));
+        Assert.Equal(1L, await auth.Test.Scalar("SELECT COUNT(*) FROM households WHERE kind = 'personal'"));
+        Assert.Equal(27L, await auth.Test.Scalar("SELECT COUNT(*) FROM categories WHERE household_id = ?", personal));
+        // El hogar, sin escribir nada más: el compartido de la sesión y, al lado, el personal que ya existe.
+        Assert.Equal(new SpaceTarget("hogar-inicial", "hogar", personal), await open.Execute(session, "hogar"));
+        Assert.Equal(1L, await auth.Test.Scalar("SELECT COUNT(*) FROM households WHERE kind = 'personal'"));
+    }
+
+    [Fact]
+    public async Task OpenSpace_en_el_hogar_tambien_crea_el_personal_si_aun_no_existe()
+    {
+        await using var auth = await AuthFixture.Create();
+        var open = new OpenSpace(auth.Accounts, new CuentasClaras.Api.Composition.HouseholdCategorySeed(auth.Database), new UuidGenerator(),
+            auth.Clock, new MySqlUnitOfWork(auth.Database));
+        var session = new SessionInfo(TestApi.UserId, "hogar-inicial", TestApi.Name, TestApi.Email, "Mi hogar", true);
+
+        var target = await open.Execute(session, "hogar");
+
+        Assert.Equal("hogar-inicial", target.HouseholdId);
+        Assert.Equal("hogar", target.Space);
+        Assert.NotNull(target.OtherHouseholdId);
+        Assert.Equal(target.OtherHouseholdId, await auth.Accounts.GetPersonalHousehold(TestApi.UserId));
+        Assert.Equal(27L, await auth.Test.Scalar("SELECT COUNT(*) FROM categories WHERE household_id = ?", target.OtherHouseholdId));
+    }
+
+    [Fact]
+    public async Task Quitar_a_alguien_cuyo_espacio_personal_se_crea_entre_la_lectura_y_el_bloqueo_lo_borra_igual()
+    {
+        await using var auth = await AuthFixture.Create();
+        await auth.AddUser("ana@ejemplo.test", "ana", role: "miembro");
+        var owner = new SessionInfo(TestApi.UserId, "hogar-inicial", TestApi.Name, TestApi.Email, "Mi hogar", true);
+        var store = RacingPersonal(auth, "ana");
+
+        await new RemoveMember(store, new CuentasClaras.Api.Composition.HouseholdDataEraser(auth.Database), new MySqlUnitOfWork(auth.Database))
+            .Execute(owner, "ana");
+
+        await AssertAccountAndPersonalGone(auth, store);
+    }
+
+    [Fact]
+    public async Task Salir_con_el_espacio_personal_creado_entre_la_lectura_y_el_bloqueo_lo_borra_igual()
+    {
+        await using var auth = await AuthFixture.Create();
+        await auth.AddUser("ana@ejemplo.test", "ana", role: "miembro");
+        var ana = new SessionInfo("ana", "hogar-inicial", "Ana", "ana@ejemplo.test", "Mi hogar", false);
+        var store = RacingPersonal(auth, "ana");
+
+        await new LeaveHousehold(store, new CuentasClaras.Api.Composition.HouseholdDataEraser(auth.Database), new MySqlUnitOfWork(auth.Database))
+            .Execute(ana);
+
+        await AssertAccountAndPersonalGone(auth, store);
+    }
+
+    /// <summary>
+    /// Un almacén cuya primera lectura del hogar personal de esa cuenta dice «no tiene» y, justo después (antes del bloqueo),
+    /// otra petición se lo crea con datos: la relectura ya bloqueada lo ve distinto y la operación repite.
+    /// </summary>
+    private static PersonalCreatedAfterFirstRead RacingPersonal(AuthFixture auth, string userId) => new(auth.Accounts, userId, async () =>
+    {
+        var session = new SessionInfo(userId, "hogar-inicial", "Ana", "ana@ejemplo.test", "Mi hogar", false);
+        var target = await new OpenSpace(auth.Accounts, new CuentasClaras.Api.Composition.HouseholdCategorySeed(auth.Database),
+            new UuidGenerator(), auth.Clock, new MySqlUnitOfWork(auth.Database)).Execute(session, "personal");
+        using var scope = HouseholdScope.Enter(target.HouseholdId);
+        await new CuentasClaras.Infrastructure.Finance.MySqlFinanceStore(auth.Database).SetMeta("lastBackupAt", "privado");
+        return target.HouseholdId;
+    });
+
+    private static async Task AssertAccountAndPersonalGone(AuthFixture auth, PersonalCreatedAfterFirstRead store)
+    {
+        Assert.NotNull(store.CreatedPersonal);
+        Assert.Equal(0L, await auth.Test.Scalar("SELECT COUNT(*) FROM users WHERE id = 'ana'"));
+        Assert.Equal(0L, await auth.Test.Scalar("SELECT COUNT(*) FROM households WHERE id = ?", store.CreatedPersonal));
+        Assert.Equal(0L, await auth.Test.Scalar("SELECT COUNT(*) FROM categories WHERE household_id = ?", store.CreatedPersonal));
+        Assert.Equal(0L, await auth.Test.Scalar("SELECT COUNT(*) FROM meta WHERE household_id = ?", store.CreatedPersonal));
+        Assert.Equal(1L, await auth.Test.Scalar("SELECT COUNT(*) FROM households WHERE id = 'hogar-inicial'"));
+    }
+
+    /// <summary>El almacén real, salvo que la primera lectura del personal de esa cuenta da null y luego ocurre <c>create</c>.</summary>
+    private sealed class PersonalCreatedAfterFirstRead(IAccountStore inner, string userId, Func<Task<string>> create) : IAccountStore
+    {
+        private int reads;
+        public string? CreatedPersonal { get; private set; }
+
+        public async Task<string?> GetPersonalHousehold(string id)
+        {
+            if (id != userId || Interlocked.Increment(ref reads) != 1) return await inner.GetPersonalHousehold(id);
+            var before = await inner.GetPersonalHousehold(id);
+            Assert.Null(before);
+            CreatedPersonal = await create();
+            return null;
+        }
+
+        public Task<AccountUser?> FindUserByEmail(string emailKey) => inner.FindUserByEmail(emailKey);
+        public Task<AccountUser?> GetUser(string id) => inner.GetUser(id);
+        public Task<AccountUser?> LockUser(string id) => inner.LockUser(id);
+        public Task<AccountUser?> LockUserByEmail(string emailKey) => inner.LockUserByEmail(emailKey);
+        public Task<bool> LockHousehold(string id) => inner.LockHousehold(id);
+        public Task<string?> GetHouseholdName(string id) => inner.GetHouseholdName(id);
+        public Task InsertHousehold(string id, string name, string createdAt) => inner.InsertHousehold(id, name, createdAt);
+        public Task InsertUser(AccountUser user, string createdAt) => inner.InsertUser(user, createdAt);
+        public Task InsertPersonalHousehold(string id, string householdId, string createdAt) => inner.InsertPersonalHousehold(id, householdId, createdAt);
+        public Task DeleteHousehold(string id) => inner.DeleteHousehold(id);
+        public Task UpdatePassword(string id, string passwordHash, string newSecurityStamp) => inner.UpdatePassword(id, passwordHash, newSecurityStamp);
+        public Task<IReadOnlyList<AccountUser>> ListMembers(string householdId) => inner.ListMembers(householdId);
+        public Task<bool> DeleteUser(string id) => inner.DeleteUser(id);
+        public Task InsertToken(AccountToken token, string? createdBy, string createdAt) => inner.InsertToken(token, createdBy, createdAt);
+        public Task<AccountToken?> GetToken(string tokenHash) => inner.GetToken(tokenHash);
+        public Task<AccountToken?> LockToken(string tokenHash) => inner.LockToken(tokenHash);
+        public Task<bool> MarkTokenUsed(string tokenHash, long nowMs) => inner.MarkTokenUsed(tokenHash, nowMs);
+        public Task RevokeTokens(string purpose, string emailKey, long nowMs) => inner.RevokeTokens(purpose, emailKey, nowMs);
+        public Task<IReadOnlyList<AccountToken>> ListPendingInvitations(string householdId, long nowMs) => inner.ListPendingInvitations(householdId, nowMs);
+        public Task<bool> DeleteToken(string tokenHash, string householdId) => inner.DeleteToken(tokenHash, householdId);
+    }
+
     /// <summary>Esa fila no la tiene bloqueada nadie: una tercera conexión la bloquea al momento (NOWAIT) y la suelta.</summary>
     private static async Task AssertFree(AuthFixture auth, string sql, string key)
     {
@@ -444,6 +572,9 @@ public sealed class AuthTests
         public Task<string?> GetHouseholdName(string id) => inner.GetHouseholdName(id);
         public Task InsertHousehold(string id, string name, string createdAt) => inner.InsertHousehold(id, name, createdAt);
         public Task InsertUser(AccountUser user, string createdAt) => inner.InsertUser(user, createdAt);
+        public Task<string?> GetPersonalHousehold(string userId) => inner.GetPersonalHousehold(userId);
+        public Task InsertPersonalHousehold(string userId, string householdId, string createdAt) => inner.InsertPersonalHousehold(userId, householdId, createdAt);
+        public Task DeleteHousehold(string id) => inner.DeleteHousehold(id);
         public Task UpdatePassword(string userId, string passwordHash, string newSecurityStamp) => inner.UpdatePassword(userId, passwordHash, newSecurityStamp);
         public Task<IReadOnlyList<AccountUser>> ListMembers(string householdId) => inner.ListMembers(householdId);
         public Task<bool> DeleteUser(string id) => inner.DeleteUser(id);

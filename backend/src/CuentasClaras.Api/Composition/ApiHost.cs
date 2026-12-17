@@ -135,6 +135,7 @@ public static class ApiHost
             new RenameProduct(financeStore, unitOfWork),
             new SaveMovement(financeStore, unitOfWork),
             new DeleteMovement(financeStore, unitOfWork),
+            new MoveMovement(financeStore, services.Clock, unitOfWork),
             new SaveCategory(financeStore, unitOfWork),
             new DeleteCategory(financeStore, services.Clock, unitOfWork),
             new SaveRecurring(financeStore, services.Clock, services.Ids, unitOfWork),
@@ -153,6 +154,7 @@ public static class ApiHost
         var hashes = new RandomAccountTokens();
         var passwords = new IdentityPasswordHasher();
         var mail = new FileEmailSender(settings.MailDir, services.Clock);
+        var householdData = new HouseholdDataEraser(services.Database);
         return new AuthUseCases(
             new CheckSession(sessions, accounts, hashes, services.Clock),
             new CheckInvitation(accounts, hashes, services.Clock),
@@ -163,8 +165,8 @@ public static class ApiHost
             new ResetPassword(accounts, sessions, passwords, hashes, services.Ids, services.Clock, unitOfWork),
             Invitations(services, settings, unitOfWork),
             new GetHousehold(accounts, services.Clock),
-            new RemoveMember(accounts, unitOfWork),
-            new LeaveHousehold(accounts, unitOfWork),
+            new RemoveMember(accounts, householdData, unitOfWork),
+            new LeaveHousehold(accounts, householdData, unitOfWork),
             new CancelInvitation(accounts, services.Clock, unitOfWork));
     }
 
@@ -187,6 +189,9 @@ public static class ApiHost
             new InMemoryAttemptStore(), services.Clock, new MySqlUnitOfWork(services.Database));
         var logout = new Logout(sessions, hashes);
         var checkSession = new CheckSession(sessions, accounts, hashes, services.Clock);
+        // El id del hogar personal no sale nunca del servidor: con su propio generador, no gasta los ids de ensayo del host.
+        var openSpace = new OpenSpace(accounts, new HouseholdCategorySeed(services.Database), new UuidGenerator(), services.Clock,
+            new MySqlUnitOfWork(services.Database));
         var health = new CheckHealth(services.Storage);
 
         var routes = new ApiRouteTable();
@@ -208,7 +213,7 @@ public static class ApiHost
         // El worker del OCR se cierra con el host (si es suyo).
         if (services.OwnsReader && services.Reader is IAsyncDisposable owned)
             app.Lifetime.ApplicationStopping.Register(() => owned.DisposeAsync().AsTask().GetAwaiter().GetResult());
-        var router = new ApiRouter(login, logout, checkSession, health, routes, MySqlErrors.IsConstraintViolation, settings.CookieSecure);
+        var router = new ApiRouter(login, logout, checkSession, openSpace, health, routes, MySqlErrors.IsConstraintViolation, settings.CookieSecure);
         app.Run(router.Handle);
         return app;
     }

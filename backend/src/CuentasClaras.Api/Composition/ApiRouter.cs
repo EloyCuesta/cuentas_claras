@@ -11,12 +11,16 @@ namespace CuentasClaras.Api.Composition;
 /// <summary>
 /// Ordena el transporte como server/app.ts de Express: JSON, salud y acceso, y después las rutas de los módulos, cada
 /// una con la sesión que declara (desde que se retiró la Despensa, todas). La sesión se resuelve una vez por petición, y
-/// una ruta con sesión trabaja en el hogar de esa sesión (HouseholdScope): es el único sitio que abre el hogar.
+/// una ruta con sesión trabaja en el hogar del espacio que pide la cabecera X-Cuentas-Espacio (OpenSpace: «hogar», el de
+/// la sesión, si falta; «personal», el de la cuenta) con HouseholdScope: es el único sitio que abre el hogar.
 /// </summary>
-public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSession, CheckHealth health,
+public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSession, OpenSpace openSpace, CheckHealth health,
     ApiRouteTable routes, Func<Exception, bool>? isConstraintViolation = null, bool secureCookie = false)
 {
     private const string SignInFirst = "Inicia sesión para ver esta sección.";
+
+    /// <summary>La cabecera del espacio: «personal» u «hogar»; sin ella (o vacía), el hogar, como antes de los espacios.</summary>
+    public const string SpaceHeader = "X-Cuentas-Espacio";
 
     public async Task Handle(HttpContext context)
     {
@@ -84,8 +88,10 @@ public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSess
                     : null;
                 var parameters = route.Parameters(path);
                 var query = QueryValues.Parse(pieces.Length > 1 ? pieces[1] : null);
-                // El hogar sale siempre de la sesión, nunca de lo que envía el cliente.
-                using (info is not null ? HouseholdScope.Enter(info.HouseholdId) : null)
+                // El hogar sale siempre de la sesión, nunca de lo que envía el cliente: la cabecera solo elige entre los dos
+                // de la cuenta. La primera petición de la cuenta crea su hogar personal.
+                var target = info is not null ? await openSpace.Execute(info, Space(request)) : null;
+                using (target is not null ? HouseholdScope.Enter(target.HouseholdId, target.Space, target.OtherHouseholdId) : null)
                     await route.Handler(new ApiRequest(context, body?.RootElement ?? default, parameters, query, info));
                 return;
             }
@@ -120,6 +126,13 @@ public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSess
 
         static string Text(JsonElement body, string name) =>
             body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
+    }
+
+    /// <summary>El espacio que pide la petición; OpenSpace rechaza lo que no sea «personal» u «hogar» (con varias, también).</summary>
+    private static string Space(HttpRequest request)
+    {
+        var value = request.Headers[SpaceHeader].ToString();
+        return value.Length == 0 ? OpenSpace.Shared : value;
     }
 
     private static bool Matches(string method, string path, string expectedMethod, string pattern)

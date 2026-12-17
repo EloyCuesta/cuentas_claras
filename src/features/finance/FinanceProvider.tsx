@@ -4,6 +4,8 @@ import { generationHorizon } from '#shared/finance/recurring.ts'
 import type { ISODate } from '#shared/common/types.ts'
 import type { Category, FinanceData, Movement, RecurringRule } from '#shared/finance/types.ts'
 import { ServerUnavailableError } from '../../api/client.ts'
+import type { Space } from '../../api/space.ts'
+import { forgetSpaceFocus, moveMovementTo, saveMovementIn } from './spaces.ts'
 import { reloadOnConflict, writeThenReload } from './confirmedWrite.ts'
 import type { FinanceRepository, PurchaseRepository } from './FinanceRepository.ts'
 import { FinanceContext, type FinanceActions, type FinanceContextValue } from './financeContext.ts'
@@ -24,10 +26,21 @@ async function readAll(repository: FinanceRepository, today: ISODate): Promise<L
   return { status: 'ready', data, lastBackupAt, today }
 }
 
-/** Lo que se hace al abrir la app: crear los vencimientos que falten y leer los datos. */
-async function openApp(repository: FinanceRepository): Promise<LoadState> {
+/**
+ * El repositorio del otro espacio: al abrir se generan sus vencimientos, y el formulario de un movimiento guarda en él
+ * y lee sus categorías.
+ */
+export type OtherSpaceRepository = Pick<FinanceRepository, 'generateOccurrences' | 'saveMovement' | 'loadAll'>
+
+/**
+ * Lo que se hace al abrir la app: crear los vencimientos que falten en los dos espacios (así no se quedan sin
+ * generar en el que no se abre) y leer los datos del abierto. Del otro no se muestra ni se avisa nada: si falla
+ * generar los suyos, se abre igual (se reintenta en la siguiente apertura o al cambiar de día).
+ */
+async function openApp(repository: FinanceRepository, other: OtherSpaceRepository | undefined): Promise<LoadState> {
   const today = todayISO()
-  await repository.generateOccurrences(generationHorizon(today))
+  const horizon = generationHorizon(today)
+  await Promise.all([repository.generateOccurrences(horizon), other?.generateOccurrences(horizon).catch(() => undefined)])
   return readAll(repository, today)
 }
 
@@ -73,11 +86,21 @@ export type OpenNotice = { message: string; tone: ToastTone } | null
  * un FinanceRepository cualquiera.
  */
 export function FinanceProvider({
+  space,
   repository,
+  otherSpaceRepository,
   beforeOpen,
   children,
 }: {
+  /** El espacio abierto: solo se recarga con los avisos de otras pestañas del mismo. */
+  space: Space
+  /** El repositorio del espacio abierto. */
   repository: FinanceRepository & PurchaseRepository
+  /**
+   * El del otro espacio: para generar también allí los vencimientos al abrir y al cambiar de día, y para guardar un
+   * movimiento o leer las categorías desde el campo «Espacio» del formulario.
+   */
+  otherSpaceRepository?: OtherSpaceRepository
   /** Se ejecuta una sola vez antes de la primera carga (si falla, la app se abre igualmente). */
   beforeOpen?: () => Promise<OpenNotice>
   children: ReactNode
@@ -111,12 +134,14 @@ export function FinanceProvider({
   const start = useCallback(() => {
     generatedFor.current = todayISO()
     return prepare()
-      .then(() => openApp(repository))
+      .then(() => openApp(repository, otherSpaceRepository))
       .then(setState, (error: unknown) => {
         generatedFor.current = null
+        // El selector no está en la pantalla de error: no hay a dónde devolver el foco.
+        forgetSpaceFocus()
         setState({ status: 'error', message: describeStorageError(error) })
       })
-  }, [repository, prepare])
+  }, [repository, otherSpaceRepository, prepare])
 
   /**
    * Releer y cambiar los datos en pantalla comparten un contador de escrituras confirmadas (en el cierre: no se pinta):
@@ -138,11 +163,11 @@ export function FinanceProvider({
       },
       /** La relectura de después de escribir: avisa a las otras pestañas y trae lo que calculó el servidor. */
       refresh: async () => {
-        notifyOtherTabs()
+        notifyOtherTabs(space)
         await readIfCurrent()
       },
     }
-  }, [repository])
+  }, [repository, space])
   const { reload, applyLocal, refresh } = sync
 
   // Al abrir la app.
@@ -160,7 +185,7 @@ export function FinanceProvider({
   }, [start])
 
   // Si otra pestaña cambia datos, esta los vuelve a leer.
-  useEffect(() => onOtherTabChange(() => void reload()), [reload])
+  useEffect(() => onOtherTabChange(() => void reload(), space), [reload, space])
 
   const actions = useMemo<FinanceActions>(() => {
     /**
@@ -172,7 +197,38 @@ export function FinanceProvider({
     const write = <T,>(save: () => Promise<T>, apply: (data: FinanceData, result: T) => FinanceData) =>
       writeThenReload(save, refresh, () => notify(SAVED_BUT_NOT_RELOADED, 'warning'), (result) =>
         applyLocal(({ data }) => ({ data: apply(data, result) })))
+    /** El otro espacio: sin su repositorio (no lo hay en la migración), no se puede escribir ni leer en él. */
+    const other = () => {
+      if (!otherSpaceRepository) throw new Error('No se puede usar el otro espacio.')
+      return otherSpaceRepository
+    }
+    const saveMovement = async (movement: Movement) => {
+      await write(() => repository.saveMovement(movement), (data) => local.saveMovement(data, movement))
+    }
     return {
+      saveMovementIn(target, movement) {
+        return saveMovementIn(target, movement, {
+          open: space,
+          saveHere: saveMovement,
+          saveThere: (m) => other().saveMovement(m),
+          notify: (message) => notify(message),
+          notifyTabs: notifyOtherTabs,
+        })
+      },
+      // Sale de la pantalla y se relee el abierto (avisa a sus pestañas); las del destino, también. Un 409 (la compra
+      // cambió o el ticket ya está en el destino) relee, como en Compras.
+      moveMovement(id, input) {
+        return moveMovementTo(
+          () => reloadOnConflict(async () => {
+            await write(() => repository.moveMovement(id, input), (data) => local.deleteMovement(data, id))
+          }, reload),
+          input.espacio,
+          notifyOtherTabs,
+        )
+      },
+      async loadCategoriesOf(target) {
+        return (await (target === space ? repository : other()).loadAll()).categories
+      },
       updatePurchase(id, input) {
         return reloadOnConflict(() => write(() => repository.updatePurchase(id, input), local.saveMovement), reload)
       },
@@ -184,9 +240,7 @@ export function FinanceProvider({
       renameProduct(input) {
         return reloadOnConflict(() => write(() => repository.renameProduct(input), local.saveMovements), reload)
       },
-      async saveMovement(movement) {
-        await write(() => repository.saveMovement(movement), (data) => local.saveMovement(data, movement))
-      },
+      saveMovement,
       async deleteMovement(id) {
         await write(() => repository.deleteMovement(id), (data) => local.deleteMovement(data, id))
       },
@@ -225,14 +279,14 @@ export function FinanceProvider({
           () => applyLocal(() => ({ lastBackupAt: at })))
       },
     }
-  }, [repository, notify, applyLocal, refresh, reload])
+  }, [repository, otherSpaceRepository, space, notify, applyLocal, refresh, reload])
 
   const value = useMemo<FinanceContextValue | null>(
     () =>
       state.status === 'ready'
-        ? { data: state.data, today: state.today, lastBackupAt: state.lastBackupAt, actions }
+        ? { space, data: state.data, today: state.today, lastBackupAt: state.lastBackupAt, actions }
         : null,
-    [state, actions],
+    [space, state, actions],
   )
 
   if (state.status === 'loading') {

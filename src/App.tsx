@@ -15,8 +15,10 @@ import {
   SettingsPage,
   SummaryPage,
   YearPage,
+  SpaceSwitch,
   useFinance,
 } from './features/finance/index.ts'
+import { useSpace } from './api/space.ts'
 import { formatDate, parseISODate, todayISO } from '#shared/common/dates.ts'
 import { EMPTY_FILTERS, type MovementFilters } from '#shared/finance/filters.ts'
 import type { YearMonth } from '#shared/finance/period.ts'
@@ -59,6 +61,7 @@ type Editor =
 export default function App() {
   const { data, today, lastBackupAt } = useFinance()
   const route = useHashRoute()
+  const space = useSpace()
   const summaryRoute = route === 'anual' || route === 'resumen' ? route : preferredSummary()
   const origin = useRef<YearMonth | null>(null)
   const [month, setMonth] = useState<YearMonth>(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }))
@@ -182,7 +185,7 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
+    <div className="shell" data-espacio={space}>
       <a
         className="skip-link"
         href="#contenido"
@@ -194,10 +197,13 @@ export default function App() {
         Saltar al contenido
       </a>
       <header className="shell__side">
-        <a className="brand" href={`#${summaryRoute}`}>
-          <LogoMark />
-          <span>Cuentas claras</span>
-        </a>
+        <div className="shell__top">
+          <a className="brand" href={`#${summaryRoute}`}>
+            <LogoMark />
+            <span>Cuentas claras</span>
+          </a>
+          <SpaceSwitch />
+        </div>
         <button type="button" className="btn btn--primary shell__add" aria-keyshortcuts="n" title="Atajo: n" onClick={() => openNew()}>
           <Icon name="plus" />
           Añadir movimiento

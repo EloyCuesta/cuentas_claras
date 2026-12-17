@@ -63,6 +63,8 @@ public sealed class HttpContractTests
     private static readonly (string Method, string Pattern)[] DotnetOnly =
         [("GET", "/api/summary/month"), ("GET", "/api/summary/year"), ("POST", "/api/compras"), ("POST", "/api/compras/leer"),
          ("PUT", "/api/compras/:id"), ("POST", "/api/compras/alias"),
+         // Pasar un movimiento al otro espacio (plan de espacios, Tarea 5): MoveMovementHttpTests.
+         ("POST", "/api/movements/:id/space"),
          // Las cuentas y el hogar (plan de hogares, Tarea 5): AccountHttpTests.
          ("POST", "/api/auth/invitacion"), ("POST", "/api/auth/registro"), ("POST", "/api/auth/recuperar"), ("POST", "/api/auth/restablecer"),
          ("GET", "/api/hogar"), ("POST", "/api/hogar/invitaciones"), ("DELETE", "/api/hogar/invitaciones/:id"),

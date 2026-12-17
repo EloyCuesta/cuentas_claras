@@ -53,6 +53,8 @@ public sealed class IsolationHttpTests
         new("GET", "/api/health", "/api/health"),
         new("POST", "/api/compras/leer", "/api/compras/leer", new { texto = "LIDL\nEUR\nPAN ENSAYO 1,00 A\nTOTAL 1,00\nFECHA: 31/10/26", hoy = "2026-11-01" }),
         new("DELETE", "/api/movements/:id", "/api/movements/mov-b", Twin: "/api/movements/no-existe"),
+        new("POST", "/api/movements/:id/space", "/api/movements/mov-b/space", new { espacio = "personal", categoriaId = "g-alimentacion" },
+            Twin: "/api/movements/no-existe/space"),
         new("DELETE", "/api/categories/:id", "/api/categories/cat-b", Twin: "/api/categories/no-existe"),
         new("DELETE", "/api/recurring/:id", "/api/recurring/rec-b", Twin: "/api/recurring/no-existe"),
         new("PUT", "/api/compras/:id", $"/api/compras/{b.Purchase}", new { importId = "lectura-b", revision = 0, detail = Detail("ALFA") },

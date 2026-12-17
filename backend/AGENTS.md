@@ -34,7 +34,7 @@ Cada módulo tiene su AGENTS.md junto a sus casos de uso, en `src/CuentasClaras.
 | Finance | /api/compras, /api/data, /api/import, /api/movements, /api/categories, /api/recurring, /api/occurrences, /api/meta y /api/summary | [Finance](src/CuentasClaras.Application/Finance/AGENTS.md) |
 | Tickets | /api/compras/leer (sesión) | [Tickets](src/CuentasClaras.Application/Tickets/AGENTS.md) |
 
-Una ruta de `/api` desconocida pide sesión (401 sin ella, 404 con ella). `tests/CuentasClaras.Tests/HttpContractTests.cs` comprueba los 16 pares heredados de Express que siguen, con sus pasos 2xx. Las dos consultas de resumen y las cuatro rutas de Compras tienen pruebas HTTP propias.
+Una ruta de `/api` desconocida pide sesión (401 sin ella, 404 con ella). `tests/CuentasClaras.Tests/HttpContractTests.cs` comprueba los 16 pares heredados de Express que siguen, con sus pasos 2xx. Las dos consultas de resumen, las cuatro rutas de Compras y pasar un movimiento al otro espacio tienen pruebas HTTP propias.
 
 ## Puertos
 
@@ -67,13 +67,14 @@ Las de cada módulo están en su AGENTS.md. Las del host y lo común:
 - `tests/CuentasClaras.Tests/MySqlMigrationTests.cs`, `MySqlUnitOfWorkTests.cs`, `MySqlSchemaTests.cs` y `MySqlHostTests.cs`: contra MySQL real (categoría MySql), con bases `cuentas_test_*` de `TestDatabase.cs` que se borran al terminar.
 - `tests/CuentasClaras.Tests/HttpContractTests.cs` (MySql): los corpus `http-health` y `http-finance` sobre .NET, una base por escenario, y el inventario de rutas, con cada paso de esos corpus en una ruta que existe. Los ejecutores de los corpus de reglas, `CorpusJson.cs` y uno por corpus.
 - `tests/CuentasClaras.Tests/IsolationHttpTests.cs` (MySql): el aislamiento entre hogares, con una sonda por cada ruta del inventario ([pruebas](../docs/pruebas.md)).
+- `tests/CuentasClaras.Tests/SpaceHttpTests.cs` (MySql): los espacios Personal y Hogar por la cabecera `X-Cuentas-Espacio`.
 - `../e2e/dotnet/auth.spec.ts`: componentes reales React sobre .NET, escritorio/móvil y claro/oscuro, contra el host de la app y su base de ensayo (entrar necesita la cuenta de ensayo). La app completa contra .NET (todos los `../e2e/*.spec.ts`): `../e2e/AGENTS.md`.
 
 Los comandos y el alcance exacto están en [pruebas](../docs/pruebas.md). Los resultados de cada tarea van en [STATUS](../docs/migration/STATUS.md).
 
 ## Trampas y decisiones
 
-- El hogar de cada operación lo abre ApiRouter con HouseholdScope en las rutas con sesión, y nadie más: los casos de uso no lo abren. Lo abre con el hogar de la sesión (SessionInfo.HouseholdId), nunca con uno que mande el cliente. Una prueba que llama a un caso de uso o a MySqlFinanceStore sin pasar por el router abre el suyo (`HouseholdScope.Enter("hogar-inicial")`); sin él, el almacén y el bloqueo de finanzas fallan con «Sin hogar en esta operación.».
+- El hogar de cada operación lo abre ApiRouter con HouseholdScope en las rutas con sesión, y nadie más: los casos de uso no lo abren. Lo abre con un hogar de la cuenta de la sesión, nunca con uno que mande el cliente: la cabecera `X-Cuentas-Espacio` solo elige entre el compartido (SessionInfo.HouseholdId) y el personal (OpenSpace, [Auth](src/CuentasClaras.Application/Auth/AGENTS.md)). Una prueba que llama a un caso de uso o a MySqlFinanceStore sin pasar por el router abre el suyo (`HouseholdScope.Enter("hogar-inicial")`); sin él, el almacén y el bloqueo de finanzas fallan con «Sin hogar en esta operación.».
 - CUENTAS_PORT usa 3201 por defecto (el 3001 era de Express); puerto 0 se reserva a ensayos con puerto libre. `npm run dev` (`dev:dotnet`) arranca este host y Vite, que envía /api a 3201.
 - Sin CUENTAS_DB_USER el host arranca sin cuentas ni datos (no se puede entrar) y lo dice en la consola. `playwright.dotnet.config.ts` lo pasa vacío a propósito: Playwright añade su `env` al del proceso, y con CUENTAS_DB_* heredadas el host abriría y migraría la base, por defecto cuentas_claras.
 - Las pruebas MySQL necesitan CUENTAS_DB_* en el entorno (las pruebas .NET no leen .env) y fallan con un mensaje claro si faltan: no se saltan. Usa un usuario limitado a `cuentas\_test\_%`.

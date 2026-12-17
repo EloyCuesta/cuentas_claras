@@ -13,6 +13,7 @@ El backend .NET aplica los archivos SQL y mantiene el historial en `schema_migra
 | `migrations/006-compras.sql` | Versión 6. Vínculos privados de Finance sin importar tickets compartidos. |
 | `migrations/007-productos.sql` | Versión 7. El detalle privado de la compra (líneas y ajustes) y su revisión. |
 | `migrations/008-hogares.sql` | Versión 8. Hogares (`households`, con `hogar-inicial`), `household_id` en las tablas de finanzas y `users`, `account_tokens` y `sessions`. |
+| `migrations/010-espacios.sql` | Versión 10. `households.kind` y `users.personal_household_id` (el hogar personal de cada cuenta). Salta la 009, reservada a la propuesta de la Despensa (que pasaría a la 011). |
 
 El historial de MySQL empieza en 5. Las migraciones de SQLite se retiraron con el importador en RET-04.
 
@@ -22,7 +23,7 @@ El historial de MySQL empieza en 5. Las migraciones de SQLite se retiraron con e
 - Se llaman `NNN-que-hace.sql` (minúsculas y guiones; NNN es la versión) y se aplican en orden, una sola vez.
 - Formato que entiende .NET: comentarios solo en líneas propias que empiezan por `--`; cada sentencia termina con `;` al final de una línea; sin `DELIMITER` ni sentencias compuestas (`BEGIN … END`).
 - Tablas InnoDB, utf8mb4 y `utf8mb4_0900_bin`, con las columnas en el orden del esquema de SQLite. Los VARCHAR se dimensionan con los validadores de `shared/` (la cabecera de la 005 explica cada uno).
-- Nunca se borran datos: `ALTER TABLE`, tablas nuevas o copias completas. Las tablas `pantry_*` de la Despensa retirada siguen aquí con sus datos; borrarlas sería la 009, que está [propuesta](../../docs/base-de-datos.md#tablas-retiradas-de-la-despensa) y no se escribe sin la autorización expresa de la persona.
+- Nunca se borran datos: `ALTER TABLE`, tablas nuevas o copias completas. Las tablas `pantry_*` de la Despensa retirada siguen aquí con sus datos; borrarlas sería la 009 (la 011 si la 010 se aplica antes), que está [propuesta](../../docs/base-de-datos.md#tablas-retiradas-de-la-despensa) y no se escribe sin la autorización expresa de la persona.
 - El DDL de MySQL se confirma solo: la migración se anota sin `applied_at` antes de empezar y se completa al final. Si se queda a medias, la aplicación lo explica y no continúa.
 - Las categorías iniciales no están aquí: la API las siembra solo en una base nueva, desde `backend/src/CuentasClaras.Domain/Finance/DefaultCategories.cs` (las mismas que `shared/finance/categories.ts`).
 - `app_locks` no son datos de la persona: sus filas (`finance`, `tickets`) las crea la migración y ya no se usan (el bloqueo de finanzas es la fila del hogar en `households`; la de `tickets` era de la Despensa). Tampoco `hogar-inicial` de `households` se borra: lo crea la 008.

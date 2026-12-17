@@ -7,7 +7,7 @@ namespace CuentasClaras.Api.Finance;
 /// <summary>Los casos de uso de las finanzas que usan sus rutas.</summary>
 public sealed record FinanceUseCases(
     FinanceQueries Queries, RestoreBackup RestoreBackup, ConfirmPurchase ConfirmPurchase, UpdatePurchase UpdatePurchase,
-    RenameProduct RenameProduct, SaveMovement SaveMovement, DeleteMovement DeleteMovement,
+    RenameProduct RenameProduct, SaveMovement SaveMovement, DeleteMovement DeleteMovement, MoveMovement MoveMovement,
     SaveCategory SaveCategory, DeleteCategory DeleteCategory, SaveRecurring SaveRecurring, DeleteRecurring DeleteRecurring,
     GenerateOccurrences GenerateOccurrences, SetMeta SetMeta, SummaryQueries Summaries, ImportBrowserData ImportBrowserData);
 
@@ -56,6 +56,13 @@ public static class FinanceRoutes
         routes.Map("DELETE", "/api/movements/:id", RouteAccess.Session, async request =>
         {
             await useCases.DeleteMovement.Execute(request.Param("id"));
+            await ApiResponse.Data(request.Http, null);
+        });
+
+        // Lo pasa al otro espacio de la cuenta ({ espacio, categoriaId, revision? }), con su compra: todo o nada.
+        routes.Map("POST", "/api/movements/:id/space", RouteAccess.Session, async request =>
+        {
+            await useCases.MoveMovement.Handle(request.Param("id"), request.Body);
             await ApiResponse.Data(request.Http, null);
         });
 

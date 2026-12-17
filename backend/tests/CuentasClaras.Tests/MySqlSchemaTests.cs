@@ -305,6 +305,31 @@ public sealed class MySqlSchemaTests
     }
 
     [Fact]
+    public async Task Hogares_tienen_tipo_y_usuarios_hogar_personal()
+    {
+        await using var test = await TestDatabase.Create();
+        var (database, _) = await test.Open();
+        Assert.Equal(("NO", "compartido"), (await test.Query("SELECT IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS " +
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'households' AND COLUMN_NAME = 'kind'",
+            reader => (reader.GetString(0), reader.GetString(1))))[0]);
+        Assert.Equal("compartido", (await test.Query("SELECT kind FROM households WHERE id = 'hogar-inicial'", reader => reader.GetString(0)))[0]);
+        Assert.Equal(3819, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(
+            "INSERT INTO households (id, name, kind, created_at) VALUES ('h-otro', 'Otro', 'otro', 'x')", [], Token))).Number);
+        Assert.Equal("YES", (await test.Query("SELECT IS_NULLABLE FROM information_schema.COLUMNS " +
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'personal_household_id'", reader => reader.GetString(0)))[0]);
+        await database.Run("INSERT INTO households (id, name, kind, created_at) VALUES ('p1', 'Personal', 'personal', 'x')", [], Token);
+        const string user = "INSERT INTO users (id, email, email_key, name, password_hash, security_stamp, email_confirmed, household_id, role, personal_household_id, created_at) " +
+            "VALUES (?, ?, ?, 'Ana', 'hash', 'sello', 1, 'hogar-inicial', 'titular', ?, 'x')";
+        await database.Run(user, ["u1", "a@x.es", "a@x.es", null], Token);
+        await database.Run(user, ["u2", "b@x.es", "b@x.es", null], Token);
+        await database.Run("UPDATE users SET personal_household_id = 'p1' WHERE id = 'u1'", [], Token);
+        Assert.Equal(1062, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(
+            "UPDATE users SET personal_household_id = 'p1' WHERE id = 'u2'", [], Token))).Number);
+        Assert.Equal(1452, (await Assert.ThrowsAsync<MySqlException>(() => database.Run(
+            "UPDATE users SET personal_household_id = 'no-existe' WHERE id = 'u2'", [], Token))).Number);
+    }
+
+    [Fact]
     public async Task Las_restricciones_llegan_como_errores_de_restriccion()
     {
         await using var test = await TestDatabase.Create();

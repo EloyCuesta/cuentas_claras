@@ -5,6 +5,7 @@ import { formatDateTime } from '#shared/common/dates.ts'
 import { nowISO } from '#shared/common/ids.ts'
 import type { FinanceData } from '#shared/finance/types.ts'
 import { useFinance } from '../financeContext.ts'
+import { backupFileName, restoreSpaceNote } from '../spaces.ts'
 import { restoreLosesPurchases } from '../purchases.ts'
 import { describeStorageError } from '../../../api/storageErrors.ts'
 import { useToast } from '../../../ui/toastContext.ts'
@@ -19,7 +20,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 /** Exportar a JSON, restaurar desde JSON (con validación y confirmación) y exportar a CSV. */
 export function BackupPanel() {
-  const { data, today, lastBackupAt, actions } = useFinance()
+  const { space, data, today, lastBackupAt, actions } = useFinance()
   const { notify } = useToast()
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<{ data: FinanceData; summary: BackupSummary; fileName: string } | null>(null)
@@ -28,7 +29,7 @@ export function BackupPanel() {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const exportJson = async () => {
-    downloadFile(serializeBackup(data, nowISO()), `cuentas-claras-copia-${today}.json`, 'application/json')
+    downloadFile(serializeBackup(data, nowISO()), backupFileName(space, today), 'application/json')
     notify('Copia de seguridad descargada')
     try {
       await actions.registerBackup()
@@ -150,7 +151,7 @@ export function BackupPanel() {
           </p>
           <p>
             <strong>Se sustituirán las cuentas actuales</strong> (
-            {plural(data.movements.length, 'movimiento', 'movimientos')}). No se puede deshacer.
+            {plural(data.movements.length, 'movimiento', 'movimientos')}). {restoreSpaceNote(space)} No se puede deshacer.
           </p>
           {restoreLosesPurchases(data.movements, pending.data.movements) && (
             <p className="notice notice--warning">
