@@ -5,10 +5,10 @@ namespace CuentasClaras.Application.Auth;
 /// <summary>Comprueba caducidad absoluta; consultar la sesión nunca prolonga su duración.</summary>
 public sealed class CheckSession
 {
-    private readonly ISessionStore sessions;
+    private readonly ICodeSessionStore sessions;
     private readonly IClock clock;
 
-    public CheckSession(ISessionStore sessions, IClock clock)
+    public CheckSession(ICodeSessionStore sessions, IClock clock)
     {
         this.sessions = sessions;
         this.clock = clock;

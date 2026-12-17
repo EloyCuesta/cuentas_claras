@@ -3,7 +3,7 @@ using CuentasClaras.Application.Auth;
 namespace CuentasClaras.Infrastructure.Auth;
 
 /// <summary>Sesiones en memoria por host; sus operaciones admiten peticiones concurrentes.</summary>
-public sealed class InMemorySessionStore : ISessionStore
+public sealed class InMemorySessionStore : ICodeSessionStore
 {
     private readonly Dictionary<string, long> sessions = new(StringComparer.Ordinal);
     private readonly object gate = new();

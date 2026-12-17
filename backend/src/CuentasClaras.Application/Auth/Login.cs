@@ -11,12 +11,12 @@ public sealed class Login
 
     private readonly ICodeVerifier verifier;
     private readonly ITokenGenerator tokens;
-    private readonly ISessionStore sessions;
+    private readonly ICodeSessionStore sessions;
     private readonly IAttemptStore attempts;
     private readonly IClock clock;
     private readonly object gate = new();
 
-    public Login(ICodeVerifier verifier, ITokenGenerator tokens, ISessionStore sessions, IAttemptStore attempts, IClock clock)
+    public Login(ICodeVerifier verifier, ITokenGenerator tokens, ICodeSessionStore sessions, IAttemptStore attempts, IClock clock)
     {
         this.verifier = verifier;
         this.tokens = tokens;

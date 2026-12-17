@@ -44,7 +44,7 @@ Los comunes están en `src/CuentasClaras.Application/Common/Ports.cs`: IClock (N
 
 - Capas y módulos: [arquitectura](../docs/migration/ARCHITECTURE.md). Solo Composition de Api conoce Infrastructure. Composición manual, sin contenedor de aplicación ni ORM.
 - Domain solo biblioteca estándar; Application solo Domain. Common no conoce módulos. Los módulos solo conocen el propio y Common.
-- MySqlConnector 2.6.2, con versión exacta y solo en Infrastructure: ni Api ni las capas puras usan sus tipos (ArchitectureTests). Ninguna dependencia nueva más sin preguntar; los locks se actualizan con el restore.
+- MySqlConnector 2.6.2, con versión exacta y solo en Infrastructure: ni Api ni las capas puras usan sus tipos (ArchitectureTests). El hash de contraseñas de Identity llega sin paquete, por `<FrameworkReference Include="Microsoft.AspNetCore.App" />` en Infrastructure, y solo lo usa Infrastructure/Auth (ArchitectureTests). Ninguna dependencia nueva más sin preguntar; los locks se actualizan con el restore.
 - El esquema es el de `../database/mysql/`, incrustado en el ensamblado: .NET no tiene migraciones propias ni edita las publicadas. La clave de GET_LOCK, los estados del historial, los mensajes y la siembra son los que tenía Express (`../database/mysql/AGENTS.md`).
 - SQL explícito con parámetros «?»: texto, números finitos o null; nunca una fecha de .NET. Cada conexión fija utf8mb4_0900_bin, el modo estricto y REPEATABLE READ. El bloqueo (la fila del hogar en households) va antes que cualquier lectura y las filas que se van a cambiar se bloquean en orden de id.
 - C# con nullable y avisos como errores. Mantén los archivos y comentarios en el estilo existente; nombres de tests y comentarios en español.
