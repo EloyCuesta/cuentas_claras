@@ -298,6 +298,18 @@ Lo contrario también se cuida:
 
 **Intentos por IP y por correo, y la misma respuesta para un correo que no existe.** Siguen en memoria, con dos claves por intento y los mismos 5 fallos en 15 minutos: así no se prueba una contraseña desde muchas IP ni muchas cuentas desde una. El precio es que alguien puede bloquear 15 minutos la cuenta de otro fallando con su correo; en una app de casa se acepta. Un correo que no existe responde 401 «El correo o la contraseña no son correctos.», compara un hash para tardar lo mismo y cuenta como intento. El 429 dice «Demasiados intentos fallidos. Vuelve a intentarlo dentro de N min.», sin hablar de código.
 
+**Identity sin UserManager (Tarea 5).** De ASP.NET Core Identity solo se usa el hash de contraseñas (PasswordHasher) y su validador, desde Infrastructure/Auth. UserManager pide sus propios almacenes y transacciones, que no caben en el UnitOfWork, y Application no puede depender de Identity. Las cuentas, los hogares y los tokens son SQL explícito, como el resto.
+
+**Tokens aleatorios guardados como hash.** Las invitaciones (7 días), las recuperaciones (1 hora) y las sesiones son 32 bytes aleatorios; la base solo guarda su SHA-256. No salen de DataProtection: guardados en MySQL se pueden revocar (pedir otra recuperación invalida la anterior) y garantizar de un solo uso, porque cada operación bloquea el token (`FOR UPDATE`) antes de leer nada más: dos aceptaciones a la vez crean una sola cuenta.
+
+**El hogar, ambiental.** HouseholdScope (AsyncLocal) en vez de un parámetro en cada caso de uso de Finance: lo abre ApiRouter con el hogar de la sesión, y sin él el almacén y el bloqueo fallan cerrados. Las rutas del hogar (miembros e invitaciones) reciben además la sesión entera (`ApiRequest.Session`), porque necesitan saber quién es el titular.
+
+**El correo, a archivos.** IEmailSender escribe cada correo en CUENTAS_BUZON_DIR (por defecto `.buzon/`, fuera de git): no hay SMTP ni nada sale a Internet. Las pruebas leen los enlaces de ahí. Para enviarlos de verdad hará falta un adaptador SMTP (pendiente antes del registro público). `npm run invitar` crea la primera invitación (`--hogar-inicial`: titular del hogar que dejó la migración 8, solo si aún no tiene titular).
+
+**Entre hogares, 404.** Lo que es de otro hogar responde exactamente igual que lo que no existe: quitar a alguien de otro hogar da «Esa persona ya no está en el hogar.», y una invitación de otro hogar, «Esa invitación ya no existe.». Así no se revela qué hay en otras casas. Lo que se prohíbe por el papel (un miembro que intenta invitar o quitar) sí da 403 FORBIDDEN, porque es dentro del propio hogar.
+
+**Recuperar responde siempre igual.** `POST /api/auth/recuperar` da `null` exista o no el correo, y solo escribe correo si existe. Tiene su propio límite (5 peticiones en 15 minutos por dispositivo y por correo, «Demasiadas peticiones…»), aparte de los intentos de entrar. Las invitaciones no comprueban si el correo ya tiene cuenta: lo dice el registro (409), para no delatar a nadie de otro hogar al invitar.
+
 ## Pendiente
 
 **Borrar las tablas de la Despensa retirada** (la migración 009), si la persona lo autoriza, después de una copia comprobada: la propuesta está en [base de datos](base-de-datos.md#tablas-retiradas-de-la-despensa).

@@ -125,3 +125,12 @@ public interface ISessionStore
     /// <summary>Borra las caducadas, como hacía Login con las de memoria al abrir una nueva.</summary>
     Task DeleteExpired(long nowMs);
 }
+
+/// <summary>
+/// Lo que necesita un hogar nuevo para empezar: sus categorías iniciales. Dentro de una unidad de trabajo usa su
+/// transacción, así que el hogar nace entero o no nace.
+/// </summary>
+public interface IHouseholdSeed
+{
+    Task Seed(string householdId, string now);
+}

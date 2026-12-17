@@ -3,7 +3,7 @@
 > Lee antes: /AGENTS.md y `backend/AGENTS.md`. Depende de: nada (solo Common). Lo usan: el router del host (`backend/src/CuentasClaras.Api/Composition/ApiRouter.cs`), que resuelve la sesión una vez por petición y abre el hogar de esa sesión antes de cada ruta con sesión.
 
 ## Qué hace
-Se entra con una cuenta de usuario: correo y contraseña. Cada cuenta es de un hogar (titular o miembro), y todo lo que se ve y se cambia con sesión es de ese hogar. Entrar abre una sesión de 12 horas en ese navegador; sin sesión, solo se ve la pantalla de entrada. Tras 5 fallos desde un mismo dispositivo o con un mismo correo, los intentos se bloquean 15 minutos. Las invitaciones, el registro y la recuperación de la contraseña llegan en la Tarea 5 del plan de hogares: hoy las cuentas solo se crean por SQL (las pruebas) o con esos casos de uso cuando estén.
+Se entra con una cuenta de usuario: correo y contraseña. Cada cuenta es de un hogar (titular o miembro), y todo lo que se ve y se cambia con sesión es de ese hogar. Entrar abre una sesión de 12 horas en ese navegador; sin sesión, solo se ve la pantalla de entrada. Tras 5 fallos desde un mismo dispositivo o con un mismo correo, los intentos se bloquean 15 minutos. Una cuenta solo se crea con una invitación (de 7 días y un solo uso): la del titular a su hogar, o la de `npm run invitar` a un hogar nuevo o al hogar inicial. El titular invita y quita miembros; un miembro puede salir. La contraseña olvidada se cambia con un enlace de 1 hora. Los correos se escriben en el buzón (CUENTAS_BUZON_DIR): nada sale a Internet.
 
 ## Acceso
 Las rutas de acceso son públicas. Tras validar el cuerpo JSON, ApiRouter exige `RouteAccess.Session` para todas las rutas de Finance y para la lectura de Compras en Tickets: todas salvo salud y acceso. Sin sesión devuelve 401 antes de ejecutar el caso de uso. Con sesión, ejecuta la ruta dentro de `HouseholdScope.Enter(hogar de la sesión)` y le pasa la sesión en `ApiRequest.Session`. Una ruta desconocida de `/api` también pide sesión (401 sin ella, 404 con ella).
@@ -26,6 +26,16 @@ Las rutas de acceso no tienen archivo de rutas propio: las atiende ApiRouter dir
 | POST /api/auth/login | Login; sustituye la sesión anterior solo tras acertar | `{ correo, contrasena }` → lo mismo que /me y la cookie `cc_sesion` | 400 «Escribe tu correo y tu contraseña.» (no cuenta como intento) · 401 «El correo o la contraseña no son correctos.» (también si el correo no existe) · 429 «Demasiados intentos fallidos. Vuelve a intentarlo dentro de N min.» con `Retry-After` |
 | POST /api/auth/logout | Logout | nada → `null`, borra la sesión de MySQL y la cookie | ninguno: siempre 200 |
 | GET /api/auth/me | CheckSession | nada → `{ rol: 'miembro', usuario: { nombre, correo }, hogar: { nombre, esTitular } }` o `{ rol: 'invitado' }`; HEAD conserva las cabeceras sin cuerpo | — |
+| POST /api/auth/invitacion | CheckInvitation (no la gasta) | `{ token }` → `{ correo, hogar }` (`hogar` null: un hogar nuevo) | 400 «La invitación no es válida o ha caducado.» (desconocida, usada o caducada: el mismo) |
+| POST /api/auth/registro | AcceptInvitation | `{ token, nombre, contrasena, nombreHogar? }` → lo mismo que /me y la cookie. Sin hogar en la invitación crea uno («Hogar de <nombre>» si no se da) con sus 27 categorías y entra de titular; con hogar, de miembro (o de titular si la invitación lo dice). Correo confirmado | 400 la invitación · 400 «Escribe tu nombre.» · 400 la contraseña (no gastan la invitación) · 409 «Ese correo ya tiene una cuenta.» |
+| POST /api/auth/recuperar | RequestPasswordReset | `{ correo }` → `null` siempre; si la cuenta existe, revoca los enlaces anteriores y manda uno de 1 hora | 400 «Escribe tu correo.» · 429 «Demasiadas peticiones. Vuelve a intentarlo dentro de N min.» (5 en 15 min por dispositivo o por correo) |
+| POST /api/auth/restablecer | ResetPassword | `{ token, contrasena }` → `null`; cambia el security stamp y cierra todas las sesiones de la cuenta | 400 «El enlace no es válido o ha caducado.» · 400 la contraseña (no gasta el enlace) |
+| GET /api/hogar | GetHousehold | nada → `{ nombre, miembros: [{ id, nombre, correo, esTitular }], invitaciones: [{ id, correo, caduca }] }`, el titular primero; el id de una invitación son los 12 primeros caracteres de su hash | 401 |
+| POST /api/hogar/invitaciones | CreateInvitation (7 días; el correo lleva `CUENTAS_URL_PUBLICA/#invitacion/<token>`) | `{ correo }` → 201 `{ id, correo, caduca }` | 403 «Solo el titular puede invitar.» · 400 «Escribe un correo válido.» |
+| DELETE /api/hogar/invitaciones/:id | CancelInvitation | nada → `null` | 403 «Solo el titular puede cancelar invitaciones.» · 404 «Esa invitación ya no existe.» |
+| DELETE /api/hogar/miembros/:id | RemoveMember | nada → `null`; borra la cuenta y sus sesiones | 403 «Solo el titular puede quitar a alguien del hogar.» · 400 «No puedes quitarte a ti: el titular no puede salir del hogar todavía.» · 404 «Esa persona ya no está en el hogar.» (también si es de otro hogar) |
+| POST /api/hogar/salir | LeaveHousehold | nada → `null`; borra la cuenta, sus sesiones y la cookie | 400 «El titular no puede salir del hogar todavía.» |
+| npm run invitar -- <correo> [--hogar-inicial] | CreateInvitation.FromCommandLine (AdminCommand) | sin opción, a un hogar nuevo; con ella, de titular del hogar inicial. Dice en qué archivo del buzón está el enlace | sale con 1: «El hogar inicial ya tiene titular.» |
 | todas las financieras y las desconocidas | CheckSession, desde ApiRouter | — | 401 «Inicia sesión para ver esta sección.» |
 
 ## Puertos
@@ -38,6 +48,7 @@ Las rutas de acceso no tienen archivo de rutas propio: las atiende ApiRouter dir
 | IPasswordHasher | Hash y comprobación de contraseñas (PasswordHasher de ASP.NET Core Identity, sin UserManager) y si valen: de 12 a 200 caracteres, sin exigir dígitos, mayúsculas ni símbolos | IdentityPasswordHasher | el real |
 | IEmailSender | Invitaciones y enlaces de recuperación: un archivo por correo en `CUENTAS_BUZON_DIR` (`<ms>-<asunto>.txt`, con «Para:» y «Asunto:»); nada sale a Internet | FileEmailSender | el real, en una carpeta temporal |
 | IAccountTokens | Tokens de un solo uso: 32 bytes en base64url; la base solo guarda su SHA-256 en hexadecimal, también el de la cookie | RandomAccountTokens | el real |
+| IHouseholdSeed | Las 27 categorías iniciales de un hogar nuevo, en la transacción del registro (Auth no conoce Finance) | HouseholdCategorySeed (Composition, con DefaultCategorySeed) | el real |
 | IAccountStore | Hogares (y su nombre), usuarios (AccountUser) e invitaciones y recuperaciones (AccountToken): buscar por correo normalizado, bloquear un token (FOR UPDATE), marcarlo usado, revocar los anteriores y listar o borrar las invitaciones de un hogar | MySqlAccountStore | el real, contra `cuentas_test_*` |
 | ISessionStore | Sesiones en MySQL por el hash del token: crear, buscar, renovar, borrar una, las de un usuario o las caducadas | MySqlSessionStore | el real, contra `cuentas_test_*` |
 
@@ -49,6 +60,8 @@ Las rutas de acceso no tienen archivo de rutas propio: las atiende ApiRouter dir
 - Un correo que no existe responde igual que una contraseña equivocada (mismo código, mensaje y tiempo: también compara un hash) y cuenta igual como intento.
 - El proxy solo es de confianza desde loopback (ClientIp): una cabecera `X-Forwarded-For` inventada no elude el bloqueo.
 - Ni la contraseña ni el token se guardan: solo el hash de Identity y el SHA-256 del token.
+- Invitaciones y recuperaciones se bloquean (`FOR UPDATE` sobre su token) antes de leer nada más: dos aceptaciones a la vez crean una sola cuenta. Pedir otra recuperación invalida la anterior (RevokeTokens). El correo sale después de guardar.
+- Lo de otro hogar responde igual que lo que no existe (404); lo que solo puede hacer el titular, 403 FORBIDDEN. Las operaciones del hogar toman antes la fila del hogar (LockName.Finance).
 - Cada host tiene un Login compartido, cuya sección crítica (un SemaphoreSlim) protege la operación completa frente a intentos simultáneos.
 
 ## Datos
@@ -57,6 +70,7 @@ Tablas `households`, `users`, `account_tokens` y `sessions`, de la migración 8 
 ## Pruebas
 - `backend/tests/CuentasClaras.Tests/AuthTests.cs` (MySql): Login, Logout y CheckSession con sus adaptadores reales y reloj falso: el correo normalizado, el mismo 401 para un correo inexistente, el bloqueo por IP y por correo, sus límites exactos, los intentos simultáneos, la caducidad, el hash de la cookie y las sesiones cortadas (DeleteForUser, cuenta borrada).
 - `backend/tests/CuentasClaras.Tests/AccountAdaptersTests.cs`: los adaptadores de las cuentas. El hash de Identity, los 12 caracteres, el hash de ensayo de `fixtures/e2e-cuenta.json` (cuenta inventada para las e2e y para TestApi), el buzón y los tokens; contra MySQL, los usuarios, las invitaciones (un token usado no vuelve a estar libre; bloquearlo hace esperar a otra operación), la revocación y las sesiones.
+- `backend/tests/CuentasClaras.Tests/AccountHttpTests.cs` (MySql): invitaciones, registro, recuperación y miembros sobre Kestrel, con reloj falso y el buzón en una carpeta temporal (los enlaces se leen de los correos): caducidad, un solo uso, la aceptación simultánea, la respuesta igual de recuperar, el 403 del miembro, el 404 entre hogares, las sesiones cortadas y `npm run invitar` en un proceso real.
 - `backend/tests/CuentasClaras.Tests/HttpTests.cs`: los 24 pasos de `fixtures/migration/http-auth.json` (con MySQL), `/me` con usuario y hogar, la cookie vieja tras salir, `Secure` con CUENTAS_COOKIE_SECURE, el arranque sin CUENTAS_CODIGO en un proceso real, el 401 sin sesión, la renovación y el límite por IP con el proxy de confianza.
 - `backend/tests/CuentasClaras.Tests/TestApi.cs`: TestApi.Start siembra la cuenta de ensayo en el hogar inicial y entra con ella; SeedAccount y SignInAs sirven para otras cuentas.
 - En el navegador: `e2e/dotnet/auth.spec.ts` (la página aislada de acceso) y `e2e/acceso.spec.ts` (la pantalla de entrada); siguen con el formulario del código hasta la Tarea 7 del plan de hogares.

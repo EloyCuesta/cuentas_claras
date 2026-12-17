@@ -1,4 +1,5 @@
 using System.Net;
+using CuentasClaras.Api.Auth;
 using CuentasClaras.Api.Common;
 using CuentasClaras.Api.Finance;
 using CuentasClaras.Api.Tickets;
@@ -102,7 +103,7 @@ public static class ApiHost
     {
         var routes = new ApiRouteTable();
         MapModules(routes, new HostServices(new SystemClock(), new UuidGenerator(), MySqlDatabase.Unconfigured(), new UnconfiguredStorageHealth(),
-            OwnedReader(_ => null)));
+            OwnedReader(_ => null)), new HostSettings());
         return routes;
     }
 
@@ -114,9 +115,12 @@ public static class ApiHost
         bool OwnsReader = false);
 
     /// <summary>Compone cada módulo con sus adaptadores y registra sus rutas, en el orden de server/app.ts.</summary>
-    private static void MapModules(ApiRouteTable routes, HostServices services)
+    private static void MapModules(ApiRouteTable routes, HostServices services, HostSettings settings)
     {
         var unitOfWork = new MySqlUnitOfWork(services.Database);
+
+        // Las cuentas y el hogar: invitaciones, registro y recuperación (públicas) y los miembros (con sesión).
+        AuthRoutes.Map(routes, AccountUseCases(services, settings, unitOfWork), settings.CookieSecure);
 
         // La lectura de tickets de Compras, con sesión: no guarda nada (POST /api/compras/leer).
         TicketRoutes.Map(routes, new ReadTicket(services.Reader, new Sha256Hasher(), services.Ids));
@@ -141,6 +145,38 @@ public static class ApiHost
             new ImportBrowserData(financeStore, services.Clock, unitOfWork)));
     }
 
+    /// <summary>Los casos de uso de las cuentas, con el buzón de archivos de CUENTAS_BUZON_DIR y la URL pública de los enlaces.</summary>
+    private static AuthUseCases AccountUseCases(HostServices services, HostSettings settings, MySqlUnitOfWork unitOfWork)
+    {
+        var accounts = new MySqlAccountStore(services.Database);
+        var sessions = new MySqlSessionStore(services.Database);
+        var hashes = new RandomAccountTokens();
+        var passwords = new IdentityPasswordHasher();
+        var mail = new FileEmailSender(settings.MailDir, services.Clock);
+        return new AuthUseCases(
+            new CheckSession(sessions, accounts, hashes, services.Clock),
+            new CheckInvitation(accounts, hashes, services.Clock, unitOfWork),
+            new AcceptInvitation(accounts, sessions, passwords, hashes, new RandomTokenGenerator(), new HouseholdCategorySeed(services.Database),
+                services.Ids, services.Clock, unitOfWork),
+            // Su propio almacén de intentos: pedir enlaces no gasta los intentos de entrar.
+            new RequestPasswordReset(accounts, hashes, mail, new InMemoryAttemptStore(), services.Clock, unitOfWork, settings.PublicUrl),
+            new ResetPassword(accounts, sessions, passwords, hashes, services.Ids, services.Clock, unitOfWork),
+            Invitations(services, settings, unitOfWork),
+            new GetHousehold(accounts, services.Clock),
+            new RemoveMember(accounts, unitOfWork),
+            new LeaveHousehold(accounts, unitOfWork),
+            new CancelInvitation(accounts, services.Clock, unitOfWork));
+    }
+
+    /// <summary>Crear invitaciones: lo usan la ruta del titular y npm run invitar (AdminCommand).</summary>
+    internal static CreateInvitation Invitations(IClock clock, MySqlDatabase database, HostSettings settings) =>
+        new(new MySqlAccountStore(database), new RandomAccountTokens(), new FileEmailSender(settings.MailDir, clock), clock,
+            new MySqlUnitOfWork(database), settings.PublicUrl);
+
+    private static CreateInvitation Invitations(HostServices services, HostSettings settings, MySqlUnitOfWork unitOfWork) =>
+        new(new MySqlAccountStore(services.Database), new RandomAccountTokens(), new FileEmailSender(settings.MailDir, services.Clock),
+            services.Clock, unitOfWork, settings.PublicUrl);
+
     private static WebApplication Build(HostSettings settings, HostServices services, string[]? args)
     {
         // Las cuentas y las sesiones, en MySQL; los intentos, en memoria de este host.
@@ -154,7 +190,7 @@ public static class ApiHost
         var health = new CheckHealth(services.Storage);
 
         var routes = new ApiRouteTable();
-        MapModules(routes, services);
+        MapModules(routes, services, settings);
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {

@@ -67,7 +67,7 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
   - Cada operación con sesión trabaja en el hogar de esa sesión, que abre ApiRouter (HouseholdScope); nunca en uno que mande el cliente.
   - 5 fallos desde una IP o con un correo bloquean 15 minutos, un correo que no existe responde igual que una contraseña equivocada, y el proxy solo es de confianza desde loopback.
 - **Base de datos.** MySQL: una migración publicada no se edita; los cambios van en una nueva (`docs/base-de-datos.md`). Ningún test ni agente toca la base `cuentas_claras` ni `server/data/`: las pruebas usan bases `cuentas_test_*`.
-- **Atomicidad.** Cada operación que escribe es una transacción async con una sola conexión (UnitOfWork), y bloquea lo que va a cambiar antes de leer nada: la fila `finance` y, si hace falta, las filas que cambia con `FOR UPDATE`, en orden de id (`docs/arquitectura.md`).
+- **Atomicidad.** Cada operación que escribe es una transacción async con una sola conexión (UnitOfWork), y bloquea lo que va a cambiar antes de leer nada: la fila del hogar en `households` (o el token de una invitación o de una recuperación) y, si hace falta, las filas que cambia con `FOR UPDATE`, en orden de id (`docs/arquitectura.md`).
   - Revisar el detalle de una compra comprueba su `revision` (409).
   - Un vencimiento no existe dos veces.
   - Confirmar una compra es todo o nada, y el mismo ticket (la misma huella de origen) no se registra dos veces.

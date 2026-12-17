@@ -136,7 +136,9 @@ Si MySQL no está en marcha o falta el usuario, las pruebas fallan con un mensaj
 
 Se entra con una cuenta: tu correo y tu contraseña. Cada cuenta es de un hogar, y lo que ves y cambias es lo de tu hogar. Sin sesión, la app solo enseña la pantalla de entrada.
 
-> **En obras:** el servidor ya funciona con cuentas, pero crear la primera (`npm run invitar`) y el formulario de entrada con correo y contraseña llegan en las próximas tareas del plan de hogares ([decisiones](docs/decisiones.md)). Mientras tanto, la pantalla de entrada todavía pide el código antiguo, que el servidor ya no acepta.
+**La primera cuenta.** Con MySQL configurado en `.env`, `npm run invitar -- tu@correo --hogar-inicial` crea una invitación de 7 días para ser titular del hogar que ya tiene tus datos (solo si aún no tiene titular). Sin `--hogar-inicial`, la invitación es a un hogar nuevo, vacío. La app no envía correos por Internet: los escribe en la carpeta `.buzon/` (o la de CUENTAS_BUZON_DIR), y la orden dice en qué archivo está el enlace. El titular invita a más personas a su hogar desde la app; si olvidas la contraseña, el enlace para cambiarla (1 hora) también llega al buzón.
+
+> **En obras:** el servidor ya crea cuentas e invitaciones, pero la pantalla de entrada con correo y contraseña, el registro y la del hogar llegan en las próximas tareas del plan de hogares ([decisiones](docs/decisiones.md)). Mientras tanto, la pantalla de entrada todavía pide el código antiguo, que el servidor ya no acepta.
 
 Cómo funciona:
 

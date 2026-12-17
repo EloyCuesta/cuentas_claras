@@ -21,7 +21,7 @@ Las cuentas, la cookie, la caducidad y el bloqueo están en [el módulo Auth](sr
 
 `src/CuentasClaras.Api/Program.cs` lee la configuración del entorno (HostSettings: CUENTAS_HOST, CUENTAS_PORT, CUENTAS_COOKIE_SECURE, CUENTAS_BUZON_DIR y CUENTAS_URL_PUBLICA; y MySqlSettings: CUENTAS_DB_*) y, solo si el arranque lo pide con `--env-file-if-exists=.env` (los scripts `*:dotnet` de `../package.json`), también del archivo, con `src/CuentasClaras.Api/Composition/EnvFile.cs`: el formato del `--env-file` de Node y el entorno por delante, como Express.
 
-Cada módulo registra sus rutas en una ApiRouteTable (`src/CuentasClaras.Api/Common/ApiRoutes.cs`) desde `Api/<Módulo>/`, con sus casos de uso ya compuestos; Composition (MapModules) los construye por módulo. El acceso se declara por ruta. Acceso y salud los atiende ApiRouter directamente.
+Cada módulo registra sus rutas en una ApiRouteTable (`src/CuentasClaras.Api/Common/ApiRoutes.cs`) desde `Api/<Módulo>/`, con sus casos de uso ya compuestos; Composition (MapModules) los construye por módulo. El acceso se declara por ruta. Entrar, salir, /me y la salud los atiende ApiRouter directamente; las invitaciones, el registro, la recuperación y el hogar, `src/CuentasClaras.Api/Auth/AuthRoutes.cs`. `src/CuentasClaras.Api/Composition/AdminCommand.cs` atiende `npm run invitar` (Program lo lanza en vez del host).
 
 ## Casos de uso y rutas
 
@@ -29,7 +29,7 @@ Cada módulo tiene su AGENTS.md junto a sus casos de uso, en `src/CuentasClaras.
 
 | Módulo | Rutas | Guía |
 | --- | --- | --- |
-| Auth | /api/auth/login, /api/auth/me, /api/auth/logout y la sesión de las financieras | [Auth](src/CuentasClaras.Application/Auth/AGENTS.md) |
+| Auth | /api/auth (login, me, logout, invitacion, registro, recuperar, restablecer), /api/hogar y la sesión de las financieras | [Auth](src/CuentasClaras.Application/Auth/AGENTS.md) |
 | Health | /api/health | [Health](src/CuentasClaras.Application/Health/AGENTS.md) |
 | Finance | /api/compras, /api/data, /api/import, /api/movements, /api/categories, /api/recurring, /api/occurrences, /api/meta y /api/summary | [Finance](src/CuentasClaras.Application/Finance/AGENTS.md) |
 | Tickets | /api/compras/leer (sesión) | [Tickets](src/CuentasClaras.Application/Tickets/AGENTS.md) |

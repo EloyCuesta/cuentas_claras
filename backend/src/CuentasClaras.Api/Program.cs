@@ -15,6 +15,8 @@ public static class Program
             var (envFile, rest) = EnvFile.TakeOption(args);
             Func<string, string?> read = Environment.GetEnvironmentVariable;
             if (envFile is not null) read = EnvFile.Reader(read, EnvFile.LoadIfExists(envFile));
+            // npm run invitar: una orden de administración, no el host.
+            if (rest.Length > 0 && rest[0] == AdminCommand.Name) return await AdminCommand.Run(rest[1..], read, Console.Out, Console.Error);
             await using var app = await ApiHost.CreateConfigured(HostSettings.FromEnvironment(read), read, args: rest);
             await app.RunAsync();
             return 0;

@@ -54,7 +54,7 @@ public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSess
                 var opened = await checkSession.Execute(newToken)
                     ?? throw new InvalidOperationException("La sesión recién abierta no aparece en la base de datos.");
                 context.Response.Headers.Append("Set-Cookie", SessionCookie.Set(newToken, secureCookie));
-                await ApiResponse.Data(context, Me(opened));
+                await ApiResponse.Data(context, AuthResponses.Me(opened));
                 return;
             }
             if (Matches(method, path, "POST", "/api/auth/logout"))
@@ -66,7 +66,7 @@ public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSess
             }
             if (Matches(method, path, "GET", "/api/auth/me"))
             {
-                await ApiResponse.Data(context, Me(await Session()));
+                await ApiResponse.Data(context, AuthResponses.Me(await Session()));
                 return;
             }
             if (Matches(method, path, "GET", "/api/health"))
@@ -121,16 +121,6 @@ public sealed class ApiRouter(Login login, Logout logout, CheckSession checkSess
         static string Text(JsonElement body, string name) =>
             body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
     }
-
-    /// <summary>Lo que devuelven /api/auth/me y el login: quién eres y tu hogar, o invitado.</summary>
-    private static object Me(SessionInfo? session) => session is null
-        ? new { rol = "invitado" }
-        : new
-        {
-            rol = "miembro",
-            usuario = new { nombre = session.Name, correo = session.Email },
-            hogar = new { nombre = session.HouseholdName, esTitular = session.IsTitular },
-        };
 
     private static bool Matches(string method, string path, string expectedMethod, string pattern)
     {
