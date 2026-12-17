@@ -279,6 +279,52 @@ public sealed partial class AccountHttpTests
         }
     }
 
+    [Fact]
+    public async Task AdminCommand_no_crea_una_segunda_invitacion_de_titular_mientras_la_primera_esta_pendiente()
+    {
+        await using var test = await TestDatabase.Create();
+        var mail = Path.Combine(Path.GetTempPath(), $"cuentas-buzon-{Guid.NewGuid():N}");
+        try
+        {
+            var (first, firstOutput) = await RunInvite(test, mail, "una@ejemplo.test", "--hogar-inicial");
+            Assert.True(first == 0, firstOutput);
+            var (second, secondOutput) = await RunInvite(test, mail, "otra@ejemplo.test", "--hogar-inicial");
+            Assert.Equal(1, second);
+            Assert.Contains("El hogar inicial ya tiene titular.", secondOutput);
+            Assert.Single(Directory.GetFiles(mail));
+            Assert.Equal(1L, await test.Scalar("SELECT COUNT(*) FROM account_tokens WHERE household_id = 'hogar-inicial' AND role = 'titular'"));
+        }
+        finally
+        {
+            if (Directory.Exists(mail)) Directory.Delete(mail, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Dos_invitaciones_de_titular_al_mismo_hogar_dejan_un_solo_titular()
+    {
+        await using var test = await TestDatabase.Create();
+        var clock = new FixedClock();
+        var (database, _) = await test.Open(clock);
+        await using var _ = database;
+        await using var first = await TestApi.Start(database, clock, login: false);
+        await using var second = await TestApi.Start(database, clock, login: false);
+        // Dos invitaciones de titular al hogar inicial, sin titular todavía (como si se hubieran creado a la vez).
+        var tokens = new RandomAccountTokens();
+        var issued = new[] { tokens.NewToken(), tokens.NewToken() };
+        var accounts = new MySqlAccountStore(database);
+        foreach (var (token, email) in issued.Zip(new[] { "una@ejemplo.test", "otra@ejemplo.test" }))
+            await accounts.InsertToken(new AccountToken(tokens.Hash(token), "invitacion", email, "hogar-inicial", "titular", clock.Now + 7 * Day, null),
+                null, "2026-12-17T10:00:00.000Z");
+        var results = await Task.WhenAll(
+            first.Call("POST", "/api/auth/registro", new { token = issued[0], nombre = "Una", contrasena = TestApi.Password }, guest: true),
+            second.Call("POST", "/api/auth/registro", new { token = issued[1], nombre = "Otra", contrasena = TestApi.Password }, guest: true));
+        Assert.Equal([200, 400], results.Select(result => result.Status).Order());
+        Assert.Equal(BadInvitation, results.Single(result => result.Status == 400).Body.GetProperty("error").GetProperty("message").GetString());
+        Assert.Equal(1L, await test.Scalar("SELECT COUNT(*) FROM users WHERE household_id = 'hogar-inicial' AND role = 'titular'"));
+        Assert.Equal(1L, await test.Scalar("SELECT COUNT(*) FROM users"));
+    }
+
     private static async Task<(int Exit, string Output)> RunInvite(TestDatabase test, string mail, params string[] args)
     {
         var start = new ProcessStartInfo("dotnet")

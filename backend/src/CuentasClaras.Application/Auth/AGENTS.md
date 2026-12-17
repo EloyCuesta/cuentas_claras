@@ -14,7 +14,7 @@ El módulo está repartido por capas, cada una en su proyecto:
 | Capa | Carpeta | Qué hay |
 | --- | --- | --- |
 | Domain | `backend/src/CuentasClaras.Domain/Auth/` | AccessPolicy (12 h, 5 fallos, 15 min) y AccountEmail (la clave del correo: sin espacios en los extremos, NFC y en minúsculas) |
-| Application | esta carpeta | Login (con AttemptKeys), Logout y CheckSession (con SessionInfo), y sus puertos (`Ports.cs`) |
+| Application | esta carpeta | Login (con AttemptKeys), Logout y CheckSession (con SessionInfo); CreateInvitation, CheckInvitation y AcceptInvitation (`Invitations.cs`); RequestPasswordReset y ResetPassword (`PasswordRecovery.cs`); GetHousehold, RemoveMember, LeaveHousehold y CancelInvitation (`HouseholdMembers.cs`); AccountPolicy; y sus puertos (`Ports.cs`) |
 | Infrastructure | `backend/src/CuentasClaras.Infrastructure/Auth/` | Los intentos en memoria (InMemoryAttemptStore), el token de la cookie (RandomTokenGenerator), el hash de Identity (IdentityPasswordHasher), el buzón de archivos (FileEmailSender), los tokens de un solo uso y el SHA-256 (RandomAccountTokens) y los almacenes MySQL de cuentas y sesiones (MySqlAccountStore y MySqlSessionStore) |
 | Api | `backend/src/CuentasClaras.Api/Auth/` | La cookie (SessionCookie) y la IP del cliente con el proxy de confianza (ClientIp) |
 
@@ -57,20 +57,26 @@ Las rutas de acceso no tienen archivo de rutas propio: las atiende ApiRouter dir
 - Cookie `cc_sesion` con `HttpOnly; SameSite=Strict; Path=/api` y `Max-Age` de 12 h; con `CUENTAS_COOKIE_SECURE=1`, también `Secure` (solo si la web va por HTTPS). El token son 64 caracteres hexadecimales: SessionCookie no acepta otra cosa.
 - Las sesiones viven en MySQL por el SHA-256 del token: reiniciar el host no echa a nadie, y cerrar sesión, cambiar la contraseña o quitar a alguien del hogar (DeleteForUser) cortan el acceso al momento. Caducidad absoluta: consultarla no la prolonga.
 - 5 fallos desde la misma IP o con el mismo correo → 429 durante 15 minutos, aunque la contraseña sea la buena. Sin bloqueo, los fallos se olvidan a los 15 minutos del primero, y un acierto pone a cero la IP y el correo.
-- Un correo que no existe responde igual que una contraseña equivocada (mismo código, mensaje y tiempo: también compara un hash) y cuenta igual como intento.
+- Un correo que no existe responde igual que una contraseña equivocada (mismo código y mensaje, y compara un hash para tardar parecido; el primero de cada host tarda más, porque calcula ese hash) y cuenta igual como intento.
 - El proxy solo es de confianza desde loopback (ClientIp): una cabecera `X-Forwarded-For` inventada no elude el bloqueo.
 - Ni la contraseña ni el token se guardan: solo el hash de Identity y el SHA-256 del token.
-- Invitaciones y recuperaciones se bloquean (`FOR UPDATE` sobre su token) antes de leer nada más: dos aceptaciones a la vez crean una sola cuenta. Pedir otra recuperación invalida la anterior (RevokeTokens). El correo sale después de guardar.
-- Lo de otro hogar responde igual que lo que no existe (404); lo que solo puede hacer el titular, 403 FORBIDDEN. Las operaciones del hogar toman antes la fila del hogar (LockName.Finance).
+- Cada operación bloquea antes de leer nada (`FOR UPDATE`):
+  - aceptar una invitación o restablecer, su token: dos aceptaciones a la vez crean una sola cuenta;
+  - aceptar una invitación de titular a un hogar que ya existe, después, la fila del hogar: si ya tiene titular, la invitación no vale;
+  - recuperar, la cuenta: dos peticiones a la vez dejan un solo enlace válido, y pedir otro enlace invalida el anterior (RevokeTokens);
+  - `npm run invitar -- --hogar-inicial`, la fila del hogar: no crea otra invitación de titular si ya hay titular o una pendiente;
+  - el login, la cuenta, y compara el `security_stamp` leído al comprobar la contraseña: si un restablecimiento lo cambió entretanto, no abre sesión.
+- El correo sale después de guardar. Invitar desde la web solo inserta el token, sin bloquear el hogar.
+- Lo de otro hogar responde igual que lo que no existe (404); lo que solo puede hacer el titular, 403 FORBIDDEN. Quitar a alguien, salir y cancelar una invitación toman antes la fila del hogar (LockName.Finance).
 - Cada host tiene un Login compartido, cuya sección crítica (un SemaphoreSlim) protege la operación completa frente a intentos simultáneos.
 
 ## Datos
 Tablas `households`, `users`, `account_tokens` y `sessions`, de la migración 8 ([base de datos](../../../../docs/base-de-datos.md#tablas)). Los intentos viven en memoria de cada host. `users.email_key` es AccountEmail.Key del correo.
 
 ## Pruebas
-- `backend/tests/CuentasClaras.Tests/AuthTests.cs` (MySql): Login, Logout y CheckSession con sus adaptadores reales y reloj falso: el correo normalizado, el mismo 401 para un correo inexistente, el bloqueo por IP y por correo, sus límites exactos, los intentos simultáneos, la caducidad, el hash de la cookie y las sesiones cortadas (DeleteForUser, cuenta borrada).
+- `backend/tests/CuentasClaras.Tests/AuthTests.cs` (MySql): Login, Logout y CheckSession con sus adaptadores reales y reloj falso: el correo normalizado, el mismo 401 para un correo inexistente, el bloqueo por IP y por correo, sus límites exactos, los intentos simultáneos, la caducidad, el hash de la cookie y las sesiones cortadas (DeleteForUser, cuenta borrada); con puertos controlados, el login que comprobó la contraseña antigua mientras se restablecía (no abre sesión), recuperar a la vez (un solo enlace válido) y que recuperar espera a la cuenta bloqueada.
 - `backend/tests/CuentasClaras.Tests/AccountAdaptersTests.cs`: los adaptadores de las cuentas. El hash de Identity, los 12 caracteres, el hash de ensayo de `fixtures/e2e-cuenta.json` (cuenta inventada para las e2e y para TestApi), el buzón y los tokens; contra MySQL, los usuarios, las invitaciones (un token usado no vuelve a estar libre; bloquearlo hace esperar a otra operación), la revocación y las sesiones.
-- `backend/tests/CuentasClaras.Tests/AccountHttpTests.cs` (MySql): invitaciones, registro, recuperación y miembros sobre Kestrel, con reloj falso y el buzón en una carpeta temporal (los enlaces se leen de los correos): caducidad, un solo uso, la aceptación simultánea, la respuesta igual de recuperar, el 403 del miembro, el 404 entre hogares, las sesiones cortadas y `npm run invitar` en un proceso real.
+- `backend/tests/CuentasClaras.Tests/AccountHttpTests.cs` (MySql): invitaciones, registro, recuperación y miembros sobre Kestrel, con reloj falso y el buzón en una carpeta temporal (los enlaces se leen de los correos): caducidad, un solo uso, la aceptación simultánea, la respuesta igual de recuperar, el 403 del miembro, el 404 entre hogares, las sesiones cortadas, un solo titular (dos invitaciones de titular aceptadas a la vez) y `npm run invitar` en un proceso real (una sola invitación de titular pendiente).
 - `backend/tests/CuentasClaras.Tests/IsolationHttpTests.cs` (MySql): ninguna ruta deja a un hogar ver, listar ni cambiar lo de otro; quitar o anular lo de otro hogar da el mismo 404 que lo que no existe ([pruebas](../../../../docs/pruebas.md)).
 - `backend/tests/CuentasClaras.Tests/HttpTests.cs`: los 24 pasos de `fixtures/migration/http-auth.json` (con MySQL), `/me` con usuario y hogar, la cookie vieja tras salir, `Secure` con CUENTAS_COOKIE_SECURE, el arranque sin CUENTAS_CODIGO en un proceso real, el 401 sin sesión, la renovación y el límite por IP con el proxy de confianza.
 - `backend/tests/CuentasClaras.Tests/TestApi.cs`: TestApi.Start siembra la cuenta de ensayo en el hogar inicial y entra con ella; SeedAccount y SignInAs sirven para otras cuentas.

@@ -278,6 +278,129 @@ public sealed class AuthTests
         Assert.InRange(now, before, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
 
+    [Fact]
+    public async Task Un_login_que_verifico_la_contrasena_antigua_no_abre_sesion_si_se_restablece_a_la_vez()
+    {
+        await using var auth = await AuthFixture.Create();
+        // La carrera, con un puerto controlado: justo después de comprobar la contraseña (fuera de la transacción del
+        // login), otra petición restablece la contraseña y cierra las sesiones de la cuenta, como ResetPassword.
+        var racing = new RacingHasher(new IdentityPasswordHasher(), async () =>
+        {
+            await auth.Accounts.UpdatePassword(TestApi.UserId, new IdentityPasswordHasher().Hash("otra-contraseña-larga"), "sello-nuevo");
+            await auth.Sessions.DeleteForUser(TestApi.UserId);
+        });
+        var login = new Login(auth.Accounts, auth.Sessions, racing, new RandomTokenGenerator(), new RandomAccountTokens(), auth.Attempts,
+            auth.Clock, new MySqlUnitOfWork(auth.Database));
+        var error = await Assert.ThrowsAsync<AppError>(() => login.Execute(TestApi.Email, TestApi.Password, "10.0.0.9"));
+        Assert.Equal("UNAUTHORIZED", error.Code);
+        Assert.Equal("El correo o la contraseña no son correctos.", error.Message);
+        Assert.Equal(0L, await auth.Test.Scalar("SELECT COUNT(*) FROM sessions WHERE user_id = ?", TestApi.UserId));
+        // Sin la carrera, la contraseña nueva entra.
+        Assert.NotNull(await auth.Check.Execute(await auth.Login.Execute(TestApi.Email, "otra-contraseña-larga", "10.0.0.9")));
+    }
+
+    [Fact]
+    public async Task Dos_recuperaciones_a_la_vez_dejan_un_solo_enlace_valido()
+    {
+        await using var auth = await AuthFixture.Create();
+        var mail = Path.Combine(Path.GetTempPath(), $"cuentas-buzon-{Guid.NewGuid():N}");
+        try
+        {
+            // La carrera, con un puerto controlado: la primera petición, después de revocar los enlaces anteriores y antes de
+            // crear el suyo, espera a que la segunda también haya revocado (o 2 s, si la segunda espera su turno en MySQL).
+            // Sin el bloqueo de la cuenta, las dos revocan antes de que exista ningún enlace y quedan dos válidos.
+            var store = new MeetAtRevoke(auth.Accounts);
+            var reset = new RequestPasswordReset(store, new RandomAccountTokens(), new FileEmailSender(mail, auth.Clock), new InMemoryAttemptStore(),
+                auth.Clock, new MySqlUnitOfWork(auth.Database), "http://casa.ejemplo.test");
+            await Task.WhenAll(Task.Run(() => reset.Execute(TestApi.Email, "10.0.0.1"), TestContext.Current.CancellationToken),
+                Task.Run(() => reset.Execute(TestApi.Email, "10.0.0.2"), TestContext.Current.CancellationToken));
+            Assert.Equal(1L, await auth.Test.Scalar(
+                "SELECT COUNT(*) FROM account_tokens WHERE purpose = 'recuperacion' AND used_at IS NULL AND email_key = ?", TestApi.Email));
+            Assert.Equal(2L, await auth.Test.Scalar("SELECT COUNT(*) FROM account_tokens WHERE purpose = 'recuperacion'"));
+        }
+        finally
+        {
+            if (Directory.Exists(mail)) Directory.Delete(mail, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Recuperar_bloquea_la_cuenta_antes_de_leer_nada()
+    {
+        await using var auth = await AuthFixture.Create();
+        var mail = Path.Combine(Path.GetTempPath(), $"cuentas-buzon-{Guid.NewGuid():N}");
+        try
+        {
+            var reset = new RequestPasswordReset(auth.Accounts, new RandomAccountTokens(), new FileEmailSender(mail, auth.Clock),
+                new InMemoryAttemptStore(), auth.Clock, new MySqlUnitOfWork(auth.Database), "http://casa.ejemplo.test");
+            // Otra operación tiene la cuenta bloqueada (como un login o un restablecimiento en curso): la petición espera.
+            var other = await auth.Test.Connect();
+            var transaction = await other.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            await MySqlCommands.Query(other, transaction, "SELECT id FROM users WHERE id = ? FOR UPDATE", [TestApi.UserId],
+                reader => reader.GetString(0), TestContext.Current.CancellationToken);
+            var request = Task.Run(() => reset.Execute(TestApi.Email, "10.0.0.1"), TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+            Assert.False(request.IsCompleted);
+            Assert.Equal(0L, await auth.Test.Scalar("SELECT COUNT(*) FROM account_tokens WHERE purpose = 'recuperacion'"));
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+            await request;
+            Assert.Equal(1L, await auth.Test.Scalar("SELECT COUNT(*) FROM account_tokens WHERE purpose = 'recuperacion' AND used_at IS NULL"));
+        }
+        finally
+        {
+            if (Directory.Exists(mail)) Directory.Delete(mail, recursive: true);
+        }
+    }
+
+    /// <summary>El almacén real, salvo que, tras RevokeTokens, la primera llamada espera a que la segunda también revoque.</summary>
+    private sealed class MeetAtRevoke(IAccountStore inner) : IAccountStore
+    {
+        private readonly TaskCompletionSource second = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int calls;
+
+        public async Task RevokeTokens(string purpose, string emailKey, long nowMs)
+        {
+            await inner.RevokeTokens(purpose, emailKey, nowMs);
+            if (Interlocked.Increment(ref calls) == 1) await Task.WhenAny(second.Task, Task.Delay(2000, TestContext.Current.CancellationToken));
+            else second.TrySetResult();
+        }
+
+        public Task<AccountUser?> FindUserByEmail(string emailKey) => inner.FindUserByEmail(emailKey);
+        public Task<AccountUser?> GetUser(string id) => inner.GetUser(id);
+        public Task<AccountUser?> LockUser(string id) => inner.LockUser(id);
+        public Task<AccountUser?> LockUserByEmail(string emailKey) => inner.LockUserByEmail(emailKey);
+        public Task<bool> LockHousehold(string id) => inner.LockHousehold(id);
+        public Task<string?> GetHouseholdName(string id) => inner.GetHouseholdName(id);
+        public Task InsertHousehold(string id, string name, string createdAt) => inner.InsertHousehold(id, name, createdAt);
+        public Task InsertUser(AccountUser user, string createdAt) => inner.InsertUser(user, createdAt);
+        public Task UpdatePassword(string userId, string passwordHash, string newSecurityStamp) => inner.UpdatePassword(userId, passwordHash, newSecurityStamp);
+        public Task<IReadOnlyList<AccountUser>> ListMembers(string householdId) => inner.ListMembers(householdId);
+        public Task<bool> DeleteUser(string id) => inner.DeleteUser(id);
+        public Task InsertToken(AccountToken token, string? createdBy, string createdAt) => inner.InsertToken(token, createdBy, createdAt);
+        public Task<AccountToken?> LockToken(string tokenHash) => inner.LockToken(tokenHash);
+        public Task<bool> MarkTokenUsed(string tokenHash, long nowMs) => inner.MarkTokenUsed(tokenHash, nowMs);
+        public Task<IReadOnlyList<AccountToken>> ListPendingInvitations(string householdId, long nowMs) => inner.ListPendingInvitations(householdId, nowMs);
+        public Task<bool> DeleteToken(string tokenHash, string householdId) => inner.DeleteToken(tokenHash, householdId);
+    }
+
+    /// <summary>El hash de verdad, con algo que ocurre justo después de comprobar la contraseña (una sola vez).</summary>
+    private sealed class RacingHasher(IPasswordHasher inner, Func<Task> afterVerify) : IPasswordHasher
+    {
+        private Func<Task>? pending = afterVerify;
+
+        public string Hash(string password) => inner.Hash(password);
+
+        public bool Verify(string hash, string password)
+        {
+            var result = inner.Verify(hash, password);
+            var run = Interlocked.Exchange(ref pending, null);
+            run?.Invoke().GetAwaiter().GetResult();
+            return result;
+        }
+
+        public IReadOnlyList<string> Validate(string password) => inner.Validate(password);
+    }
+
     private static async Task Fail(AuthFixture auth, string email, string ip) =>
         Assert.Equal("UNAUTHORIZED", (await Assert.ThrowsAsync<AppError>(() => auth.Login.Execute(email, Wrong, ip))).Code);
 

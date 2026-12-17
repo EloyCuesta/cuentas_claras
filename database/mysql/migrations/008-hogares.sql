@@ -155,11 +155,11 @@ ALTER TABLE purchase_adjustments
 
 -- Cuentas ----------------------------------------------------------------------
 
--- email es el correo como se escribió; email_key, el normalizado (sin espacios
--- y en minúsculas), único: «Ana@X.es » encuentra la cuenta «ana@x.es». 254 es
--- el máximo de una dirección de correo. password_hash es el de ASP.NET Core
--- Identity (Base64, holgado en 400) y security_stamp cambia al cambiar la
--- contraseña. email_confirmed (0/1, sin valor por defecto: cada INSERT lo
+-- email es el correo de la cuenta, que se guarda ya normalizado, como
+-- email_key (sin espacios y en minúsculas), único: «Ana@X.es » encuentra la
+-- cuenta «ana@x.es». 254 es el máximo de una dirección de correo.
+-- password_hash es el de ASP.NET Core Identity (Base64, holgado en 400) y
+-- security_stamp cambia al cambiar la contraseña. email_confirmed (0/1, sin valor por defecto: cada INSERT lo
 -- dice) es 1 si la cuenta demostró el correo, como quien entra con una
 -- invitación que le llegó por correo. En la primera versión, un hogar por
 -- usuario.

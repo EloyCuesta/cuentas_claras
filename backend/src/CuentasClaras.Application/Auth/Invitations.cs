@@ -33,23 +33,37 @@ public sealed class CreateInvitation(
     {
         var key = AccountPolicy.EmailKey(email);
         if (!initialHousehold) return await Create(key, null, "titular", null, null);
-        var name = await accounts.GetHouseholdName(InitialHousehold)
-            ?? throw new AppError("NOT_FOUND", "No existe el hogar inicial.");
-        var members = await accounts.ListMembers(InitialHousehold);
-        if (members.Any(member => member.Role == "titular")) throw new AppError("CONFLICT", "El hogar inicial ya tiene titular.");
-        return await Create(key, InitialHousehold, "titular", null, name);
+        string? name = null;
+        return await Create(key, InitialHousehold, "titular", null, () => name!, async now =>
+        {
+            // La fila del hogar, lo primero: dos órdenes a la vez van en fila. Un titular, o una invitación de titular
+            // pendiente, bastan para no crear otra.
+            if (!await accounts.LockHousehold(InitialHousehold)) throw new AppError("NOT_FOUND", "No existe el hogar inicial.");
+            name = await accounts.GetHouseholdName(InitialHousehold);
+            if ((await accounts.ListMembers(InitialHousehold)).Any(member => member.Role == "titular")
+                || (await accounts.ListPendingInvitations(InitialHousehold, now)).Any(token => token.Role == "titular"))
+                throw new AppError("CONFLICT", "El hogar inicial ya tiene titular.");
+        });
     }
 
-    private async Task<InvitationView> Create(string key, string? householdId, string role, string? createdBy, string? householdName)
+    private Task<InvitationView> Create(string key, string? householdId, string role, string? createdBy, string? householdName) =>
+        Create(key, householdId, role, createdBy, () => householdName, null);
+
+    private async Task<InvitationView> Create(string key, string? householdId, string role, string? createdBy, Func<string?> householdName,
+        Func<long, Task>? check)
     {
         var token = tokens.NewToken();
         var hash = tokens.Hash(token);
         var now = clock.NowMs();
         var expiresAt = now + AccountPolicy.InvitationMilliseconds;
-        await unitOfWork.Run(() => accounts.InsertToken(
-            new AccountToken(hash, AccountPolicy.Invitation, key, householdId, role, expiresAt, null), createdBy, Instants.ToIso(now)));
+        await unitOfWork.Run(async () =>
+        {
+            if (check is not null) await check(now);
+            await accounts.InsertToken(
+                new AccountToken(hash, AccountPolicy.Invitation, key, householdId, role, expiresAt, null), createdBy, Instants.ToIso(now));
+        });
         // El correo sale después de guardar: nunca un enlace a una invitación que no existe.
-        var to = householdName is null ? "un hogar nuevo" : $"«{householdName}»";
+        var to = householdName() is { } name ? $"«{name}»" : "un hogar nuevo";
         await mail.Send(key, "Invitación a Cuentas claras",
             $"Te han invitado a {to} en Cuentas claras.\n\nPara crear tu cuenta, abre este enlace antes de 7 días:\n" +
             $"{publicUrl}/#invitacion/{token}\n\nSi no esperabas esta invitación, no hagas nada.\n", CancellationToken.None);
@@ -97,7 +111,13 @@ public sealed class AcceptInvitation(
             var now = clock.NowMs();
             var nowIso = Instants.ToIso(now);
             if (!AccountPolicy.IsUsable(found, AccountPolicy.Invitation, now)) throw new AppError("VALIDATION", CheckInvitation.Invalid);
-            if (await accounts.FindUserByEmail(found!.EmailKey) is not null)
+            // De titular a un hogar que ya existe: la fila del hogar, antes de leer nada más, y que no tenga ya titular
+            // (otra invitación de titular aceptada antes). Si lo tiene, la invitación ya no vale.
+            if (found!.HouseholdId is { } existing && found.Role == "titular"
+                && (!await accounts.LockHousehold(existing)
+                    || (await accounts.ListMembers(existing)).Any(member => member.Role == "titular")))
+                throw new AppError("VALIDATION", CheckInvitation.Invalid);
+            if (await accounts.FindUserByEmail(found.EmailKey) is not null)
                 throw new AppError("CONFLICT", "Ese correo ya tiene una cuenta.");
 
             var householdId = found.HouseholdId;

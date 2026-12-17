@@ -1,7 +1,7 @@
 # Cuentas claras — Guía para agentes
 
 ## Qué es
-Una app web de cuentas personales. Con sesión permite registrar ingresos, gastos y próximos pagos, y confirmar tickets en Compras para ver el presupuesto del mes y comparar precios en Productos. Sin código solo se ve la pantalla de entrada. El OCR es local. Se usa desde el ordenador o el móvil por la red de casa. Los recorridos están en `README.md`.
+Una app web de cuentas personales. Con sesión permite registrar ingresos, gastos y próximos pagos, y confirmar tickets en Compras para ver el presupuesto del mes y comparar precios en Productos. Sin sesión (correo y contraseña de una cuenta de usuario) solo se ve la pantalla de entrada. El OCR es local. Se usa desde el ordenador o el móvil por la red de casa. Los recorridos están en `README.md`.
 
 ## Antes de tocar nada
 1. Este archivo.
@@ -82,7 +82,7 @@ docs/          lo transversal: convenciones, arquitectura, api, base de datos, p
 
 ## Comandos
 ```bash
-npm install                      # y copiar .env.example como .env con el código y MySQL (README)
+npm install                      # y copiar .env.example como .env con MySQL (README); la primera cuenta, con npm run invitar
 npm run dev                      # web en :5173 y API .NET en :3201 (con TUS datos: la base cuentas_claras)
 npm run check                    # tipos + oxlint + Vitest (sin MySQL): siempre en verde
 npm run build:dotnet && npm run test:dotnet   # la API .NET y sus pruebas, contra MySQL

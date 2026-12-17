@@ -23,7 +23,8 @@ public sealed class RequestPasswordReset(
         var token = tokens.NewToken();
         var created = await unitOfWork.Run(async () =>
         {
-            if (await accounts.FindUserByEmail(key) is null) return false;
+            // La cuenta, bloqueada lo primero: dos peticiones a la vez van en fila y la segunda revoca el enlace de la primera.
+            if (await accounts.LockUserByEmail(key) is null) return false;
             var now = clock.NowMs();
             await accounts.RevokeTokens(AccountPolicy.Recovery, key, now);
             await accounts.InsertToken(new AccountToken(tokens.Hash(token), AccountPolicy.Recovery, key, null, null,
@@ -86,7 +87,7 @@ public sealed class ResetPassword(
             var found = await accounts.LockToken(hash);
             var now = clock.NowMs();
             if (!AccountPolicy.IsUsable(found, AccountPolicy.Recovery, now)) throw new AppError("VALIDATION", Invalid);
-            var user = await accounts.FindUserByEmail(found!.EmailKey) ?? throw new AppError("VALIDATION", Invalid);
+            var user = await accounts.LockUserByEmail(found!.EmailKey) ?? throw new AppError("VALIDATION", Invalid);
             await accounts.UpdatePassword(user.Id, passwordHash, ids.NewId());
             if (!await accounts.MarkTokenUsed(hash, now)) throw new AppError("VALIDATION", Invalid);
             await sessions.DeleteForUser(user.Id);

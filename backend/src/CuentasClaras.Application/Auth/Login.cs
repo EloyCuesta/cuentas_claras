@@ -59,16 +59,29 @@ public sealed class Login(
                 throw new AppError("UNAUTHORIZED", "El correo o la contraseña no son correctos.");
             }
 
-            attempts.Delete(ipKey);
-            attempts.Delete(emailKey);
             var token = tokens.NewToken();
-            await unitOfWork.Run(async () =>
+            var opened = await unitOfWork.Run(async () =>
             {
+                // La contraseña se comprobó fuera de la transacción: si entretanto la cuenta cambió de contraseña (otro
+                // sello) o desapareció, no se abre sesión. La cuenta se bloquea lo primero, así que un restablecimiento
+                // posterior espera a este y cierra también esta sesión.
+                var current = await accounts.LockUser(user.Id);
+                if (current is null || current.SecurityStamp != user.SecurityStamp || current.HouseholdId != user.HouseholdId) return false;
                 await sessions.DeleteExpired(now);
                 await sessions.Create(hashes.Hash(token), user.Id, user.HouseholdId, now + SessionMilliseconds);
                 // Solo un acceso correcto sustituye la sesión previa del navegador.
                 if (!string.IsNullOrEmpty(previousToken)) await sessions.Delete(hashes.Hash(previousToken));
+                return true;
             });
+            if (!opened)
+            {
+                // Responde y cuenta como una contraseña equivocada: la que se escribió ya no es la de la cuenta.
+                attempts.Set(ipKey, AccessPolicy.AfterFailure(byIp, now));
+                attempts.Set(emailKey, AccessPolicy.AfterFailure(byEmail, now));
+                throw new AppError("UNAUTHORIZED", "El correo o la contraseña no son correctos.");
+            }
+            attempts.Delete(ipKey);
+            attempts.Delete(emailKey);
             return token;
         }
         finally

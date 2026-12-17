@@ -80,6 +80,15 @@ public interface IAccountStore
     Task<AccountUser?> FindUserByEmail(string emailKey);
     Task<AccountUser?> GetUser(string id);
 
+    /// <summary>La cuenta con SELECT … FOR UPDATE: lo primero de la operación que la va a usar o cambiar; null si no existe.</summary>
+    Task<AccountUser?> LockUser(string id);
+
+    /// <summary>Como LockUser, por el correo normalizado (sin cuenta, bloquea el hueco de esa clave).</summary>
+    Task<AccountUser?> LockUserByEmail(string emailKey);
+
+    /// <summary>La fila del hogar con SELECT … FOR UPDATE; false si no existe.</summary>
+    Task<bool> LockHousehold(string id);
+
     /// <summary>El nombre del hogar; null si no existe.</summary>
     Task<string?> GetHouseholdName(string id);
     Task InsertHousehold(string id, string name, string createdAt);

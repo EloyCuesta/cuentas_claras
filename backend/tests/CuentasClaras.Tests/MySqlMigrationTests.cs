@@ -41,7 +41,7 @@ public sealed class MySqlMigrationTests
             ["migrations/005-esquema-inicial.sql"] = "7d1782a5b37cf15a2ebb34b83a34558bb6ef24616bd2b30591f0c9c326fe6af0",
             ["migrations/006-compras.sql"] = "882b49270e011d3fd8bfd082587954ec0a3153848dfbf6c8cb464b9f27e69785",
             ["migrations/007-productos.sql"] = "5fa5fa8f7bd1dea848d9f7cf9c3360399b124734e43c5174e9c15c1bc9cf7317",
-            ["migrations/008-hogares.sql"] = "15069f29e1f065b44e933b027d649a3eb434b124023440787c619ce5c8dfd2e4",
+            ["migrations/008-hogares.sql"] = "ede6e5a99af5155216b510f2eb444364d88468035ad5d58f04d2e1f9c6b45439",
             ["schema_migrations.sql"] = "3bcc3de7446105d332753e7131fadfa91827e3c5fd76d8117378196daca38d84",
         }, hashes);
         // Y son los del repositorio, no los de una compilación anterior.

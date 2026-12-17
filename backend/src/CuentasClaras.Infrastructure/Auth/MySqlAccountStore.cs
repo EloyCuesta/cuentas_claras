@@ -30,6 +30,15 @@ public sealed class MySqlAccountStore(MySqlDatabase database) : IAccountStore
     public async Task<AccountUser?> GetUser(string id) =>
         (await database.Rows($"SELECT {UserColumns} FROM users WHERE id = ?", [id], ToUser)).FirstOrDefault();
 
+    public async Task<AccountUser?> LockUser(string id) =>
+        (await database.Rows($"SELECT {UserColumns} FROM users WHERE id = ? FOR UPDATE", [id], ToUser)).FirstOrDefault();
+
+    public async Task<AccountUser?> LockUserByEmail(string emailKey) =>
+        (await database.Rows($"SELECT {UserColumns} FROM users WHERE email_key = ? FOR UPDATE", [emailKey], ToUser)).FirstOrDefault();
+
+    public async Task<bool> LockHousehold(string id) =>
+        (await database.Rows("SELECT id FROM households WHERE id = ? FOR UPDATE", [id], row => MySqlRead.Text(row, "id"))).Count > 0;
+
     public async Task<string?> GetHouseholdName(string id) =>
         (await database.Rows("SELECT name FROM households WHERE id = ?", [id], row => MySqlRead.Text(row, "name"))).FirstOrDefault();
 
