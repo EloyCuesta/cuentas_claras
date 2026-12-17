@@ -135,6 +135,7 @@ public static class ApiHost
             new RenameProduct(financeStore, unitOfWork),
             new SaveMovement(financeStore, unitOfWork),
             new DeleteMovement(financeStore, unitOfWork),
+            new MoveMovement(financeStore, services.Clock, unitOfWork),
             new SaveCategory(financeStore, unitOfWork),
             new DeleteCategory(financeStore, services.Clock, unitOfWork),
             new SaveRecurring(financeStore, services.Clock, services.Ids, unitOfWork),

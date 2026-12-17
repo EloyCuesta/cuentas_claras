@@ -34,7 +34,7 @@ Cada módulo tiene su AGENTS.md junto a sus casos de uso, en `src/CuentasClaras.
 | Finance | /api/compras, /api/data, /api/import, /api/movements, /api/categories, /api/recurring, /api/occurrences, /api/meta y /api/summary | [Finance](src/CuentasClaras.Application/Finance/AGENTS.md) |
 | Tickets | /api/compras/leer (sesión) | [Tickets](src/CuentasClaras.Application/Tickets/AGENTS.md) |
 
-Una ruta de `/api` desconocida pide sesión (401 sin ella, 404 con ella). `tests/CuentasClaras.Tests/HttpContractTests.cs` comprueba los 16 pares heredados de Express que siguen, con sus pasos 2xx. Las dos consultas de resumen y las cuatro rutas de Compras tienen pruebas HTTP propias.
+Una ruta de `/api` desconocida pide sesión (401 sin ella, 404 con ella). `tests/CuentasClaras.Tests/HttpContractTests.cs` comprueba los 16 pares heredados de Express que siguen, con sus pasos 2xx. Las dos consultas de resumen, las cuatro rutas de Compras y pasar un movimiento al otro espacio tienen pruebas HTTP propias.
 
 ## Puertos
 

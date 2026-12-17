@@ -33,4 +33,8 @@ internal static class BothSpaces
 
     /// <summary>El nombre del otro espacio: «personal» si se está en «hogar», y al revés.</summary>
     public static string Opposite(string space) => space == "hogar" ? "personal" : "hogar";
+
+    /// <summary>El 409 de un ticket que ya está en <paramref name="space"/>, el otro espacio de la cuenta: no dice de quién es.</summary>
+    public static AppError TicketElsewhere(string space) =>
+        new("CONFLICT", $"Este ticket ya está apuntado en tu espacio {(space == "hogar" ? "Hogar" : "Personal")}.");
 }

@@ -31,8 +31,7 @@ public sealed class ConfirmPurchase(IFinanceStore store, IClock clock, IIdGenera
             List<Movement> elsewhere;
             using (HouseholdScope.Enter(other, otherSpace))
                 elsewhere = [.. await store.FindPurchases(purchase)];
-            if (elsewhere.Count > 0)
-                throw new AppError("CONFLICT", $"Este ticket ya está apuntado en tu espacio {(otherSpace == "hogar" ? "Hogar" : "Personal")}.");
+            if (elsewhere.Count > 0) throw BothSpaces.TicketElsewhere(otherSpace);
         }
         var matches = await store.FindPurchases(purchase);
         if (matches.Count > 0)
