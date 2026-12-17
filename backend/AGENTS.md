@@ -67,7 +67,7 @@ Las de cada módulo están en su AGENTS.md. Las del host y lo común:
 - `tests/CuentasClaras.Tests/MySqlMigrationTests.cs`, `MySqlUnitOfWorkTests.cs`, `MySqlSchemaTests.cs` y `MySqlHostTests.cs`: contra MySQL real (categoría MySql), con bases `cuentas_test_*` de `TestDatabase.cs` que se borran al terminar.
 - `tests/CuentasClaras.Tests/HttpContractTests.cs` (MySql): los corpus `http-health` y `http-finance` sobre .NET, una base por escenario, y el inventario de rutas, con cada paso de esos corpus en una ruta que existe. Los ejecutores de los corpus de reglas, `CorpusJson.cs` y uno por corpus.
 - `tests/CuentasClaras.Tests/IsolationHttpTests.cs` (MySql): el aislamiento entre hogares, con una sonda por cada ruta del inventario ([pruebas](../docs/pruebas.md)).
-- `../e2e/dotnet/auth.spec.ts`: componentes reales React sobre .NET, escritorio/móvil y claro/oscuro, sin base de datos (todavía con el formulario del código: sin base no se puede entrar, hasta la Tarea 7 del plan de hogares). La app completa contra .NET (todos los `../e2e/*.spec.ts`): `../e2e/AGENTS.md`.
+- `../e2e/dotnet/auth.spec.ts`: componentes reales React sobre .NET, escritorio/móvil y claro/oscuro, contra el host de la app y su base de ensayo (entrar necesita la cuenta de ensayo). La app completa contra .NET (todos los `../e2e/*.spec.ts`): `../e2e/AGENTS.md`.
 
 Los comandos y el alcance exacto están en [pruebas](../docs/pruebas.md). Los resultados de cada tarea van en [STATUS](../docs/migration/STATUS.md).
 

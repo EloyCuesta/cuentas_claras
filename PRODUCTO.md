@@ -36,7 +36,7 @@ La regla canónica está en el enlace; aquí solo se resume.
 | Revisar o agrupar los artículos de una compra nunca cambia el gasto; la agrupación es exacta y solo la decide la persona | hecho | [Productos y precios](docs/compras.md#productos-y-precios) y `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
 | Ninguna cifra de un ticket mal leída sin marcar. El total nunca decide el importe de una línea | hecho en el banco sintético (0 mal sin marcar, `tools/banco-tickets/despues.md`); con tickets reales, hipótesis | `shared/AGENTS.md` y `tools/banco-tickets/AGENTS.md` |
 | OCR en el propio equipo; las imágenes no se guardan y nada sale a Internet | hecho | `docs/decisiones.md` («Tickets con OCR local») |
-| Sin el código solo se ve la pantalla de entrada; fuera de la salud y el acceso, todo pide sesión (la protección está en el servidor) | hecho | `backend/src/CuentasClaras.Application/Auth/AGENTS.md` |
+| Sin sesión (correo y contraseña) solo se ve la pantalla de entrada; fuera de la salud y el acceso, todo pide sesión (la protección está en el servidor) | hecho | `backend/src/CuentasClaras.Application/Auth/AGENTS.md` |
 | Restaurar una copia de finanzas o importar los datos del navegador no toca las tablas de la Despensa retirada | hecho | `backend/src/CuentasClaras.Application/Finance/AGENTS.md` |
 | Los datos reales nunca se usan en pruebas ni los lee un agente | decisión | [AGENTS.md](AGENTS.md) («Reglas que no se rompen») |
 | Escritorio y móvil, claro y oscuro, contraste AA y teclado | hecho | `docs/frontend.md` |

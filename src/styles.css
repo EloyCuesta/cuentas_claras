@@ -3217,12 +3217,12 @@ button, a, summary, .segmented__option, .ticket-pick {
   margin-top: 8px;
 }
 
-.landing__soon {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  color: var(--pencil);
+/* Invitación, recuperar y cambiar la contraseña, sin sesión: una hoja estrecha bajo la marca. */
+.account-page {
+  display: grid;
+  gap: 16px;
+  max-width: 34rem;
+  margin-top: 24px;
 }
 
 .landing__example {

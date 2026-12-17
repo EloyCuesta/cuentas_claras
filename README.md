@@ -138,14 +138,16 @@ Se entra con una cuenta: tu correo y tu contraseña. Cada cuenta es de un hogar,
 
 **La primera cuenta.** Con MySQL configurado en `.env`, `npm run invitar -- tu@correo --hogar-inicial` crea una invitación de 7 días para ser titular del hogar que ya tiene tus datos (solo si aún no tiene titular). Sin `--hogar-inicial`, la invitación es a un hogar nuevo, vacío. La app no envía correos por Internet: los escribe en la carpeta `.buzon/` (o la de CUENTAS_BUZON_DIR), y la orden dice en qué archivo está el enlace. El titular invita a más personas a su hogar desde la app; si olvidas la contraseña, el enlace para cambiarla (1 hora) también llega al buzón.
 
-> **En obras:** el servidor ya crea cuentas e invitaciones, pero la pantalla de entrada con correo y contraseña, el registro y la del hogar llegan en las próximas tareas del plan de hogares ([decisiones](docs/decisiones.md)). Mientras tanto, la pantalla de entrada todavía pide el código antiguo, que el servidor ya no acepta.
+Abre el enlace del correo (o pulsa «Tengo una invitación» en la entrada y pégalo), elige tu nombre y una contraseña de al menos 12 caracteres y pulsa «Crear cuenta»: entras al momento. Para una contraseña olvidada, «¿Has olvidado la contraseña?» en «Iniciar sesión».
+
+> **En obras:** la pantalla del hogar (invitar y quitar miembros desde la app) llega en la próxima tarea del plan de hogares ([decisiones](docs/decisiones.md)); hasta entonces, las invitaciones se crean con `npm run invitar`.
 
 Cómo funciona:
 
-- **Sin sesión**: solo la pantalla de entrada, que explica la app con un ticket inventado (un gasto apuntado y lo que queda del presupuesto de Alimentación), con «Iniciar sesión». No pide ningún dato de tus cuentas. Cualquier enlace, como `#resumen` o el antiguo `#despensa`, lleva a ella.
+- **Sin sesión**: solo la pantalla de entrada, que explica la app con un ticket inventado (un gasto apuntado y lo que queda del presupuesto de Alimentación), con «Iniciar sesión» y «Tengo una invitación», y las pantallas de los enlaces del correo (crear la cuenta y cambiar la contraseña). No pide ningún dato de tus cuentas. Cualquier enlace, como `#resumen` o el antiguo `#despensa`, lleva a ella.
 - La protección está en el **servidor**: cualquier petición sin sesión, salvo la salud y el propio acceso, responde `401`, aunque alguien la escriba a mano. Ocultar botones no bastaría, porque Vite reenvía `/api` al servidor.
 - Al entrar, el servidor da una **sesión de 12 horas** en una cookie `HttpOnly` (el JavaScript de la página no la puede leer). Sobrevive a recargar la página y a reiniciar el servidor: las sesiones se guardan en MySQL. La contraseña no se guarda en el navegador, y en la base solo queda su hash.
-- **Cerrar sesión** está en *Ajustes › Sesión*, y corta la sesión al momento.
+- **Cerrar sesión** está en *Ajustes › Sesión*, junto a tu nombre y el de tu hogar, y corta la sesión al momento.
 - Tras **5 intentos fallidos** desde el mismo dispositivo o con el mismo correo, se bloquean los intentos 15 minutos. Cada móvil cuenta por separado: el proxy de Vite pasa al servidor la IP real de cada uno. Un correo que no existe responde igual que una contraseña equivocada.
 
 > **Importante:** en la red de casa la app va por **HTTP**, sin cifrar. La contraseña y los datos viajan por la wifi tal cual. Vale para casa, pero **no expongas la aplicación a Internet** (sin abrir puertos en el router ni túneles).

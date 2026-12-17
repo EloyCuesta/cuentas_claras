@@ -152,8 +152,8 @@ El aislamiento entre hogares (plan de hogares, Tarea 6) lo prueba `backend/tests
 También se prueban el ticket con la huella de B (se registra en A sin 409), importar en A vacío, restaurar A, el hogar, quitar a alguien de otro hogar y las sondas tras cerrar sesión.
 
 `playwright.dotnet.config.ts` tiene dos partes, sin reutilizar procesos:
-- Acceso (proyectos acceso-escritorio y acceso-movil): API en 3202 con CUENTAS_DB_USER vacío, para que el host no abra ninguna base, y Vite en 4175 con la página de `e2e/dotnet/`, que monta AuthProvider, LoginDialog y SessionPanel y llama a .NET mediante el proxy del mismo origen. Cuatro recorridos combinan escritorio/móvil y claro/oscuro.
-- La app completa (proyectos app-escritorio y app-movil): API en 3203 sobre la base `cuentas_test_e2e_dotnet`, con las CUENTAS_DB_* del entorno o de .env y el nombre de la base forzado, y la web real construida en la carpeta dist-dotnet y servida por `vite preview` en 4176. Ejecuta todos los `e2e/*.spec.ts` (desde TIC-04) y las pruebas solo de .NET de la carpeta e2e/dotnet/app; los tickets, con el OCR real (el worker Node de TIC-02). Antes de cada prueba, `resetDatabase` vacía la base con SQL directo (`e2e/dotnet/database.ts`), nunca por la API; al terminar, la base se borra. Ya no se simula ninguna ruta en el navegador: el host .NET las tiene todas.
+- Acceso (proyectos acceso-escritorio y acceso-movil): Vite en 4175 con la página de `e2e/dotnet/`, que monta AuthProvider, LoginDialog y SessionPanel y llama mediante el proxy del mismo origen al host de la app (3203), porque entrar necesita la cuenta de ensayo de su base (desde la Tarea 7 de hogares; antes, un host sin base en 3202). Cada recorrido empieza con la base vaciada. Cuatro recorridos combinan escritorio/móvil y claro/oscuro.
+- La app completa (proyectos app-escritorio y app-movil): API en 3203 sobre la base `cuentas_test_e2e_dotnet`, con las CUENTAS_DB_* del entorno o de .env y el nombre de la base forzado, y la web real construida en la carpeta dist-dotnet y servida por `vite preview` en 4176. Ejecuta todos los `e2e/*.spec.ts` (desde TIC-04) y las pruebas solo de .NET de la carpeta e2e/dotnet/app; los tickets, con el OCR real (el worker Node de TIC-02). Antes de cada prueba, `resetDatabase` vacía la base con SQL directo (`e2e/dotnet/database.ts`), nunca por la API: deja el hogar inicial con sus 27 categorías y la cuenta de ensayo, y borra los hogares, cuentas, invitaciones y enlaces que hayan creado las pruebas. Al terminar, la base se borra. Sus correos van a la carpeta test-results/buzon-e2e (CUENTAS_BUZON_DIR), de donde las pruebas leen los enlaces; las invitaciones se crean con la orden `invitar` del host compilado (lo que hace `npm run invitar`, con `--no-build`) contra esa base. Ya no se simula ninguna ruta en el navegador: el host .NET las tiene todas.
 
 `npm run test:e2e:dotnet` necesita, por tanto, la solución compilada, MySQL y el usuario de pruebas. Es el destino de `npm run test:e2e`, que compila antes la solución.
 
@@ -194,6 +194,7 @@ Además:
   - varias capturas seguidas, otras tiendas y los nombres parecidos;
   - leer sin guardar nada, con sesión, la huella del origen y la validación de las imágenes y las franjas.
 - **En el navegador**:
-  - sin el código solo se ve la pantalla de entrada, sin pedir datos financieros ni ejecutar la migración del navegador, y `#despensa` lleva allí o, con sesión, al Resumen;
-  - entrar con el código, cerrar sesión y sesión caducada;
+  - sin sesión solo se ve la pantalla de entrada, sin pedir datos financieros ni ejecutar la migración del navegador, y `#despensa` lleva allí o, con sesión, al Resumen;
+  - entrar con correo y contraseña, una contraseña mal, cerrar sesión y sesión caducada;
+  - crear la cuenta con una invitación del buzón, una invitación usada o caducada, y recuperar la contraseña con el enlace del buzón;
   - escanear un ticket desde Compras, confirmar la compra y no poder registrarla dos veces.

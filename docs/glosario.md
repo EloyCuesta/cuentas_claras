@@ -20,7 +20,7 @@ Lo que ve la persona en la interfaz, cómo se llama en el código y qué es.
 | Invitación | `AccountToken` con propósito `invitacion` (tabla account_tokens) | Un enlace de un solo uso, de 7 días, para crear una cuenta en un hogar (o en uno nuevo). Su id público son los 12 primeros caracteres del hash de su token. |
 | Recuperación | `AccountToken` con propósito `recuperacion` | Un enlace de un solo uso, de 1 hora, para cambiar la contraseña; pedir otro invalida el anterior. |
 | Buzón | `IEmailSender`, FileEmailSender (CUENTAS_BUZON_DIR) | La carpeta donde se escriben los correos de la app, uno por archivo: no se envía nada por Internet. |
-| Invitado / Con código | `Role`: `invitado` / `admin` | Sin sesión, solo la pantalla de entrada; con sesión, todo. |
+| Invitado / Con sesión | `Role`: `invitado` / `miembro` (`SessionUser`) | Sin sesión, solo la pantalla de entrada (y las de los enlaces del correo); con sesión, las cuentas de su hogar. |
 | Compras | `PurchasesPage` | Vista privada de lo pagado en una categoría principal y sus subcategorías durante el mes elegido. |
 | Vincular sin sumar | `Movement.purchase` | Asociar el ticket a un gasto manual compatible que ya cuenta en el presupuesto. |
 | Artículos de la compra, «Detalle de la compra» | `PurchaseDetail` (`lines`, `adjustments`), `PurchaseLine` | Lo comprado en un ticket privado, guardado con el gasto sin cambiarlo. Un detalle vacío es lo mismo que no tenerlo. |

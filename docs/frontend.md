@@ -7,10 +7,10 @@ React 19 con TypeScript, servida por Vite. Está organizada por funcionalidades,
 ```
 src/
 ├── main.tsx       arranque: estilos, ToastProvider, AuthProvider, LoadBoundary y Root
-├── Root.tsx       con el código, AdminApp (se descarga aparte); sin él, GuestApp
+├── Root.tsx       con sesión, AdminApp (se descarga aparte); sin ella, GuestApp
 ├── AdminApp.tsx   FinanceProvider + App (y la migración del navegador), en su propio archivo JS
 ├── App.tsx        la app completa: menú, páginas y diálogos de movimientos
-├── GuestApp.tsx   la pantalla de entrada (la landing), sin el código: «Iniciar sesión» y un ticket de ejemplo
+├── GuestApp.tsx   la pantalla de entrada (la landing), sin sesión: «Iniciar sesión», «Tengo una invitación» y un ticket de ejemplo; y #invitacion/, #recuperar y #restablecer/
 ├── styles.css     todos los estilos
 ├── api/           el cliente de la API y los mensajes de sus errores
 ├── ui/            componentes y utilidades genéricos
@@ -35,7 +35,7 @@ Finance usa Auth para SessionPanel y Tickets para leer compras privadas: abre el
 ## Estado
 
 - **Sesión** (`src/features/auth/`): AuthProvider pregunta a `/api/auth/me` al abrir y da `role`, `login` y `logout` con `useAuth()`. Cualquier 401 de la API devuelve a la pantalla de entrada.
-- **Finanzas** (`src/features/finance/`): FinanceProvider solo se monta con el código. Genera los vencimientos al abrir y al cambiar de día, lee todo, da los datos y las acciones con `useFinance()` y vuelve a leer tras cada escritura (en segundo plano: el cambio entra antes en pantalla, UX-01) y cuando otra pestaña avisa (BroadcastChannel).
+- **Finanzas** (`src/features/finance/`): FinanceProvider solo se monta con sesión. Genera los vencimientos al abrir y al cambiar de día, lee todo, da los datos y las acciones con `useFinance()` y vuelve a leer tras cada escritura (en segundo plano: el cambio entra antes en pantalla, UX-01) y cuando otra pestaña avisa (BroadcastChannel).
 - **Avisos**: ToastProvider (`src/ui/`) y `useToast()`, con acción opcional («Deshacer») y tres tonos: `success`, `warning` (algo quedó a medias pero no hay que repetirlo, con los colores de aviso) y `error`.
 - Patrón de los contextos: `xContext.ts` (el contexto y su hook) + `XProvider.tsx` (el componente), como pide `react/only-export-components`.
 
@@ -63,9 +63,9 @@ Finance usa Auth para SessionPanel y Tickets para leer compras privadas: abre el
 
 ## Navegación
 
-Con el `#` de la URL (`src/ui/useHashRoute.ts`): `#resumen`, `#anual`, `#movimientos`, `#recurrentes`, `#presupuestos`, `#compras`, `#productos` y `#ajustes`; cualquier otra (también `#despensa`, que ya no existe) lleva al resumen. Sin el código, cualquier `#` muestra la pantalla de entrada. Al cambiar de sección se actualiza el título de la pestaña, se sube arriba y el foco va al título de la página.
+Con el `#` de la URL (`src/ui/useHashRoute.ts`): `#resumen`, `#anual`, `#movimientos`, `#recurrentes`, `#presupuestos`, `#compras`, `#productos` y `#ajustes`; cualquier otra (también `#despensa`, que ya no existe) lleva al resumen. Sin sesión, `#invitacion/<token>`, `#recuperar` y `#restablecer/<token>` abren su pantalla de cuenta (GuestApp) y cualquier otro `#` muestra la pantalla de entrada. Al cambiar de sección se actualiza el título de la pestaña, se sube arriba y el foco va al título de la página.
 
-Al entrar sin ruta o tras el código se recupera Mes o Año. La clave local `cuentas-claras:vista-resumen` solo contiene `resumen` o `anual`. Por defecto se abre Mes. Una ruta explícita tiene prioridad. Al abrir un mes desde el año y volver, el foco regresa a su botón cuando llega la serie, salvo que ya se haya movido. El mes de origen solo vive en memoria.
+Al entrar sin ruta o tras iniciar sesión se recupera Mes o Año. La clave local `cuentas-claras:vista-resumen` solo contiene `resumen` o `anual`. Por defecto se abre Mes. Una ruta explícita tiene prioridad. Al abrir un mes desde el año y volver, el foco regresa a su botón cuando llega la serie, salvo que ya se haya movido. El mes de origen solo vive en memoria.
 
 El menú (`src/App.tsx`) tiene seis secciones en el lateral del escritorio. En la barra inferior del móvil hay cinco (Resumen, Movimientos, Recurrentes, Compras y Ajustes), con letra de 12 px y sin partir palabras. Productos (`#productos`) se abre con «Compras | Productos», no tiene pestaña propia y también resalta Compras. Presupuestos se abre desde su bloque del Resumen, y mientras está abierta se resalta «Resumen» (`nav__link--within`), como en `#anual` (UX-04).
 
